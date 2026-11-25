@@ -548,8 +548,8 @@ export default class EnterpriseClusters extends PureComponent {
           return (
             <span
             >
-              {this.handlUnit(item.used_memory)}/
-              {this.handlUnit(item.total_memory)}
+              {item.used_memory == null ? '-' : this.handlUnit(item.used_memory)}/
+              {item.total_memory == null ? '-' : this.handlUnit(item.total_memory)}
             </span>
           );
         }
@@ -562,7 +562,7 @@ export default class EnterpriseClusters extends PureComponent {
         width: 110,
         render: (_, item) => {
           return (
-            <span>{item.used_cpu}/{item.total_cpu}</span>
+            <span>{item.used_cpu ?? '-'}/{item.total_cpu ?? '-'}</span>
           );
         }
       },

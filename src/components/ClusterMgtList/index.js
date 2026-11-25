@@ -238,10 +238,10 @@ class Index extends Component {
         key: 'cpu',
         render: (val, row) => {
           const { req_cpu, cap_cpu } = row
-          const cpuUsed = ((req_cpu / cap_cpu) * 100).toFixed(1);
+          const cpuUsed = req_cpu != null && cap_cpu > 0 ? ((req_cpu / cap_cpu) * 100).toFixed(1) + '%' : '-';
           return <>
-            <p className={styles.tdStyle}>{formatMessage({id:'enterpriseColony.mgt.cluster.assigned'})}{cpuUsed}%</p>
-            <p>{req_cpu.toFixed(1)} / {cap_cpu.toFixed(1)} Core</p>
+            <p className={styles.tdStyle}>{formatMessage({id:'enterpriseColony.mgt.cluster.assigned'})}{cpuUsed}</p>
+            <p>{req_cpu == null ? '-' : req_cpu.toFixed(1)} / {cap_cpu.toFixed(1)} Core</p>
           </>
         }
       },
@@ -251,10 +251,10 @@ class Index extends Component {
         key: 'mey',
         render: (val, row) => {
           const { cap_memory, req_memory } = row
-          const cpuUsed = ((req_memory / cap_memory) * 100).toFixed(1);
+          const cpuUsed = req_memory != null && cap_memory > 0 ? ((req_memory / cap_memory) * 100).toFixed(1) + '%' : '-';
           return <>
-            <p className={styles.tdStyle}>{formatMessage({id:'enterpriseColony.mgt.cluster.assigned'})}{cpuUsed}%</p>
-            <p>{req_memory.toFixed(1)} / {cap_memory.toFixed(1)} GB</p>
+            <p className={styles.tdStyle}>{formatMessage({id:'enterpriseColony.mgt.cluster.assigned'})}{cpuUsed}</p>
+            <p>{req_memory == null ? '-' : req_memory.toFixed(1)} / {cap_memory.toFixed(1)} GB</p>
           </>
 
         }

@@ -54,25 +54,6 @@ export function adaptConsoleRequest(url, options, scope, send) {
   if (/\/kclusters$/.test(path) && path.startsWith('/console/proxy/enterprise-server/') && method === 'post' && data.provider_name === 'custom') {
     return send(path, { ...options, data: { name: data.name, kubeconfig: data.kubeconfig, provider_name: 'custom' } });
   }
-  const enterprise = path.match(/^\/console\/enterprise\/([^/]+)\/(info|regions)$/);
-  if (enterprise && method === 'get') {
-    const [, id, resource] = enterprise;
-    if (resource === 'regions') {
-      return send(`/console/proxy/enterprise-server/api/v1/enterprises/${id}/kclusters`, options)
-        .then(response => {
-          if (!response) return response;
-          const clusters = response.list || (response.bean && response.bean.clusters) || [];
-          return list(clusters.map(c => ({
-            ...c, enterprise_id: id, region_id: c.region_id || c.cluster_id || c.id,
-            region_name: c.region_name || c.name, region_alias: c.region_alias || c.name,
-          })));
-        });
-    }
-    return send('/console/enterprises', options).then(response => {
-      const item = response && (response.list || []).find(e => e.enterprise_id === id);
-      return item ? bean(item) : undefined;
-    });
-  }
   if (['/console/custom_configs', '/console/users/custom_configs'].includes(path) && ['get', 'put'].includes(method)) {
     // The original topology guide records dismissal through this service.
     const key = 'rainbond-v7.guide.' + path;

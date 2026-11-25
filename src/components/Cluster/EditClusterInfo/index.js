@@ -128,6 +128,7 @@ class EditClusterInfo extends PureComponent {
               })(<Input placeholder={formatMessage({id:'placeholder.cluster.edit.region_alias'})} />)}
             </FormItem>
           </div>
+          {regionInfo.connection_mode !== 'kubeconfig' && <>
           <div style={{ display: 'flex' }}>
             <FormItem
               label={formatMessage({id:'enterpriseColony.edit.form.label.url'})}
@@ -248,6 +249,9 @@ class EditClusterInfo extends PureComponent {
                 />
               )}
             </FormItem>
+          </div>
+          </>}
+          <div style={{ display: 'flex' }}>
             <FormItem label={formatMessage({id:'enterpriseColony.edit.form.label.desc'})} {...is_language} style={{ width: '50%' }}>
               {getFieldDecorator('desc', {
                 initialValue: regionInfo.desc

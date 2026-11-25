@@ -604,6 +604,7 @@ class Index extends Component {
         align: 'center',
         width: '100px',
         render: (_, item) => {
+          if (rowClusterInfo.connection_mode === 'kubeconfig') return '-';
           return [
             <a
               onClick={() => {
