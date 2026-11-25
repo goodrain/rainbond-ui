@@ -28,7 +28,6 @@ import RapidCopy from '../../components/RapidCopy';
 import VisterBtn from '../../components/visitBtnForAlllink';
 import { buildApp } from '../../services/createApp';
 import AppDeteleResource from '../../components/AppDeteleResource'
-import { batchOperation } from '../../services/app';
 import cookie from '../../utils/cookie';
 import globalUtil from '../../utils/global';
 import rainbondUtil from '../../utils/rainbond';
@@ -373,7 +372,7 @@ export default class Index extends PureComponent {
   };
   toDelete = () => {
     this.closeComponentTimer();
-    this.setState({ toDelete: true });
+    this.setState({ toDelete: true, resourceList: null }, this.handleGroupAllResource);
   };
   toDeleteResource = () => {
     this.setState({ toDeleteResource: true });
@@ -594,48 +593,32 @@ export default class Index extends PureComponent {
   };
 
   handlePromptModalOpen = () => {
-    const { code, serviceIds } = this.state;
+    const { code } = this.state;
     const { dispatch } = this.props;
-    if (code === 'restart') {
-      batchOperation({
-        action: code,
-        team_name: globalUtil.getCurrTeamName(),
-        serviceIds: serviceIds && serviceIds.join(',')
-      }).then(res => {
+    dispatch({
+      type: 'global/buildShape',
+      payload: {
+        tenantName: globalUtil.getCurrTeamName(),
+        group_id: this.getGroupId(),
+        action: code
+      },
+      callback: res => {
         if (res && res.status_code === 200) {
           notification.success({
-            message: formatMessage({ id: 'notification.success.reboot_success' })
+            message: res.msg_show || formatMessage({ id: 'notification.success.build_success' }),
+            duration: '3'
           });
           this.handlePromptModalClose();
         }
         this.loadTopology(false);
-      });
-    } else {
-      dispatch({
-        type: 'global/buildShape',
-        payload: {
-          tenantName: globalUtil.getCurrTeamName(),
-          group_id: this.getGroupId(),
-          action: code
-        },
-        callback: res => {
-          if (res && res.status_code === 200) {
-            notification.success({
-              message: res.msg_show || formatMessage({ id: 'notification.success.build_success' }),
-              duration: '3'
-            });
-            this.handlePromptModalClose();
-          }
-          this.loadTopology(false);
-        },
-        handleError: err => {
-          notification.error({
-            message: err.data.msg_show,
-          });
-          this.handlePromptModalClose();
-        }
-      });
-    }
+      },
+      handleError: err => {
+        notification.error({
+          message: err.response?.data?.msg_show || err.data?.msg_show,
+        });
+        this.handlePromptModalClose();
+      }
+    });
   };
 
   handlePromptModalClose = () => {

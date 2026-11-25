@@ -1179,7 +1179,8 @@ export async function deleteGroupAllResource(body = {}, handleError) {
     {
       method: 'delete',
       data: {
-        cascade_crd: body.cascade_crd || false
+        cascade_crd: body.cascade_crd || false,
+        deletion_revision: body.deletion_revision
       },
       handleError
     }

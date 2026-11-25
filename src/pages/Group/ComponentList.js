@@ -222,8 +222,9 @@ export default class ComponentList extends Component {
         }
       },
       handleError: err => {
+        this.handleOperationState(false);
         notification.error({
-          message: err.data.msg_show
+          message: err.response?.data?.msg_show || err.data?.msg_show || err.message
         });
       }
     })

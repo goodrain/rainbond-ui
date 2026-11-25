@@ -38,7 +38,8 @@ export default class AppDeteleResource extends PureComponent {
           payload: {
             team_name,
             group_id,
-            cascade_crd: !!(impact.requires_cascade && isEnterpriseAdmin)
+            cascade_crd: !!(impact.requires_cascade && isEnterpriseAdmin),
+            deletion_revision: infoList.deletion_revision
           },
           callback: res => {
             if (res && res.status_code === 200) {
@@ -220,6 +221,7 @@ export default class AppDeteleResource extends PureComponent {
                     <Button onClick={onCancel}> <FormattedMessage id='button.cancel'/> </Button>,
                     <Button
                       type="primary"
+                      disabled={!infoList?.deletion_revision}
                       onClick={onDelete}
                     >
                       {formatMessage({id:'button.delete'})}
@@ -230,7 +232,7 @@ export default class AppDeteleResource extends PureComponent {
                     <Button
                       type="primary"
                       loading={loading}
-                      disabled={cascadeDisabled || loading}
+                      disabled={!infoList?.deletion_revision || cascadeDisabled || loading}
                       onClick={this.handleDeleteResource}
                     >
                       {loading

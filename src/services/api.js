@@ -1482,7 +1482,7 @@ export async function deleteEnterpriseUsers(params) {
 /** 构建拓扑图 */
 export async function toBuildShape(params, handleError) {
   return request(
-    `${apiconfig.baseUrl}/console/teams/${params.tenantName}/groups/${params.group_id}/common_operation `,
+    `${apiconfig.baseUrl}/console/teams/${params.tenantName}/groups/${params.group_id}/common_operation`,
     {
       method: 'post',
       data: {

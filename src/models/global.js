@@ -1,3 +1,4 @@
+import { captureTopologyOperation } from '../utils/topologyRefresh';
 import {
   addConfiguration,
   addEnterpriseAdminTeams,
@@ -1035,7 +1036,9 @@ export default {
       }
     },
     *buildShape({ payload, callback, handleError }, { call }) {
+      const refresh = captureTopologyOperation({ ...payload, team_name: payload.tenantName });
       const response = yield call(toBuildShape, payload, handleError);
+      refresh(response);
       if (callback) {
         callback(response);
       }

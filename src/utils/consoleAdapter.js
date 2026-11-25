@@ -89,13 +89,10 @@ export function adaptConsoleRequest(url, options, scope, send) {
       return list(members, { bean: { total: members.length } });
     });
   }
-  const groupRead = resource.match(/^groups\/([^/]+)(?:\/(status|services))?$/);
-  if (groupRead && groupRead[2] && method === 'get') {
-    const [, id, type] = groupRead;
-    return fetchAPI(applicationPath(team, cluster, id), app => {
-      if (type === 'services') return list((app.members || []).map(c => service(c, app)));
-      if (type === 'status') return list({ status: 'UNKNOWN', memory: 0, cpu: 0, disk: 0 });
-    });
+  const services = resource.match(/^groups\/([^/]+)\/services$/);
+  if (services && method === 'get') {
+    return fetchAPI(applicationPath(team, cluster, services[1]), app =>
+      list((app.members || []).map(c => service(c, app))));
   }
 
   return undefined;

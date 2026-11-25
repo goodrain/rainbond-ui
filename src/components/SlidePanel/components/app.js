@@ -7,7 +7,6 @@ import globalUtil from '@/utils/global';
 import { notification, Button, Dropdown, Menu, Icon, Tag, Modal, Divider, Row, Col, Tooltip, Badge, Spin } from 'antd';
 import { routerRedux } from 'dva/router';
 import { connect } from 'dva';
-import { batchOperation } from '../../../services/app';
 import { buildApp } from '../../../services/createApp';
 import VisterBtnWithIcon from './VisterBtnWithIcon';
 import AppDeteleResource from '../../../components/AppDeteleResource'
@@ -897,42 +896,28 @@ export default class app extends Component {
     });
   };
   handlePromptModalOpen = () => {
-    const { code, serviceIds } = this.state;
+    const { code } = this.state;
     const { dispatch } = this.props;
-    if (code === 'restart') {
-      batchOperation({
-        action: code,
-        team_name: globalUtil.getCurrTeamName(),
-        serviceIds: serviceIds && serviceIds.join(',')
-      }).then(res => {
+    const { team, region, id } = this.getApplicationReadSnapshot();
+    dispatch({
+      type: 'global/buildShape',
+      payload: {
+        tenantName: team,
+        region_name: region,
+        group_id: id,
+        action: code
+      },
+      callback: res => {
         if (res && res.status_code === 200) {
           notification.success({
-            message: formatMessage({ id: 'notification.success.reboot_success' })
+            message: res.msg_show || formatMessage({ id: 'notification.success.build_success' }),
+            duration: '3'
           });
           this.handlePromptModalClose();
         }
         this.fetchAppDetailState(true);
-      });
-    } else {
-      dispatch({
-        type: 'global/buildShape',
-        payload: {
-          tenantName: globalUtil.getCurrTeamName(),
-          group_id: globalUtil.getAppID(),
-          action: code
-        },
-        callback: res => {
-          if (res && res.status_code === 200) {
-            notification.success({
-              message: res.msg_show || formatMessage({ id: 'notification.success.build_success' }),
-              duration: '3'
-            });
-            this.handlePromptModalClose();
-          }
-          this.fetchAppDetailState(true);
-        }
-      });
-    }
+      }
+    });
   };
   handleOpenRapidCopy = () => {
     this.setState({
@@ -947,7 +932,7 @@ export default class app extends Component {
   };
   toDelete = () => {
     this.closeComponentTimer();
-    this.setState({ toDelete: true }, this.handleGroupAllResource);
+    this.setState({ toDelete: true, resourceList: null }, this.handleGroupAllResource);
   };
   toDeleteResource = () => {
     this.setState({ toDeleteResource: true });
