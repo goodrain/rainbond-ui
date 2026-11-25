@@ -2,7 +2,6 @@ import { Form, Upload } from 'antd';
 import React, { PureComponent } from 'react';
 import CodeMirror from 'react-codemirror';
 import jsYaml from 'js-yaml';
-import apiconfig from '../../../config/api.config';
 import cookie from '../../utils/cookie';
 import globalUtil from '../../utils/global';
 import styles from './index.less';
@@ -211,39 +210,27 @@ class CodeMirrorForm extends PureComponent {
       }
     }
   }
-  handleChangeUpload = info => {
-    const { beforeUpload } = this.props;
-    if (beforeUpload) {
-      if (beforeUpload(info.file, false)) {
-        this.handleFile(info);
-      }
-      return null;
-    }
+  readSelectedFile = file => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      this.emitValue(reader.result);
+      const editor = this.getEditor();
+      if (editor) editor.setValue(reader.result);
+    };
+    reader.readAsText(file, 'UTF-8');
+  };
 
-    return this.handleFile(info);
+  importLocalFile = file => {
+    const { beforeUpload } = this.props;
+    if (!beforeUpload || beforeUpload(file, true)) this.readSelectedFile(file);
+    return false;
   };
-  handleFile = info => {
-    let fileList = [...info.fileList];
-    if (fileList.length > 0) {
-      fileList = fileList.slice(-1);
-      this.readFileContents(fileList, 'file_content');
-    }
-  };
-  readFileContents = fileList => {
-    let fileString = '';
-    for (let i = 0; i < fileList.length; i++) {
-      const reader = new FileReader(); // 新建一个FileReader
-      reader.readAsText(fileList[i].originFileObj, 'UTF-8'); // 读取文件
-      // eslint-disable-next-line no-loop-func
-      reader.onload = evt => {
-        // 读取完文件之后会回来这里
-        fileString += evt.target.result; // 读取文件内容
-        this.emitValue(fileString);
-        const editor = this.getEditor();
-        if (editor) {
-          editor.setValue(fileString);
-        }
-      };
+
+  handleChangeUpload = info => {
+    const file = info.fileList[info.fileList.length - 1];
+    const { beforeUpload } = this.props;
+    if (file && (!beforeUpload || beforeUpload(info.file, false))) {
+      this.readSelectedFile(file.originFileObj || file);
     }
   };
   validateYaml = (value) => {
@@ -436,15 +423,12 @@ class CodeMirrorForm extends PureComponent {
             <div>
               {isUpload && (
                 <Upload
-                  action={
-                    action ||
-                    `${apiconfig.baseUrl}/console/enterprise/team/certificate`
-                  }
+                  action={action}
                   showUploadList={false}
                   withCredentials
                   headers={{ Authorization: `GRJWT ${token}` }}
-                  beforeUpload={beforeUpload || false}
-                  onChange={this.handleChangeUpload}
+                  beforeUpload={action ? beforeUpload : this.importLocalFile}
+                  onChange={action ? this.handleChangeUpload : undefined}
                 >
                   {globalUtil.fetchSvg('uploads')}
                 </Upload>

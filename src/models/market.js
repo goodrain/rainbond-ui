@@ -56,7 +56,7 @@ export default {
       const response = yield call(fetchAppModels, {
         ...payload,
         arch: normalizeMarketArch(payload && payload.arch, archInfo)
-      });
+      }, handleError);
       if (response && callback) {
         callback(response);
       }
@@ -200,12 +200,12 @@ export default {
         }
       }
     },
-    *fetchMarkets({ payload, callback }, { call, select }) {
+    *fetchMarkets({ payload, callback, handleError }, { call, select }) {
       const archInfo = yield select(state => state.index.archInfo);
       const response = yield call(fetchMarkets, {
         ...payload,
         arch: normalizeMarketArch(payload && payload.arch, archInfo)
-      });
+      }, handleError);
       if (response && callback) {
         callback(response);
       }

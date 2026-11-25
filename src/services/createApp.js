@@ -569,6 +569,7 @@ export async function installApp(body = {}, handleError) {
           ? body.install_from_cloud
           : false,
         market_name: body.marketName,
+        request_key: body.request_key,
         dry_run: body.dry_run
       },
       params: {

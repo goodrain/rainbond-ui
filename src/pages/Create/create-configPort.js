@@ -9,6 +9,7 @@ import { setNodeLanguage } from '../../services/createApp';
 import AppConfigPort from '../../components/AppCreateConfigPort';
 import ConfirmModal from '../../components/ConfirmModal';
 import globalUtil from '../../utils/global';
+import appUtil from '../../utils/app';
 import httpResponseUtil from '../../utils/httpResponse';
 import roleUtil from '../../utils/role';
 import pageheaderSvg from '../../utils/pageHeaderSvg';
@@ -68,7 +69,6 @@ export default class Index extends PureComponent {
   }
   componentDidMount() {
     this.loadDetail();
-    this.getRuntimeInfo();  // 获取构建环境变量
   }
   componentWillUnmount() {
     this.props.dispatch({ type: 'appControl/clearDetail' });
@@ -91,6 +91,7 @@ export default class Index extends PureComponent {
       },
       callback: data => {
         this.setState({ appDetail: data });
+        if (!appUtil.isManualImage(data)) this.getRuntimeInfo();
       },
       handleError: err => {
         if (err) {
@@ -155,7 +156,7 @@ export default class Index extends PureComponent {
     const isPureStatic = soundCodeLanguage === 'static' || cnbParams?.isPureStatic;
 
     this.setState({ buildAppLoading: true }, () => {
-      if (isCnbTargetLanguage(soundCodeLanguage) || isPureStatic) {
+      if (!appUtil.isManualImage(appDetail) && (isCnbTargetLanguage(soundCodeLanguage) || isPureStatic)) {
         // 优先使用 runtimeInfo（来自后端，可能在配置页面被用户修改过），其次使用 sessionStorage（来自检测阶段）
         // 如果都没有，默认为 other-static（前端静态项目）
         const cnbFramework = runtimeInfo?.CNB_FRAMEWORK || cnbParams?.framework || 'other-static';

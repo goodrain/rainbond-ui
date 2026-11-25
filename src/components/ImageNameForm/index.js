@@ -104,18 +104,14 @@ export default class Index extends PureComponent {
   componentWillUnmount() {
     this.loop = false;
   }
+  getImageGroupId = () => this.props.groupId || globalUtil.getAppID() || this.props.location?.query?.group_id;
   componentDidMount() {
     this.handleJarWarUpload();
     this.handleGetWarehouse();
-    const { handleType, groupId, autoUseDemo } = this.props;
-    const group_id = globalUtil.getAppID()
-    if (group_id) {
-      this.setState({
-        creatComPermission: role.queryPermissionsInfo(this.props.currentTeamPermissionsInfo?.team, 'app_overview', `app_${group_id}`)
-      })
-    }
-    if (handleType && handleType === 'Service') {
-      this.fetchComponentNames(Number(groupId));
+    const { autoUseDemo } = this.props;
+    const groupId = this.getImageGroupId();
+    if (groupId) {
+      this.fetchComponentNames(groupId);
     }
     if (autoUseDemo) {
       this.applyImageDemoToForm();
@@ -163,7 +159,7 @@ export default class Index extends PureComponent {
     e.preventDefault();
     const { form, onSubmit, archInfo, imgRepostoryList, secretId, isPublic = true, pluginsList } = this.props;
     const { event_id, radioKey, existFileList } = this.state;
-    const group_id = globalUtil.getAppID();
+    const group_id = this.getImageGroupId();
     const isCloudProxy = PluginUtil.isInstallPlugin(pluginsList, 'rainbond-bill');
 
     // 获取当前表单值
@@ -924,7 +920,7 @@ export default class Index extends PureComponent {
       showImageDemo,
       creatComPermission: { isCreate }
     } = this.state;
-    const group_id = globalUtil.getAppID();
+    const group_id = this.getImageGroupId();
     const myheaders = {};
     const data = this.props.data || {};
     const disableds = this.props.disableds || [];

@@ -113,7 +113,7 @@ export default class Main extends PureComponent {
       })
     } else {
       const { dispatch } = this.props;
-      const group_id = globalUtil.getAppID()
+      const group_id = (globalUtil.getAppID() || this.props.location.query?.group_id || '')
       dispatch(
         routerRedux.push(
           `/team/${globalUtil.getCurrTeamName()}/region/${globalUtil.getCurrRegionName()}/create/image/${key}?group_id=${group_id}`
@@ -214,7 +214,7 @@ export default class Main extends PureComponent {
       type = 'custom';
     }
     const Com = map[type];
-    const group_id = globalUtil.getAppID() || ''
+    const group_id = (globalUtil.getAppID() || this.props.location.query?.group_id || '')
     const isAppOverview = this.props.location?.query?.type || '';
 
     return (

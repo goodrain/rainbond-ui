@@ -202,7 +202,7 @@ export default class AddVolumes extends PureComponent {
           {isVirtualMachine ? null : (
             <FormItem {...formItemLayout} label={<FormattedMessage id="componentOverview.body.tab.AddStorage.mode" />}>
               {getFieldDecorator('mode', {
-                initialValue: data.mode || 777,
+                initialValue: data.mode ?? 777,
                 rules: [{ required: true, validator: this.modeCheck }]
               })(<InputNumber min={0} style={{ width: '100%' }} />)}
             </FormItem>

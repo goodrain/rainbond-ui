@@ -252,6 +252,10 @@ const appUtil = {
   },
   // 是否是dockerfile类型的应用
   // 获取源码创建应用的语言类型
+  isManualImage(appDetail) {
+    const service = appDetail && appDetail.service;
+    return !!service && service.service_source === 'docker_image' && service.code_from === 'image_manual';
+  },
   getLanguage(appDetail) {
     let language = appDetail && appDetail.service && appDetail.service.language || '';
     if (language) {

@@ -6,7 +6,10 @@ import AppShareInstall from '@/components/AppShareInstall';
 import Exception from '@/components/Exception';
 import { Link } from 'dva/router';
 import newRole from '@/utils/newRole';
-import cookie from '@/utils/cookie';
+import { fetchMarkets } from '@/services/market';
+import { preflightInstallApp } from '@/services/createApp';
+import handleAPIError from '@/utils/error';
+import { newMarketInstallKey } from '@/utils/marketInstallPreflight';
 import handleApplicationCreationError from '@/utils/applicationCreationError';
 @connect(({ user }) => ({
   currUser: user.currentUser,
@@ -21,75 +24,39 @@ export default class MarketPlaceInstallApp extends Component {
     };
   }
   componentDidMount() {
-    this.handleAppStoreTabs();
-    // this.fetchAppInfo();
-    this.getAppNames();
+    this.loadApp();
   }
 
-  // 获取当前团队下的所有应用名称
-  getAppNames = () => {
-    const { dispatch, currUser } = this.props;
-    const teamName = currUser.teams[0]?.team_name;
-    dispatch({
-      type: 'teamControl/fetchAppNames',
-      payload: {
-        team_name: teamName,
-        region_name: currUser.teams[0]?.region[0]?.team_region_name,
-      }
+  componentDidUpdate(prev) {
+    if (prev.currUser?.enterprise_id !== this.props.currUser?.enterprise_id ||
+        prev.match.params.appId !== this.props.match.params.appId) {
+      this.loadApp();
+    }
+  }
+
+  loadApp = async () => {
+    const { currUser, match, location } = this.props;
+    if (!currUser?.enterprise_id) return;
+    const appId = match.params.appId;
+    this.setState({ loading: true });
+    const result = await fetchMarkets({
+      enterprise_id: currUser.enterprise_id,
+      name: 'RainbondMarket',
+      query: location.query?.app_name || '',
+      page: 1,
+      pageSize: 100,
     });
-  }
-
-  handleAppStoreTabs = (tab) => {
-    const { dispatch } = this.props;
-    dispatch({
-      type: 'market/fetchMarketsTab',
-      payload: {
-        enterprise_id: this.props?.currUser?.enterprise_id
-      },
-      callback: (res) => {
-        this.fetchAppInfo(res.list[0]?.name)
-      }
-    })
-  }
-
-  // 查询应用市场应用的详情
-  fetchAppInfo = (storeName) => {
-    const { dispatch } = this.props;
-    dispatch({
-      type: 'market/fetchMarkets',
-      payload: {
-        enterprise_id: this.props?.currUser?.enterprise_id,
-        pageSize: 999,
-        page: 1,
-        name: storeName ||'RainbondMarket',
-        query: this.props?.location?.query?.app_name,
-        is_plugin: false,
-        arch: 'amd64'
-      },
-      callback: (res) => {
-        if (res && res.list && res.list.length > 0) {
-          const appInfo = res.list.find(item => item.app_id === this.props?.match?.params?.appId);
-          this.setState({
-            appInfo: appInfo,
-            loading: false
-          })
-        }
-      },
-      handleError: () => {
-        this.setState({
-          loading: false
-        })
-      }
-    })
-  }
+    if (this.props.match.params.appId === appId) {
+      const appInfo = result?.list?.find(app => app.app_id === appId);
+      this.setState({ appInfo, loading: false, catalogError: !result });
+    }
+  };
 
   // 安装应用
   installApp = (teamName, regionName, values) => {
     const { appInfo } = this.state;
     const { dispatch, currUser } = this.props;
-    cookie.set('team_name', values.team_name);
-    cookie.set('region_name', regionName);
-    dispatch({
+    return dispatch({
       type: 'application/addGroup',
       payload: {
         region_name: regionName,
@@ -101,7 +68,8 @@ export default class MarketPlaceInstallApp extends Component {
       callback: (res) => {
         if(res && res.group_id){
           newRole.refreshPermissionsInfo()
-          this.installShareApp(teamName, regionName, values, res.group_id)
+          this.createdGroup = { name: values.group_name, id: res.group_id };
+          return this.installShareApp(teamName, regionName, values, res.group_id)
         }
       },
       handleError: err => {
@@ -118,7 +86,7 @@ export default class MarketPlaceInstallApp extends Component {
   installShareApp = (teamName, regionName, values, group_id) => {
     const { appInfo } = this.state;
     const { dispatch, currUser } = this.props;
-    dispatch({
+    return dispatch({
       type: 'createApp/installApp',
       payload: {
         region_name: regionName,
@@ -129,8 +97,10 @@ export default class MarketPlaceInstallApp extends Component {
         app_version: values.version,
         install_from_cloud: true,
         marketName: 'RainbondMarket',
+        request_key: this.requestKey,
       },
       callback: () => {
+        this.submitting = false;
         // 刷新左侧按钮
         this.setState({
           isShare: false
@@ -141,7 +111,8 @@ export default class MarketPlaceInstallApp extends Component {
           )
           );
       },
-      handleError: () => {
+      handleError: err => {
+        handleAPIError(err);
         this.setState({
           isShare: false
         })
@@ -156,29 +127,46 @@ export default class MarketPlaceInstallApp extends Component {
    * @param {Object} values - 表单提交的值，包含团队名、区域名、组ID等。
    * @param {string} regionName - 应用将被安装的区域名称。
    */
-  handleInstallApp = (values) => {
-    const { appInfo } = this.state;
-    const { dispatch, currUser } = this.props;
-    const teamName = this.props.currUser.teams[0]?.team_name;
-    const regionName = this.props.currUser.teams[0]?.region[0]?.team_region_name;
-    this.setState({
-      isShare: true
-    })
-    if(values.install_type === 'new'){
-      this.installApp(teamName, regionName, values)
-    } else {
-      this.installShareApp(teamName, regionName, values, values.group_id)
+  handleInstallApp = async values => {
+    if (this.submitting) return;
+    const team = this.props.currUser.teams?.[0];
+    const teamName = team?.team_name;
+    const regionName = team?.region?.[0]?.team_region_name;
+    if (!teamName || !regionName) {
+      notification.warning({message: '请先接入 Kubernetes 集群'});
+      return;
     }
-  }
+    this.submitting = true;
+    this.setState({isShare: true});
+    const newGroup = values.install_type === 'new';
+    const groupId = newGroup ? (this.createdGroup?.name === values.group_name ? this.createdGroup.id : undefined) : values.group_id;
+    const intent = JSON.stringify([teamName, regionName, newGroup ? values.group_name : groupId, values.version]);
+    if (this.intent !== intent) {
+      this.intent = intent;
+      this.requestKey = newMarketInstallKey();
+    }
+    try {
+      const ready = await preflightInstallApp({
+        team_name: teamName, region_name: regionName, group_id: groupId,
+        app_id: this.state.appInfo.app_id, app_version: values.version,
+        marketName: 'RainbondMarket', install_from_cloud: true,
+      }, handleAPIError);
+      if (!ready) { this.setState({isShare:false}); return; }
+      if (newGroup && !groupId) await this.installApp(teamName, regionName, values);
+      else await this.installShareApp(teamName, regionName, values, groupId);
+    } finally {
+      this.submitting = false;
+    }
+  };
 
   render() {
     const { currUser } = this.props;
-    const { appInfo, isShare, loading } = this.state;
+    const { appInfo, isShare, loading, catalogError } = this.state;
     const eid = currUser.enterprise_id;
     const teams = currUser.teams;
-    const teamName = this.props.currUser.teams[0]?.team_name;
-    const regionName = this.props.currUser.teams[0]?.region[0]?.team_region_name;
-    const appName = this.props?.location?.query?.app_name;
+    const teamName = this.props.currUser?.teams?.[0]?.team_name;
+    const regionName = this.props.currUser?.teams?.[0]?.region[0]?.team_region_name;
+    const appName = appInfo?.app_name || this.props?.location?.query?.app_name;
 
     if (loading) {
       return (
@@ -207,7 +195,7 @@ export default class MarketPlaceInstallApp extends Component {
     return (
       <Exception
         type="404"
-        title="未找到应用"
+        title={catalogError ? "应用商店暂时无法访问" : "未找到应用"}
         desc={
           <p style={{ color: '#666' }}>
             抱歉，未找到与"{appName}"相关的应用信息

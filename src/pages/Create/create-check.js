@@ -22,6 +22,7 @@ import {
   setNodeLanguage,
 } from '../../services/createApp';
 import globalUtil from '../../utils/global';
+import appUtil from '../../utils/app';
 import rainbondUtil from '../../utils/rainbond';
 import regionUtil from '../../utils/region';
 import roleUtil from '../../utils/role';
@@ -228,8 +229,12 @@ export default class CreateCheck extends React.Component {
       },
       callback: appDetail => {
         if (appDetail) {
-          this.setState({ appDetail: appDetail.service });
-          this.getCheckuuid();
+          if (appUtil.isManualImage(appDetail)) {
+            this.setState({ appDetail: appDetail.service, status: 'image' });
+          } else {
+            this.setState({ appDetail: appDetail.service });
+            this.getCheckuuid();
+          }
         }
       },
       handleError: err => {
@@ -2173,6 +2178,16 @@ export default class CreateCheck extends React.Component {
             minHeight: 400
           }}
         >
+          {status === 'image' && (
+            <Result
+              type="success"
+              title={formatMessage({ id: 'teamAdd.create.image.reference_saved' })}
+              description={appDetail.image}
+              actions={<Button type="primary" data-testid="rbd-build-wizard-next" onClick={this.handleConfigFile}>
+                {formatMessage({ id: 'button.next_step' })}
+              </Button>}
+            />
+          )}
           {status === 'checking' && this.renderChecking()}
           {status === 'success' && (isMulti !== true || showMultiModuleBuildChoice) && this.renderSuccess(buildAppLoading)}
           {status === 'success' && isMulti === true && !showMultiModuleBuildChoice && this.renderMoreService(buildAppLoading)}
@@ -2182,8 +2197,8 @@ export default class CreateCheck extends React.Component {
     );
     return (
       <PageHeaderLayout
-        title={formatMessage({ id: 'versionUpdata_6_1.check' })}
-        content={formatMessage({ id: 'versionUpdata_6_1.content4' })}
+        title={formatMessage({ id: status === 'image' ? 'teamAdd.create.image.title' : 'versionUpdata_6_1.check' })}
+        content={status === 'image' ? undefined : formatMessage({ id: 'versionUpdata_6_1.content4' })}
         titleSvg={pageheaderSvg.getPageHeaderSvg("check", 18)}
       >
         {ServiceGetData ? box : <Card bordered={false}>{box}</Card>}

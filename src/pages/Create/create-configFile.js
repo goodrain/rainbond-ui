@@ -103,7 +103,7 @@ export default class Index extends PureComponent {
         }
       },
       handleError: () => {
-        this.setState({ showEnterprisePlugin: false });
+        this.setState({ showEnterprisePlugin: false }, this.loadDetail);
       },
     });
   }

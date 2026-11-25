@@ -4,6 +4,10 @@ import preflightPresentation from './preflightPresentation';
 
 const { getPreflightDisplay } = preflightPresentation;
 
+export function newMarketInstallKey() {
+  return Array.from(window.crypto.getRandomValues(new Uint8Array(16)), n => n.toString(16).padStart(2, '0')).join('');
+}
+
 export function getMarketInstallPreflightBean(response) {
   if (!response) {
     return {};

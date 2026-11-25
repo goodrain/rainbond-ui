@@ -109,6 +109,7 @@ const teamAdd = {
   'teamAdd.create.code.selectDemo':'选择示例',
 
   // image
+  'teamAdd.create.image.reference_saved': '镜像地址已保存',
   'teamAdd.create.image.title':'从镜像创建组件',
   'teamAdd.create.image.desc':'支持从容器以及虚拟机创建应用。',
   'teamAdd.create.image.tabImage':'容器镜像',

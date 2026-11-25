@@ -41,13 +41,14 @@ export async function delAppVersion(param) {
     }
   );
 }
-export async function fetchMarkets(params = {}) {
+export async function fetchMarkets(params = {}, handleError) {
 
   const { enterprise_id, name, pageSize, page, query, is_plugin, arch } = params;
   return request(
     `${apiconfig.baseUrl}/console/enterprise/${enterprise_id}/cloud/markets/${name}/app-models`,
     {
       method: 'get',
+      handleError,
       params: {
         page_size: pageSize,
         page,

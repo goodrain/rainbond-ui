@@ -1245,7 +1245,11 @@ class RenderDeploy extends PureComponent {
     };
   }
   componentDidMount() {
-    this.getRuntimeInfo();
+    if (appUtil.isManualImage(this.props.appDetail)) {
+      this.setState({ runtimeInfo: {} });
+    } else {
+      this.getRuntimeInfo();
+    }
     this.props.onRef(this)
   }
   componentWillUnmount() {
@@ -1258,7 +1262,7 @@ class RenderDeploy extends PureComponent {
     if (!onReadyChange) {
       return;
     }
-    const language = appUtil.getLanguage(appDetail);
+    const language = !appUtil.isManualImage(appDetail) && appUtil.getLanguage(appDetail);
     const cpuReady = Boolean(
       this.childCpu && typeof this.childCpu.handleSubmitCpu === 'function'
     );
@@ -1282,7 +1286,7 @@ class RenderDeploy extends PureComponent {
     const isDeploytype = true;
     const isSource = true;
     const { runtimeInfo } = this.state
-    const language = appUtil.getLanguage(appDetail);
+    const language = !appUtil.isManualImage(appDetail) && appUtil.getLanguage(appDetail);
 
     if (!this.childCpu || typeof this.childCpu.handleSubmitCpu !== 'function') {
       return false
@@ -1341,7 +1345,7 @@ class RenderDeploy extends PureComponent {
     const { runtimeInfo } = this.state;
     const method = appDetail && appDetail.service && appDetail.service.extend_method
     if (!runtimeInfo) return null;
-    const language = appUtil.getLanguage(appDetail);
+    const language = !appUtil.isManualImage(appDetail) && appUtil.getLanguage(appDetail);
     return (
       <div>
         {isDeploytype && (
