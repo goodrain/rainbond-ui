@@ -29,7 +29,7 @@ class InstanceList extends PureComponent {
   };
   getContainerMem = (containers, type) => {
     const { method } = this.props
-    let memRate = 0;
+    let memRate = null;
     if (method === 'vm') {
       containers &&
         containers.map(c => {
@@ -45,10 +45,10 @@ class InstanceList extends PureComponent {
           }
         });
     }
-    if(type){
-      return  memRate
+    if (memRate == null || memRate === '' || !Number.isFinite(Number(memRate))) {
+      return type ? 0 : '—';
     }
-    return memRate + '%';
+    return type ? Number(memRate) : memRate + '%';
   };
   getMemorySum = containers => {
     let memorySum = 0;

@@ -100,7 +100,7 @@ export default class Register extends Component {
   getLoginRole = (currUser) => {
     const { dispatch } = this.props;
     const { teams } = currUser
-    if (teams && teams.length > 0) {
+    if (teams && teams.length > 0 && teams[0].region && teams[0].region.length > 0) {
       const { team_name, region } = teams[0]
       const { team_region_name } = region[0]
       if (team_name && team_region_name) {
@@ -108,7 +108,7 @@ export default class Register extends Component {
       }
     } else {
       if (currUser?.is_enterprise_admin) {
-        return `/enterprise/${currUser?.enterprise_id}/index`
+        return `/enterprise/${currUser?.enterprise_id}/clusters`
       } else {
         return `/account/center/personal`
       }
@@ -129,7 +129,7 @@ export default class Register extends Component {
           dispatch(routerRedux.replace(`/team/default/region/${regionName}/index`))
         }
       } else {
-        dispatch(routerRedux.replace(`/enterprise/${eid}/index`))
+        dispatch(routerRedux.replace(eid ? `/enterprise/${eid}/clusters` : '/'))
       }
     } else {
       if (redirectUrl && redirect && redirect.includes('marketplace/install')) {

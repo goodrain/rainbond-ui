@@ -1,4 +1,4 @@
-import { Col, Icon, Modal, Row, Spin, Tabs, Tooltip, Tree } from 'antd';
+import { Col, Modal, Row, Spin, Tabs, Tree } from 'antd';
 import { connect } from 'dva';
 import React, { PureComponent } from 'react';
 import { formatMessage } from '@/utils/intl';
@@ -275,21 +275,6 @@ export default class WebConsole extends PureComponent {
                           title={
                             <div className={styles.containerTitle}>
                               <span className={styles.containerName}>{titleName}</span>
-                              <Tooltip
-                                title={formatMessage({
-                                  id: 'componentOverview.header.debug.tooltip'
-                                })}
-                              >
-                                <span
-                                  className={styles.debugIcon}
-                                  onClick={e => {
-                                    e.stopPropagation();
-                                    this.openDebugConsole(podName, containerName, titleName);
-                                  }}
-                                >
-                                  <Icon type="tool" />
-                                </span>
-                              </Tooltip>
                             </div>
                           }
                           key={`${podName}.${containerName}`}

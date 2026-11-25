@@ -421,6 +421,10 @@ export default class Index extends PureComponent {
 
   componentDidUpdate(prevProps) {
     this.syncPolling();
+    const signal = this.props.runtimeRefresh;
+    if (signal && signal !== prevProps.runtimeRefresh && signal.identity === this.getPollingIdentity()) {
+      this.refreshRuntime(signal.reset);
+    }
     if (prevProps.status !== this.props.status) {
       this.refreshVMProfileForVNC();
     }
@@ -453,6 +457,7 @@ export default class Index extends PureComponent {
 
   resetPolling = () => {
     this.pollingEnabled = false;
+    this.afterPodRead = null;
     this.pollingGuard.invalidate();
     this.operationLogRefreshPending = null;
     this.closeTimer();
@@ -621,6 +626,29 @@ export default class Index extends PureComponent {
     this.context.appRolback(data);
   };
 
+  refreshRuntime = reset => {
+    if (!this.mounted || !this.pollingEnabled) return;
+    if (reset) {
+      this.pollingGuard.invalidate();
+      this.closeTimer();
+      this.operationLogRefreshPending = null;
+      this.fetchOperationLog(true);
+      this.fetchAppDiskAndMemory();
+      this.getVersionList();
+    }
+    this.fetchPods(true);
+  };
+
+  resolveCurrentInstance = (name, selected) => {
+    const previous = [...(this.state.new_pods || []), ...(this.state.old_pods || [])];
+    this.afterPodRead = list => {
+      const latest = [...list.new_pods, ...list.old_pods];
+      if (latest.some(pod => pod.pod_name === name)) selected(name);
+      else if (previous.length === 1 && latest.length === 1) selected(latest[0].pod_name);
+    };
+    this.fetchPods(true);
+  };
+
   onAction = action => {
     this.fetchOperationLog(false);
     this.getVersionList();
@@ -750,7 +778,11 @@ export default class Index extends PureComponent {
               runLoading: false
             },
             () => {
-              if (shouldCycle && request.isCurrent()) {
+              if (!request.isCurrent()) return;
+              const selected = this.afterPodRead;
+              this.afterPodRead = null;
+              if (selected) selected(res.list);
+              if (shouldCycle) {
                 this.handleTimers(
                   'fetchPodsTimer',
                   () => {
@@ -767,6 +799,7 @@ export default class Index extends PureComponent {
       },
       handleError: err => {
         if (!request.complete()) return;
+        this.afterPodRead = null;
         this.podsPollFailures += 1;
         this.handleError(err);
         if (shouldCycle) {
@@ -933,7 +966,13 @@ export default class Index extends PureComponent {
         {!more && (
           <Card
             loading={runLoading}
-            title={<FormattedMessage id='componentOverview.body.tab.overview.instance.title'/>}
+            title={<>
+              <FormattedMessage id='componentOverview.body.tab.overview.instance.title'/>
+              {this.props.runtimeRefresh && this.props.runtimeRefresh.identity === this.getPollingIdentity() &&
+                this.props.runtimeRefresh.rolling && !(old_pods && old_pods.length) && (
+                  <span role="status"> · <FormattedMessage id='componentOverview.body.tab.overview.instance.Updating'/></span>
+                )}
+            </>}
             style={{ margin: '12px 0', borderRadius: 12, overflow: 'hidden' }}
             bodyStyle={{ padding: '0px', background: '#F0F2F5' }}
           >
@@ -942,6 +981,7 @@ export default class Index extends PureComponent {
               runLoading={runLoading}
               new_pods={new_pods}
               old_pods={old_pods}
+              resolveCurrentInstance={this.resolveCurrentInstance}
               appAlias={this.props.appAlias}
               podType={appDetail?.service?.extend_method}
             />

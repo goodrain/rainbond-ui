@@ -2319,11 +2319,13 @@ export async function fetchInstanceDetails(
     team_name,
     app_alias,
     pod_name
-  }
+  },
+  handleError
 ) {
   return request(
     `${apiconfig.baseUrl}/console/teams/${body.team_name}/apps/${body.app_alias}/pods/${body.pod_name}/detail`,
     {
+      handleError,
       method: 'get'
     }
   );

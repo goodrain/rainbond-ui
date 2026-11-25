@@ -15,7 +15,7 @@ function normalizeWebSocketURL(websocketURL) {
   }
   try {
     const url = new URL(websocketURL, window.location.href);
-    const isWebSocket = url.protocol === 'ws:' || url.protocol === 'wss:';
+    const isWebSocket = ['ws:', 'wss:', 'http:', 'https:'].includes(url.protocol);
     const isSameHost = url.host === window.location.host;
     if (isWebSocket && isSameHost) {
       url.protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
@@ -40,9 +40,9 @@ class App extends PureComponent {
   componentDidMount() {
     const { WebsocketURL } = this.props;
     const websocketURL = normalizeWebSocketURL(WebsocketURL);
-    const xx = new WebSocket(websocketURL);
     const { type = false } = this.props;
     if (type) {
+      const xx = new WebSocket(websocketURL);
       const time = setInterval(() => {
         this.setState({
           bool: xx.readyState

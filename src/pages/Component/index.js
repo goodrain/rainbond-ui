@@ -66,6 +66,7 @@ import PluginUtile from '../../utils/pulginUtils'
 import { ResumeContext } from "./funContext";
 import { FormattedMessage } from 'umi';
 import { formatMessage } from '@/utils/intl';
+import { followComponentOperation } from '@/utils/componentOperationRefresh';
 import { getComponentPluginTabName, getVisibleComponentPlugins } from './componentPluginHelpers';
 import { shouldShowGenericVisitAction, shouldShowWebTerminalAction } from './visitActionHelpers';
 import { isRainbondInfoAgentEnabled } from '../../utils/agentVisibility';
@@ -358,6 +359,7 @@ class Main extends PureComponent {
   componentWillUnmount() {
     this.destroy = true;
     this.mounted = false;
+    if (this.stopOperationRefresh) this.stopOperationRefresh();
     if (typeof document !== 'undefined') {
       document.removeEventListener('visibilitychange', this.handleVisibilityChange);
     }
@@ -1022,12 +1024,7 @@ class Main extends PureComponent {
       notification.warning({ message: formatMessage({ id: 'notification.warn.executing' }) });
       return;
     }
-    const operationMap = {
-      putReStart: formatMessage({ id: 'notification.success.operationRestart' }),
-      putStart: formatMessage({ id: 'notification.success.operationStart' }),
-      putStop: formatMessage({ id: 'notification.success.operationClose' }),
-      putUpdateRolling: formatMessage({ id: 'notification.success.operationUpdata' })
-    };
+    const operationIdentity = this.getPollingIdentity();
     const { team_name, app_alias } = this.fetchParameter();
 
     dispatch({
@@ -1038,13 +1035,14 @@ class Main extends PureComponent {
       },
       callback: res => {
         if (res) {
-          notification.success({
-            message: operationMap[state]
+          if (this.destroy || operationIdentity !== this.getPollingIdentity()) return;
+          const unchanged = state === 'putUpdateRolling' && res.bean && res.bean.disposition === 'noop';
+          notification.info({
+            message: unchanged
+              ? formatMessage({ id: 'component.runtime.unchanged' })
+              : formatMessage({ id: 'component.runtime.accepted' })
           });
-          const child = this.getChildCom();
-          if (child && child.onAction) {
-            child.onAction(res.bean);
-          }
+          followComponentOperation(this, state, res.bean, message => notification.error({ message }));
         }
         this.handleOffHelpfulHints();
       },
@@ -1913,6 +1911,7 @@ class Main extends PureComponent {
               {...this.props}
               pollingEnabled={pollingEnabled}
               timers={pollingEnabled}
+              runtimeRefresh={this.state.runtimeRefresh}
               onshowDeployTips={msg => {
                 this.handleshowDeployTips(msg);
               }}

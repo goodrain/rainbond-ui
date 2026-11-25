@@ -132,8 +132,7 @@ class SecurityLayout extends React.PureComponent {
     const { children, currentUser, needLogin, location } = this.props;
     const { isReady } = this.state;
     // You can replace it to your authentication rule (such as check token exists)
-    const token = cookie.get('token');
-    const isLogin = token && currentUser;
+    const isLogin = Boolean(currentUser);
     const queryString = stringify({
       redirect: window.location.href,
     });

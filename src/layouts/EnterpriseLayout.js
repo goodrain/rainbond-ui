@@ -437,14 +437,14 @@ class EnterpriseLayout extends PureComponent {
 
   getLoginRole = (currUser) => {
     const { teams } = currUser;
-    if (teams && teams.length > 0) {
+    if (teams && teams.length > 0 && teams[0].region && teams[0].region.length > 0) {
       const { team_name, region } = teams[0];
       const { team_region_name } = region[0];
       if (team_name && team_region_name) {
         return `/team/${team_name}/region/${team_region_name}/index`;
       }
     } else if (currUser?.is_enterprise_admin) {
-      return `/enterprise/${currUser?.enterprise_id}/index`;
+      return `/enterprise/${currUser?.enterprise_id}/clusters`;
     }
     return null;
   }

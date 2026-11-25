@@ -1,3 +1,4 @@
+import { getDvaApp } from 'umi';
 import cookie from './cookie';
 import globalUtil from './global';
 import teamUtil from './team';
@@ -5,7 +6,9 @@ import regionUtil from './region';
 
 const userUtil = {
   isLogin() {
-    return !!cookie.get('token');
+    const app = getDvaApp();
+    const state = app && app._store && app._store.getState();
+    return Boolean(state && state.user.currentUser && !state.global.needLogin);
   },
   getDefaultTeamName(bean) {
     const dTeam = this.getDefaultTeam(bean);

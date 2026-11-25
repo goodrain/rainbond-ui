@@ -193,7 +193,6 @@ export default {
       const response = yield call(login, payload);
       if (response) {
         yield put({ type: 'changeLoginStatus', payload: response });
-        cookie.set('token', response.bean.token);
         if (callback) {
           callback();
         }
@@ -324,7 +323,6 @@ export default {
         // 非常粗暴的跳转,登陆成功之后权限会变成user或admin,会自动重定向到主页 Login success after permission
         // changes to admin or user The refresh will automatically redirect to the home
         // page yield put(routerRedux.push('/'));
-        cookie.set('token', response.bean.token);
         const urlParams = new URL(window.location.href);
 
         const pathname = yield select(state => {
@@ -465,7 +463,7 @@ export default {
       };
     },
     changeLoginStatus(state, { payload }) {
-      setAuthority('user');
+      setAuthority({ authority: 'admin' });
       return {
         ...state,
         status: payload.status,

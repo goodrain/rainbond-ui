@@ -3,6 +3,7 @@ import { connect } from 'dva';
 import moment from 'moment';
 import React, { PureComponent } from 'react';
 import globalUtil from '../../../../utils/global';
+import handleAPIError from '../../../../utils/error';
 import cookie from '../../../../utils/cookie';
 import styles from '../../Index.less';
 import { FormattedMessage } from 'umi';
@@ -23,22 +24,44 @@ class Index extends PureComponent {
 
   showModal = podName => {
     const { isHelm = false } = this.props;
-    this.fetchInstanceDetails(podName, isHelm);
+    if (this.props.resolveCurrentInstance && !isHelm) {
+      this.props.resolveCurrentInstance(podName, current => this.fetchInstanceDetails(current, false));
+    } else {
+      this.fetchInstanceDetails(podName, isHelm);
+    }
   };
 
-  fetchInstanceDetails = (podName, isHelm = false) => {
+  componentWillUnmount() {
+    this.detailRequest = null;
+  }
+
+  fetchInstanceDetails = (podName, isHelm = false, retry = true) => {
     const { dispatch, appAlias } = this.props;
+    const request = {};
+    this.detailRequest = request;
     const actionType = isHelm ? 'appControl/fetchHelmInstanceDetails' : 'appControl/fetchInstanceDetails';
 
     dispatch({
       type: actionType,
+      handleError: !isHelm && this.props.resolveCurrentInstance ? error => {
+        if (this.detailRequest !== request) return;
+        if (!error.response || error.response.status !== 404) {
+          handleAPIError(error);
+          return;
+        }
+        this.props.resolveCurrentInstance(podName, current => {
+          if (this.detailRequest === request && retry && current !== podName) {
+            this.fetchInstanceDetails(current, false, false);
+          }
+        });
+      } : undefined,
       payload: {
         team_name: globalUtil.getCurrTeamName(),
         app_alias: appAlias,
         pod_name: podName
       },
       callback: res => {
-        if (res) {
+        if (res && this.detailRequest === request) {
           const isVisible = JSON.stringify(res.bean) === '{}';
           this.setState({
             instanceInfo: res.bean,

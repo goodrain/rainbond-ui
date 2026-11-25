@@ -185,7 +185,7 @@ assert.ok(
     /componentDidUpdate\(prevProps\)[\s\S]*?prevProps\.pluginsList\s*!==\s*this\.props\.pluginsList[\s\S]*?loadStorageUsageIfNeeded/.test(
       appHeaderSource
     ) &&
-    /if\s*\(this\.storageUsageRequested\s*\|\|\s*!shouldLoadStorageUsage\(pluginsList\)\)/.test(
+    /if\s*\(!this\.isApplicationReadCurrent\(this\.getApplicationReadSnapshot\(\)\)\s*\|\|\s*this\.storageUsageRequested\s*\|\|\s*!shouldLoadStorageUsage\(pluginsList\)\)/.test(
       appHeaderSource
     ),
   'the application header should load billing storage at most once, including when plugins arrive asynchronously'

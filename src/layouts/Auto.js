@@ -19,7 +19,7 @@ export default class Auto extends Component {
   getLoginRole = (currUser) => {
     const { dispatch } = this.props;
     const { teams } = currUser
-    if (teams && teams.length > 0) {
+    if (teams && teams.length > 0 && teams[0].region && teams[0].region.length > 0) {
       const { team_name, region } = teams[0]
       const { team_region_name } = region[0]
       if (team_name && team_region_name) {
@@ -30,7 +30,7 @@ export default class Auto extends Component {
       }
     } else {
       if (currUser?.is_enterprise_admin) {
-        dispatch(routerRedux.push(`/enterprise/${currUser?.enterprise_id}/index`))
+        dispatch(routerRedux.push(`/enterprise/${currUser?.enterprise_id}/clusters`))
       } else {
         // cookie.remove()
         dispatch(routerRedux.push(`/account/center/personal`))

@@ -252,7 +252,7 @@ export default class EnterpriseClusters extends PureComponent {
             <Col span={12}>
               <div
                 onClick={() => {
-                  this.handleInstallRegion('helm');
+                  this.setState({ addCustomClusterShow: true });
                 }}
                 className={styles.import}
               >
@@ -320,7 +320,11 @@ export default class EnterpriseClusters extends PureComponent {
           />
         )}
         {addCustomClusterShow && (
-          <CustomClusterAdd eid={eid} onCancel={this.cancelAddCustomCluster} />
+          <CustomClusterAdd
+            eid={eid}
+            onCancel={this.cancelAddCustomCluster}
+            onOK={() => this.props.dispatch(routerRedux.push(`/enterprise/${eid}/clusters`))}
+          />
         )}
       </PageHeaderLayout>
     );

@@ -544,8 +544,8 @@ export default {
         callback(response);
       }
     },
-    *fetchInstanceDetails({ payload, callback }, { call, put }) {
-      const response = yield call(fetchInstanceDetails, payload);
+    *fetchInstanceDetails({ payload, callback, handleError }, { call, put }) {
+      const response = yield call(fetchInstanceDetails, payload, handleError);
       if (response && callback) {
         callback(response);
       }

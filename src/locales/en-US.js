@@ -22,6 +22,8 @@ import cliAuth from './en-US/cliAuth'
 import deviceAuthorization from './en-US/deviceAuthorization'
 
 export default {
+  'component.runtime.unchanged': 'The running configuration is up to date',
+  'component.runtime.accepted': 'Operation accepted',
   ...agentExecution,
   'navBar.lang': 'lang',
   'layout.user.link.help': 'help',

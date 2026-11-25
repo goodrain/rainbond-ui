@@ -21,6 +21,8 @@ import resource from './zh-CN/resource'
 import cliAuth from './zh-CN/cliAuth'
 import deviceAuthorization from './zh-CN/deviceAuthorization'
 export default {
+  'component.runtime.unchanged': '配置与当前运行状态一致，无需更新',
+  'component.runtime.accepted': '操作已受理',
   ...agentExecution,
   'navBar.lang': '语言',
   'layout.user.link.help': '帮助',
