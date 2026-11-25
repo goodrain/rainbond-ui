@@ -110,6 +110,7 @@ const teamAdd = {
   'teamAdd.create.code.demoStatic':'Static Web：hello world !',
   'teamAdd.create.code.selectDemo':'Select Example',
   // image
+  'teamAdd.market.installed_not_started': 'Application installed. Deployment has not started.',
   'teamAdd.create.image.reference_saved': 'Image reference saved',
   'teamAdd.create.image.title':'Create components from the Docker image',
   'teamAdd.create.image.desc':'Applications can be created from containers and virtual machines',

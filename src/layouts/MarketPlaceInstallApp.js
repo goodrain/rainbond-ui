@@ -149,7 +149,7 @@ export default class MarketPlaceInstallApp extends Component {
       const ready = await preflightInstallApp({
         team_name: teamName, region_name: regionName, group_id: groupId,
         app_id: this.state.appInfo.app_id, app_version: values.version,
-        marketName: 'RainbondMarket', install_from_cloud: true,
+        marketName: 'RainbondMarket', install_from_cloud: true, is_deploy: true,
       }, handleAPIError);
       if (!ready) { this.setState({isShare:false}); return; }
       if (newGroup && !groupId) await this.installApp(teamName, regionName, values);

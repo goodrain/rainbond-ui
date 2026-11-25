@@ -1,3 +1,5 @@
+import { notification } from 'antd';
+import { formatMessage } from '@/utils/intl';
 import {
   buildApp,
   createAppByCode,
@@ -98,6 +100,13 @@ export default {
       try {
         const data = yield call(installApp, payload, handleError);
         if (data) {
+          if (data.bean?.deployment_status === 'not_started') {
+            notification.warning({
+              message: formatMessage({ id: 'teamAdd.market.installed_not_started' }),
+              description: data.bean.deployment_message,
+              duration: 0
+            });
+          }
           captureMarketInstall('succeeded', buildCreateAppProperties(payload));
         }
         if (data && callback) {
