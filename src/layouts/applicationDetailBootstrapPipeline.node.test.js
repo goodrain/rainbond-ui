@@ -194,9 +194,9 @@ async function withApplication(verify, options = {}) {
     const flush = async () => { for (let index = 0; index < 8; index += 1) await new Promise(resolve => setImmediate(resolve)); };
     const mount = () => {
       const pathname = `/team/${currentTeam}/region/${currentRegion}/apps/${currentApp}/${route}`;
-      const location = { pathname, search };
+      const location = { pathname, search, hash: options.hash || '' };
       const match = { params: { teamName: currentTeam, regionName: currentRegion, appID: currentApp } };
-      dom.window.history.replaceState(null, '', `/#${pathname}${search}`);
+      dom.window.history.replaceState(null, '', `/#${pathname}${search}${location.hash}`);
       const child = showPage && route === 'overview' ? React.createElement(Overview, { key: pathname, match, location }) : null;
       const tree = layoutMounted ? React.createElement(Layout, { match, location }, child) : child;
       ReactDOM.render(React.createElement(redux5.Provider, { store }, tree), container);
@@ -251,6 +251,41 @@ test('pending Layout prefetch is shared by connected Overview and header', () =>
   h.complete(h.details()[0]); await h.flush();
   assert.equal(h.latest('app').state.currApp.ID, '35');
 }, { holdDetail: true }));
+
+for (const route of ['overview', 'version', 'configgroups', 'gateway']) {
+  test(`legacy ${route} bookmark preserves the full location with the numeric group ID`, () =>
+    withApplication(async h => {
+      const uuid = '250c5716cb824abca166a15722de39d1';
+      const search = '?type=components&componentID=web&tab=overview';
+      await h.navigate({ app: uuid, route, search });
+      const detail = h.details().at(-1);
+      assert.ok(detail.url.endsWith(`/groups/${uuid}`));
+      const response = { status_code: 200, bean: { group_id: 36, ID: 36, region_app_id: uuid } };
+      h.complete(detail, response);
+      await h.flush();
+      assert.deepEqual(h.actions.filter(action => action.type === 'router/replace').map(action => action.payload),
+        [`/team/test-team/region/test-region/apps/36/${route}${search}#section`]);
+      await h.navigate({ app: '36', search });
+      h.complete(h.details().at(-1), response);
+      await h.flush();
+      assert.equal(h.actions.filter(action => action.type === 'router/replace').length, 1);
+    }, { holdDetail: true, hash: '#section' }));
+}
+
+test('a late subpage detail cannot replace the next application route or its cached detail', () =>
+  withApplication(async h => {
+    const uuid = '250c5716cb824abca166a15722de39d1';
+    await h.navigate({ app: uuid, route: 'version' });
+    const old = h.details().at(-1);
+    await h.navigate({ app: '42', route: 'gateway' });
+    const current = h.details().at(-1);
+    h.complete(current);
+    await h.flush();
+    h.complete(old, { status_code: 200, bean: { group_id: 36, region_app_id: uuid } });
+    await h.flush();
+    assert.equal(h.actions.filter(action => action.type === 'router/replace').length, 0);
+    assert.equal(h.store.getState().application.groupDetail.group_id, '42');
+  }, { holdDetail: true }));
 
 for (const helm of [false, true]) {
   test(`${helm ? 'Helm' : 'ordinary'} application retains exact initial detail in store, layout and header`, () => withApplication(async h => {

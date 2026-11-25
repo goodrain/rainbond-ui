@@ -962,16 +962,25 @@ class TeamLayout extends PureComponent {
         }
         settled = true;
         succeed(response);
-        if (isCurrent()) {
-          this.missingResourceRedirected = false;
-          this.setState({ currentApp: response.bean, GroupShow: true });
-        }
+        if (isCurrent()) this.applyAppDetail(response.bean);
       },
       handleError: fail
     });
     if (pending && typeof pending.then === 'function') {
       pending.then(() => { if (!settled) fail(); }, fail);
     }
+  };
+
+  applyAppDetail = detail => {
+    this.missingResourceRedirected = false;
+    const { pathname, search = '', hash = '' } = this.props.location;
+    const appID = globalUtil.getAppID(pathname);
+    if (appID && appID === detail.region_app_id && detail.group_id && String(detail.group_id) !== appID) {
+      const canonical = pathname.replace(`/apps/${appID}`, `/apps/${detail.group_id}`);
+      this.props.dispatch(routerRedux.replace(canonical + search + hash));
+      return;
+    }
+    this.setState({ currentApp: detail, GroupShow: true });
   };
 
   fetchAppDetail = appID => {
@@ -988,6 +997,9 @@ class TeamLayout extends PureComponent {
     if (this.state.currentApp && this.state.currentApp.group_id === appID) {
       return false;
     }
+    const isCurrent = () => !this._isUnmounted && this.props.match.params.teamName === teamName &&
+      this.props.match.params.regionName === regionName &&
+      globalUtil.getAppID(this.props.location.pathname) === appID;
     dispatch({
       type: 'application/fetchGroupDetail',
       payload: {
@@ -995,16 +1007,12 @@ class TeamLayout extends PureComponent {
         region_name: regionName,
         group_id: appID
       },
+      shouldApply: isCurrent,
       callback: res => {
-        if (res && res.status_code === 200) {
-          this.missingResourceRedirected = false;
-          this.setState({
-            currentApp: res.bean,
-            GroupShow: true
-          });
-        }
+        if (res && res.status_code === 200 && res.bean && isCurrent()) this.applyAppDetail(res.bean);
       },
       handleError: res => {
+        if (!isCurrent()) return;
         this.setState({
           currentApp: false
         });

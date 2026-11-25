@@ -8,7 +8,8 @@ export function applicationPath(team, cluster, app) {
 
 function group(app) {
   return {
-    group_id: app.id, group_name: app.name, app_name: app.name,
+    group_id: app.group_id, region_app_id: app.id,
+    group_name: app.name, app_name: app.name,
     k8s_app: app.k8s_name, region_name: app.cluster_id, team_name: app.team_id,
     app_type: app.kind, governance_mode: app.governance_mode,
     service_num: app.component_count, service_count: app.component_count,
@@ -23,7 +24,7 @@ function service(component, app) {
     service_id: component.id, service_alias: component.alias,
     service_cname: component.display_name, k8s_component_name: component.k8s_name,
     service_region: component.cluster_id, service_source: component.source_kind,
-    group_id: component.application_id, group_name: app && app.name,
+    group_id: app.group_id, group_name: app.name,
     create_status: (component.source_kind === 'docker_image' && component.creation_state === 'creating' || ['created', 'ready', 'complete'].includes(component.creation_state)) ? 'complete' : component.creation_state,
     extend_method: runtime.workload_kind, arch: runtime.architecture,
     min_node: runtime.replicas, min_cpu: runtime.cpu_milli, min_memory: runtime.memory_mib,
