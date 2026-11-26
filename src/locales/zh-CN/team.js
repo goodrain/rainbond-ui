@@ -70,6 +70,8 @@ const teamApply = {
 
 //团队下的创建 code、image、upload、market、third
 const teamAdd = {
+  'teamAdd.create.image.teamCredential': '团队镜像仓库凭据',
+  'teamAdd.create.image.manualCredential': '手动填写账号密码',
   // 公共
   'teamAdd.create.form.appName':'应用名称',
   'teamAdd.create.form.service_cname':'组件名称',

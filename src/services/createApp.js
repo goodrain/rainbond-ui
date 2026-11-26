@@ -1,3 +1,4 @@
+import { imageRegistryAuth } from '../utils/imageRegistryAuth';
 import apiconfig from '../../config/api.config';
 import request from '../utils/request';
 import sourceBuildPayload from '../utils/sourceBuildPayload';
@@ -219,9 +220,7 @@ export async function createAppByDockerrun(body = {}) {
         docker_cmd: body.docker_cmd,
         service_cname: body.service_cname,
         image_type: body.image_type,
-        user_name: body.user_name,
-        password: body.password,
-        registry_auth_id: body.registry_auth_id,
+        ...imageRegistryAuth(body),
         k8s_component_name: body.k8s_component_name,
         k8s_app: body.k8s_app || '',
         is_demo: body.is_demo,

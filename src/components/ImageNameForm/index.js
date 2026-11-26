@@ -3,6 +3,7 @@
 import { Button, Form, Input, Select, Radio, Upload, Icon, notification, Tooltip, Checkbox, Divider, Progress, message, Switch } from 'antd';
 import { connect } from 'dva';
 import React, { Fragment, PureComponent } from 'react';
+import TeamRegistryFields from '../TeamRegistryFields';
 import { formatMessage } from '@/utils/intl';
 import AddGroup from '../../components/AddOrEditGroup';
 import globalUtil from '../../utils/global';
@@ -1268,34 +1269,39 @@ export default class Index extends PureComponent {
                 </Checkbox>
               </Form.Item>
             }
-            {(radioKey === 'cmd' || radioKey === 'address') && isPublic && <>
-              <Form.Item
-                style={{ display: this.state.showUsernameAndPass ? '' : 'none' }}
-                {...is_language}
-                label={formatMessage({ id: 'teamAdd.create.form.user' })}
-              >
-                {getFieldDecorator('user_name', {
-                  initialValue: data.user_name || '',
-                  rules: getUsernameRules()
-                })(<Input autoComplete="off" placeholder={formatMessage({ id: 'placeholder.username_1' })} style={{ textOverflow: 'ellipsis', overflow: 'hidden', whiteSpace: 'nowrap' }} />)}
-              </Form.Item>
-              <Form.Item
-                style={{ display: this.state.showUsernameAndPass ? '' : 'none' }}
-                {...is_language}
-                label={formatMessage({ id: 'teamAdd.create.form.password' })}
-              >
-                {getFieldDecorator('password', {
-                  initialValue: data.password || '',
-                  rules: getPasswordRules()
-                })(
-                  <Input
-                    autoComplete="new-password"
-                    type="password"
-                    placeholder={formatMessage({ id: 'placeholder.password_1' })}
-                  />
-                )}
-              </Form.Item>
-            </>}
+            {(radioKey === 'cmd' || radioKey === 'address') && isPublic && this.state.showUsernameAndPass && <TeamRegistryFields
+              key={JSON.stringify([globalUtil.getCurrTeamName(), globalUtil.getCurrRegionName()])}
+              team={globalUtil.getCurrTeamName()}
+              region={globalUtil.getCurrRegionName()}
+              dispatch={this.props.dispatch}
+              form={this.props.form}
+              layout={is_language}
+            >
+                <Form.Item
+                  {...is_language}
+                  label={formatMessage({ id: 'teamAdd.create.form.user' })}
+                >
+                  {getFieldDecorator('user_name', {
+                    initialValue: data.user_name || '',
+                    rules: getUsernameRules()
+                  })(<Input autoComplete="off" placeholder={formatMessage({ id: 'placeholder.username_1' })} style={{ textOverflow: 'ellipsis', overflow: 'hidden', whiteSpace: 'nowrap' }} />)}
+                </Form.Item>
+                <Form.Item
+                  {...is_language}
+                  label={formatMessage({ id: 'teamAdd.create.form.password' })}
+                >
+                  {getFieldDecorator('password', {
+                    initialValue: data.password || '',
+                    rules: getPasswordRules()
+                  })(
+                    <Input
+                      autoComplete="new-password"
+                      type="password"
+                      placeholder={formatMessage({ id: 'placeholder.password_1' })}
+                    />
+                  )}
+                </Form.Item>
+            </TeamRegistryFields>}
 
             {archLength === 2 &&
               <Form.Item {...is_language} label={formatMessage({ id: 'enterpriseColony.mgt.node.framework' })}>

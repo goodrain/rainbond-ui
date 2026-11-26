@@ -72,6 +72,8 @@ const teamApply = {
 
 //团队下的创建 code、image、upload、market、third
 const teamAdd = {
+  'teamAdd.create.image.teamCredential': 'Team registry credential',
+  'teamAdd.create.image.manualCredential': 'Enter credentials manually',
   // 公共
   'teamAdd.create.form.appName':'App Name',
   'teamAdd.create.form.service_cname':'Component Name',

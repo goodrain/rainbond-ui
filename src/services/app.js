@@ -1,5 +1,6 @@
 /* eslint-disable prettier/prettier */
 /* eslint-disable no-undef */
+import { imageRegistryAuth } from '../utils/imageRegistryAuth';
 import apiconfig from '../../config/api.config';
 import request from '../utils/request';
 import { captureTopologyOperation } from '../utils/topologyRefresh';
@@ -3209,8 +3210,7 @@ export async function putAppBuidSource(
         code_version: body.code_version,
         image: body.image,
         cmd: body.cmd,
-        user_name: body.user_name,
-        password: body.password,
+        ...imageRegistryAuth(body),
         is_oauth: body.is_oauth,
         service_id: body.oauth_service_id,
         full_name: body.full_name,

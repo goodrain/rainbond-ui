@@ -3,6 +3,7 @@
 import { Button, Form, Input, Select, Radio } from 'antd';
 import { connect } from 'dva';
 import React, { Fragment, PureComponent } from 'react';
+import TeamRegistryFields from '../TeamRegistryFields';
 import { formatMessage } from '@/utils/intl';
 import AddGroup from '../../components/AddOrEditGroup';
 import { pinyin } from 'pinyin-pro';
@@ -231,32 +232,39 @@ export default class Index extends PureComponent {
              {formatMessage({id: 'teamAdd.create.image.hint2'})}
             </a>
           </div>
-          <Form.Item
-            style={{ display: this.state.showUsernameAndPass ? '' : 'none' }}
-            {...is_language}
-            label={formatMessage({id: 'teamAdd.create.form.user'})}
+          {this.state.showUsernameAndPass && <TeamRegistryFields
+            key={JSON.stringify([globalUtil.getCurrTeamName(), globalUtil.getCurrRegionName()])}
+            team={globalUtil.getCurrTeamName()}
+            region={globalUtil.getCurrRegionName()}
+            dispatch={this.props.dispatch}
+            form={this.props.form}
+            layout={is_language}
           >
-            {getFieldDecorator('user_name', {
-              initialValue: data.user_name || '',
-              rules: [{ required: false, message: formatMessage({id: 'placeholder.username_1'}) }]
-            })(<Input autoComplete="off" placeholder={formatMessage({id: 'placeholder.username_1'})} style={{textOverflow: 'ellipsis',overflow: 'hidden',whiteSpace: 'nowrap'}}/>)}
-          </Form.Item>
-          <Form.Item
-            style={{ display: this.state.showUsernameAndPass ? '' : 'none' }}
-            {...is_language}
-            label={formatMessage({id: 'teamAdd.create.form.password'})}
-          >
-            {getFieldDecorator('password', {
-              initialValue: data.password || '',
-              rules: [{ required: false, message: formatMessage({id: 'placeholder.password_1'}) }]
-            })(
-              <Input
-                autoComplete="new-password"
-                type="password"
-                placeholder={formatMessage({id: 'placeholder.password_1'})}
-              />
-            )}
-          </Form.Item>
+            <Form.Item
+              {...is_language}
+              label={formatMessage({id: 'teamAdd.create.form.user'})}
+            >
+              {getFieldDecorator('user_name', {
+                initialValue: data.user_name || '',
+                rules: [{ required: false, message: formatMessage({id: 'placeholder.username_1'}) }]
+              })(<Input autoComplete="off" placeholder={formatMessage({id: 'placeholder.username_1'})} style={{textOverflow: 'ellipsis',overflow: 'hidden',whiteSpace: 'nowrap'}}/>)}
+            </Form.Item>
+            <Form.Item
+              {...is_language}
+              label={formatMessage({id: 'teamAdd.create.form.password'})}
+            >
+              {getFieldDecorator('password', {
+                initialValue: data.password || '',
+                rules: [{ required: false, message: formatMessage({id: 'placeholder.password_1'}) }]
+              })(
+                <Input
+                  autoComplete="new-password"
+                  type="password"
+                  placeholder={formatMessage({id: 'placeholder.password_1'})}
+                />
+              )}
+            </Form.Item>
+          </TeamRegistryFields>}
           {archLegnth == 2 && 
           <Form.Item {...is_language} label={formatMessage({id:'enterpriseColony.mgt.node.framework'})}>
             {getFieldDecorator('arch', {

@@ -5,7 +5,6 @@
 /* eslint-disable no-underscore-dangle */
 import { notification, Modal } from 'antd';
 import axios from 'axios';
-import { adaptConsoleRequest } from './consoleAdapter';
 import globalUtil from '../utils/global';
 import cookie from './cookie';
 import handleAPIError from './error';
@@ -208,16 +207,7 @@ function handleData(response) {
  * @param  {object} [options] The options we want to pass to "fetch"
  * @return {object}           An object containing either "data" or "err"
  */
-export default function request(url, options = {}) {
-  const scope = {
-    cluster: globalUtil.getCurrRegionName(),
-    app: globalUtil.getAppID(),
-    alias: globalUtil.getSlidePanelComponentID()
-  };
-  return adaptConsoleRequest(url, options, scope, send) || send(url, options);
-}
-
-function send(url, options) {
+export default function request(url, options) {
   const defaultOptions = {
     credentials: 'include'
   };
@@ -245,6 +235,7 @@ function send(url, options) {
     ...headers
   };
 
+  const token = cookie.get('token');
   const teamName = cookie.get('team_name');
   const regionName = cookie.get('region_name');
   const currRegionName = globalUtil.getCurrRegionName();
@@ -253,12 +244,11 @@ function send(url, options) {
 
   let interfaceRegionName = '';
   let interfaceTeamName = '';
-  // Core APIs read the same-origin HttpOnly session. Omit the header
-  // altogether when a service has no explicit authorization.
-  if (Authorization) {
-    newOptions.headers.Authorization = Authorization;
+  if (token && newOptions.passAuthorization && !newOptions.isToken &&
+      new URL(url, window.location.href).origin === window.location.origin) {
+    newOptions.headers.Authorization = `GRJWT ${token}`;
   } else {
-    delete newOptions.headers.Authorization;
+    newOptions.headers.Authorization = Authorization;
   }
 
   if (
@@ -309,11 +299,6 @@ function send(url, options) {
       if (showLoading) {
         handleStoreDispatch('global/hiddenLoading');
       }
-      if (/\/users\/(login|register)$/.test(url)) {
-        handleStoreDispatch('global/hideNeedLogin');
-      }
-      if (newOptions.native) return response.data;
-      if (!response.data?.data && response.data?.status_code) return response.data;
       return handleData(response);
     })
     .catch(error => {
@@ -327,14 +312,8 @@ function send(url, options) {
         handleStoreDispatch('global/hiddenLoading');
       }
 
-      if (newOptions.propagate) throw error;
       if (error.response) {
         const { response } = error;
-        const data = response.data;
-        if (data && !data.msg_show && data.message) data.msg_show = data.message;
-        if (response.status === 401 && !/\/users\/(login|register|details)$/.test(url)) {
-          handleStoreDispatch('global/showNeedLogin');
-        }
         // 请求已发出，但服务器响应的状态码不在 2xx 范围
 
         let resData = {};

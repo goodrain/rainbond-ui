@@ -52,8 +52,10 @@ const shared = {
   umi: { FormattedMessage: ({ id }) => React.createElement('span', null, id) },
   '@/utils/intl': { formatMessage: ({ id }) => id }
 };
+const TeamRegistryFields = load('src/components/TeamRegistryFields/index.js', shared).default;
 const Editor = load('src/pages/Component/setting/edit-buildsource.js', {
   ...shared, '../../../utils/buildSourceDirectory': directoryHelpers,
+  '../../../components/TeamRegistryFields': TeamRegistryFields,
   '../../../utils/app': appUtil, '../../../utils/global': globalUtil,
   '../../../utils/cookie': { get: () => 'zh-CN' },
   '../../../services/app': { getCodeBranch: () => Promise.resolve({ list: ['main'] }) },
@@ -84,7 +86,12 @@ async function mount(Component, overrides = {}) {
   const props = {
     buildSource: { ...source, ...overrides }, appAlias: 'app',
     appDetail: { service: { service_alias: 'app' } }, componentPermissions: { isSource: true },
-    dispatch: action => { actions.push(action); },
+    dispatch: action => {
+      actions.push(action);
+      if (action.type === 'teamControl/getAuthorizationMessage') {
+        action.callback({ list: [{ secret_id: 'team-ref', domain: 'registry.example', username: 'reader', state: 'ready' }] });
+      }
+    },
     wrappedComponentRef: ref => { instance = ref; }
   };
   await perform(() => ReactDOM.render(React.createElement(Component, props), document.getElementById('root')));
@@ -249,4 +256,55 @@ test('changing the OAuth provider keeps the current directory while loading a ne
   await perform(() => editor.instance.handleSubmitOauth());
   assert.equal(editor.lastSave().payload.oauth_service_id, 'other');
   assert.equal(editor.lastSave().payload.git_url, 'git@example.com:other/repo.git?dir=services/custom');
+});
+
+test('image build source can reference a team credential or return to manual entry', async () => {
+  const editor = await mount(Editor, { service_source: 'docker_run', image: 'registry.example/project/image:tag' });
+  const request = editor.actions.find(action => action.type === 'teamControl/getAuthorizationMessage');
+  assert.deepEqual(request.payload, { team_name: 'team', region_name: 'region' });
+  await perform(() => editor.instance.props.form.setFieldsValue({ registry_auth_id: 'team-ref' }));
+  await perform(() => editor.instance.handleSubmit());
+  assert.equal(editor.lastSave().payload.registry_auth_id, 'team-ref');
+  assert.equal(document.getElementById('password'), null);
+  await perform(() => editor.instance.props.form.setFieldsValue({ registry_auth_id: undefined }));
+  await input('user_name', 'reader');
+  await perform(() => editor.instance.handleSubmit());
+  assert.equal(editor.lastSave().payload.user_name, 'reader');
+  assert.equal(editor.lastSave().payload.registry_auth_id, undefined);
+  await editor.unmount();
+});
+
+test('image create and build-source HTTP requests carry either the reference or the inline fields', async () => {
+  const requests = [];
+  const dependencies = {
+    '../../config/api.config': { baseUrl: '' },
+    '../utils/request': async (url, options) => requests.push({ url, ...options }),
+    '../utils/imageRegistryAuth': load('src/utils/imageRegistryAuth.js', {}),
+    '../utils/topologyRefresh': {},
+    '../utils/sourceBuildPayload': {}
+  };
+  const create = load('src/services/createApp.js', dependencies).createAppByDockerrun;
+  const update = load('src/services/app.js', dependencies).putAppBuidSource;
+  const list = load('src/services/team.js', {
+    '../../config/api.config': dependencies['../../config/api.config'],
+    '../utils/request': dependencies['../utils/request']
+  }).getAuthorizationMessage;
+  await list({ team_name: 'team', region_name: 'region' });
+  assert.deepEqual(requests.pop(), { method: 'get', url: '/console/teams/team/registry/auth', params: { region_name: 'region' } });
+  for (const send of [create, update]) {
+    const base = { team_name: 'team', service_alias: 'web', service_source: 'docker_run' };
+    await send({ ...base, registry_auth_id: 'team-ref', user_name: 'stale', password: 'stale-form-value' });
+    const saved = requests.pop();
+    assert.equal(saved.url, send === create ? '/console/teams/team/apps/docker_run' : '/console/teams/team/apps/web/buildsource');
+    assert.equal(saved.data.registry_auth_id, 'team-ref');
+    assert.equal(Object.hasOwn(saved.data, 'user_name'), false);
+    assert.equal(Object.hasOwn(saved.data, 'password'), false);
+    await send({ ...base, user_name: 'user', password: 'form-value' });
+    const inline = requests.pop().data;
+    assert.deepEqual([inline.user_name, inline.password], ['user', 'form-value']);
+    assert.equal(Object.hasOwn(inline, 'registry_auth_id'), false);
+    await send(base);
+    const anonymous = JSON.parse(JSON.stringify(requests.pop().data));
+    assert.equal(['user_name', 'password', 'registry_auth_id'].some(key => Object.hasOwn(anonymous, key)), false);
+  }
 });

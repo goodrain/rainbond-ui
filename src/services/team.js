@@ -796,6 +796,7 @@ export async function getAuthorizationMessage (body = {}) {
     `${apiconfig.baseUrl}/console/teams/${body.team_name}/registry/auth`,
     {
       method: 'get',
+      params: { region_name: body.region_name },
     }
   );
 }

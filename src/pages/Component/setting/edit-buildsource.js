@@ -4,6 +4,7 @@ import { Alert, Form, Input, Modal, notification, Select, Tabs, Radio, Upload, B
 import { connect } from 'dva';
 import React, { PureComponent } from 'react';
 import { FormattedMessage } from 'umi';
+import TeamRegistryFields from '../../../components/TeamRegistryFields';
 import { formatMessage } from '@/utils/intl';
 import ShowRegionKey from '../../../components/ShowRegionKey';
 import { getCodeBranch } from '../../../services/app';
@@ -149,6 +150,7 @@ export default class ChangeBuildSource extends PureComponent {
         fieldsValue.git_url = joinBuildSourceUrl(fieldsValue.git_url, fieldsValue.subdirectories);
       }
       delete fieldsValue.subdirectories;
+      if (tabValue === 'source_code') delete fieldsValue.registry_auth_id;
       this.props.dispatch({
         type: 'appControl/putAppBuidSource',
         payload: {
@@ -741,32 +743,41 @@ export default class ChangeBuildSource extends PureComponent {
                   })(<Input placeholder={formatMessage({ id: 'componentOverview.body.ChangeBuildSource.input_Start' })} />)}
                 </FormItem>
 
-                <Form.Item
-                  {...is_language}
-                  label={<FormattedMessage id='componentOverview.body.ChangeBuildSource.name' />}
+                <TeamRegistryFields
+                  key={JSON.stringify([globalUtil.getCurrTeamName(), globalUtil.getCurrRegionName()])}
+                  team={globalUtil.getCurrTeamName()}
+                  region={globalUtil.getCurrRegionName()}
+                  dispatch={this.props.dispatch}
+                  form={this.props.form}
+                  layout={is_language}
                 >
-                  {getFieldDecorator('user_name', {
-                    initialValue:
-                      (buildSource?.service_source == "docker_image" || buildSource?.service_source == 'docker_run') &&
-                        (buildSource?.user_name || buildSource?.user) ? (buildSource.user_name || buildSource.user) : '',
-                    rules: [{ required: false, message: formatMessage({ id: 'componentOverview.body.ChangeBuildSource.input_name' }), }]
-                  })(<Input autoComplete="off" placeholder={formatMessage({ id: 'componentOverview.body.ChangeBuildSource.input_name' })} />)}
-                </Form.Item>
-                <Form.Item
-                  {...is_language}
-                  label={<FormattedMessage id='componentOverview.body.ChangeBuildSource.password' />}
-                >
-                  {getFieldDecorator('password', {
-                    initialValue: (buildSource?.service_source == "docker_image" || buildSource?.service_source == 'docker_run') && buildSource?.password ? buildSource.password : '',
-                    rules: [{ required: false, essage: formatMessage({ id: 'componentOverview.body.ChangeBuildSource.input_password' }) }]
-                  })(
-                    <Input
-                      autoComplete="new-password"
-                      type="password"
-                      placeholder={formatMessage({ id: 'componentOverview.body.ChangeBuildSource.input_password' })}
-                    />
-                  )}
-                </Form.Item>
+                  <Form.Item
+                    {...is_language}
+                    label={<FormattedMessage id='componentOverview.body.ChangeBuildSource.name' />}
+                  >
+                    {getFieldDecorator('user_name', {
+                      initialValue:
+                        (buildSource?.service_source == "docker_image" || buildSource?.service_source == 'docker_run') &&
+                          (buildSource?.user_name || buildSource?.user) ? (buildSource.user_name || buildSource.user) : '',
+                      rules: [{ required: false, message: formatMessage({ id: 'componentOverview.body.ChangeBuildSource.input_name' }), }]
+                    })(<Input autoComplete="off" placeholder={formatMessage({ id: 'componentOverview.body.ChangeBuildSource.input_name' })} />)}
+                  </Form.Item>
+                  <Form.Item
+                    {...is_language}
+                    label={<FormattedMessage id='componentOverview.body.ChangeBuildSource.password' />}
+                  >
+                    {getFieldDecorator('password', {
+                      initialValue: (buildSource?.service_source == "docker_image" || buildSource?.service_source == 'docker_run') && buildSource?.password ? buildSource.password : '',
+                      rules: [{ required: false, essage: formatMessage({ id: 'componentOverview.body.ChangeBuildSource.input_password' }) }]
+                    })(
+                      <Input
+                        autoComplete="new-password"
+                        type="password"
+                        placeholder={formatMessage({ id: 'componentOverview.body.ChangeBuildSource.input_password' })}
+                      />
+                    )}
+                  </Form.Item>
+                </TeamRegistryFields>
                 {archLegnth == 2 && 
                 <Form.Item {...is_language} label={formatMessage({id:'enterpriseColony.mgt.node.framework'})}>
                   {getFieldDecorator('arch', {
