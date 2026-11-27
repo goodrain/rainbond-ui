@@ -6,7 +6,7 @@ import { formatMessage } from '@/utils/intl';
 import CodeGitRepostory from '../../components/GitRepostory';
 import PageHeaderLayout from '../../layouts/PageHeaderLayout';
 import { createEnterprise, createTeam } from '../../utils/breadcrumb';
-import ImportCluster from '../AddCluster/ImportMessage/message';
+import DeferredConsolePage from '../DeferredConsolePage';
 import globalUtil from '../../utils/global';
 import oauthUtil from '../../utils/oauth';
 import pageheaderSvg from '@/utils/pageHeaderSvg';
@@ -69,7 +69,7 @@ export default class Main extends PureComponent {
     }
     const map = {
       yaml: Yaml,
-      importCluster: ImportCluster,
+      importCluster: DeferredConsolePage,
       helm: Helm,
       outerCustom: OuterCustom
     };
@@ -87,17 +87,13 @@ export default class Main extends PureComponent {
     if(showSecurityRestrictions){
       tabList.push(
         {
-          key: 'importCluster',
-          tab: formatMessage({id:'teamAdd.create.upload.uploadFiles.k8s'})
-        },
-        {
           key: 'helm',
           tab: formatMessage({id:'teamAdd.create.upload.uploadFiles.helm'})
         }
       )
     }
     let { type } = match.params;
-    type = type.split('?')[0];
+    type = (type || 'yaml').split('?')[0];
     if (!type) {
       type = 'yaml';
     }

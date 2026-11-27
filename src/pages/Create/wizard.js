@@ -416,7 +416,6 @@ export default class Index extends PureComponent {
                             <div className={styles.bottomContent}>
                                 <p data-guide="yaml" onClick={() => this.onClickLinkCreate('yaml', 'yaml')}>{formatMessage({ id: 'teamAdd.create.upload.TeamWizard.yaml' })}</p>
                                 {showSecurityRestrictions && <p onClick={() => this.onClickLinkCreate('yaml', 'helm')}>{formatMessage({ id: 'teamAdd.create.upload.TeamWizard.helm' })}</p>}
-                                {showSecurityRestrictions && <p onClick={() => this.onClickLinkCreate('yaml', 'importCluster')}>{formatMessage({ id: 'teamAdd.create.upload.uploadFiles.k8s.text' })}</p>}
                                 <p onClick={() => this.onClickLinkCreate('yaml', 'outerCustom')}>{formatMessage({ id: 'appOverview.list.table.btn.third_party' })}</p>
 
                             </div>

@@ -1,3 +1,4 @@
+import DeferredConsolePage from '../DeferredConsolePage';
 import { Avatar, Button, Icon } from 'antd';
 import { connect } from 'dva';
 import { routerRedux } from 'dva/router';
@@ -11,7 +12,6 @@ import TeamMemberList from '../../components/Team/TeamMemberList';
 import PageHeaderLayout from '../../layouts/PageHeaderLayout';
 import MenuContext from '../../layouts/MenuContext';
 import EnterprisePluginsPage from '../../components/EnterprisePluginsPage';
-import PluginListContent from '../Plugin/components/PluginListContent';
 import { createEnterprise, createTeam } from '../../utils/breadcrumb';
 import globalUtil from '../../utils/global';
 import pluginUtile from '../../utils/pulginUtils';
@@ -205,7 +205,7 @@ export default class Index extends PureComponent {
     ) {
       return 'role';
     }
-    if (requestedScope === 'plugin' && permissions.pluginPermissions.isAccess) {
+    if (requestedScope === 'plugin') {
       return 'plugin';
     }
     return this.getDefaultScope(permissions, showEnterprisePlugin);
@@ -540,13 +540,6 @@ export default class Index extends PureComponent {
         tab: formatMessage({ id: 'teamManage.tabs.role' })
       });
     }
-    if (pluginAccess) {
-      tabList.push({
-        key: 'plugin',
-        tab: formatMessage({ id: 'teamManage.tabs.plugin' })
-      });
-    }
-
     // 构建面包屑
     const breadcrumbList = createTeam(
       createEnterprise([], currentEnterprise),
@@ -591,7 +584,7 @@ export default class Index extends PureComponent {
           <TeamEventList memberPermissions={memberPermissions} overviewSnapshot={overviewSnapshot} />
         )}
 
-        {scope === 'plugin' && pluginAccess && <PluginListContent />}
+        {scope === 'plugin' && <DeferredConsolePage />}
 
         {showEditName && (
           <MoveTeam
