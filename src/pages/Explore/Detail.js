@@ -475,6 +475,7 @@ class ExploreDetail extends PureComponent {
             dispatch({
               type: 'global/fetchGroups',
               payload: {
+                region_name: regionName,
                 team_name: teamName
               },
               callback: () => {

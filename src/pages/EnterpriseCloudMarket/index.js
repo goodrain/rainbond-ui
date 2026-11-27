@@ -1,5 +1,6 @@
 import { Avatar, Card, Icon, Input, List, Tag, Tooltip } from 'antd';
 import { connect } from 'dva';
+import { formatMessage } from '@/utils/intl';
 import React, { Fragment, PureComponent } from 'react';
 import PageHeaderLayout from '../../layouts/PageHeaderLayout';
 import rainbondUtil from '../../utils/rainbond';

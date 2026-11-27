@@ -56,7 +56,7 @@ export default {
       const response = yield call(fetchAppModels, {
         ...payload,
         arch: normalizeMarketArch(payload && payload.arch, archInfo)
-      }, handleError);
+      });
       if (response && callback) {
         callback(response);
       }

@@ -94,6 +94,8 @@ export default class Index extends PureComponent {
           payload: {
             repo_name: values.name,
             repo_url: values.url,
+            username: values.username,
+            password: values.password,
           },
           callback: res => {
             if (res && res.status_code === 200) {
@@ -249,7 +251,7 @@ export default class Index extends PureComponent {
             {getFieldDecorator('password', {
               initialValue: (data && data.password) || '',
               rules: [
-                { required: showUsernameAndPass,  message:formatMessage({id:'applicationMarket.HelmForm.input_password'})}
+                { required: showUsernameAndPass && !isEditor, message:formatMessage({id:'applicationMarket.HelmForm.input_password'})}
               ]
             })(
               <Input

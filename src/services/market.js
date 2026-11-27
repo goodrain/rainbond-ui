@@ -3,6 +3,7 @@
 /* eslint-disable camelcase */
 import apiconfig from '../../config/api.config';
 import request from '../utils/request';
+import globalUtil from '../utils/global';
 
 /* 获取本地标签s（搜索） */
 export async function fetchAppModelsTags(param) {
@@ -78,6 +79,7 @@ export async function fetchHelmMarketsTab(param, handleError) {
     `${apiconfig.baseUrl}/console/proxy/enterprise-server/api/v1/enterprises/${param.enterprise_id}/appstores`,
     {
       method: 'get',
+      params: { team_name: globalUtil.getCurrTeamName() || undefined },
       handleError
     }
   );
@@ -88,6 +90,7 @@ export async function fetchHelmMarkets(param, handleError) {
     {
       method: 'get',
       params: {
+        team_name: globalUtil.getCurrTeamName() || undefined,
         page: param.page,
         pageSize: param.pageSize,
         versions_limit: param.versions_limit,
@@ -278,7 +281,7 @@ export async function getHelmAppStore(body, handleError) {
     {
       method: 'get',
       handleError,
-      params: body
+      params: { ...body, team_name: globalUtil.getCurrTeamName() || undefined }
     }
   );
 }
@@ -604,6 +607,8 @@ export function HelmwaRehouseEdit(body = {}, handleError) {
       data: {
         repo_name: body.repo_name,
         repo_url: body.repo_url,
+        username: body.username,
+        password: body.password,
       },
       handleError
     }

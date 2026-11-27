@@ -23,7 +23,7 @@ let cachedCopilotPluginName = '';
 //   /console/regions/{region}/backend/plugins/{plugin}/api/v1/copilot/...
 // 这样无论控制台是域名还是 IP:端口访问都同源可达。region 取当前页面 region，
 // 企业级页面 URL 不含 region 段时回退到 region_name cookie。
-function resolveCopilotRegion() {
+export function resolveCopilotRegion() {
   return globalUtil.getCurrRegionName() || cookie.get('region_name') || '';
 }
 

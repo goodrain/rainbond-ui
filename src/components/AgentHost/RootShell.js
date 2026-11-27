@@ -10,7 +10,7 @@ import {
   isAgentRouteHidden,
 } from '../../utils/agentContext';
 import * as agentViewport from '../../utils/agentViewport';
-import { persistAgentSession } from '../../services/agent';
+import { persistAgentSession, resolveCopilotRegion } from '../../services/agent';
 import { getAgentPanelConfig } from '../../utils/agentLayout';
 import { isRainbondInfoAgentEnabled } from '../../utils/agentVisibility';
 import * as agentGuideSession from '../../utils/agentGuideSession';
@@ -55,6 +55,7 @@ export default class AgentRootShell extends PureComponent {
     this.viewportLockNoticeNode = null;
     this.viewportLockResizeObserver = null;
     this.prevLoginKey = '';
+    this.sessionScope = '';
     this.prevPathSignature = '';
     this.prevAgentUpdatedAt = 0;
     this.prevMutationNavigationKey = '';
@@ -291,14 +292,15 @@ export default class AgentRootShell extends PureComponent {
         });
       }
 
-      if (loginKey) {
+    }
+
+    const region = agentEnabled && agent?.entryGate?.pluginStatus === 'installed' && resolveCopilotRegion();
+    const sessionScope = loginKey && region ? JSON.stringify([currentUser.enterprise_id, loginKey, region]) : '';
+    if (sessionScope !== this.sessionScope) {
+      this.sessionScope = sessionScope;
+      if (sessionScope) {
         this.prevPathSignature = '';
-        this.store.dispatch({
-          type: 'agent/hydrateSession',
-          payload: {
-            userId: loginKey,
-          },
-        });
+        this.store.dispatch({ type: 'agent/hydrateSession', payload: { userId: loginKey } });
       }
     }
 

@@ -269,8 +269,8 @@ export default function request(url, options) {
   }
   const REGION_NAME = interfaceRegionName || currRegionName || regionName;
   const TEAM_NAME = interfaceTeamName || currTeamName || teamName;
-  newOptions.headers.X_REGION_NAME = REGION_NAME;
-  newOptions.headers.X_TEAM_NAME = TEAM_NAME;
+  if (REGION_NAME) newOptions.headers.X_REGION_NAME = REGION_NAME;
+  if (TEAM_NAME) newOptions.headers.X_TEAM_NAME = TEAM_NAME;
 
   newOptions.url = url;
   // newOptions.withCredentials = true;
