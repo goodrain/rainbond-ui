@@ -86,8 +86,7 @@ export default class AppList extends PureComponent {
       showLastRollbackRecord: false,
       rollbackRecords: false,
       rollbackRecordDetails: false,
-      versionArr: {},
-      upgradePermission: roleUtil.queryPermissionsInfo(this.props.currentTeamPermissionsInfo && this.props.currentTeamPermissionsInfo.team, 'app_upgrade', `app_${globalUtil.getAppID()}`)
+      versionArr: {}
     };
   }
   componentDidMount() {
@@ -602,15 +601,14 @@ export default class AppList extends PureComponent {
       showRollbackConfirm,
       rollbackRecords,
       rollbackRecordDetails,
-      backUpgradeLoading,
-      upgradePermission,
-      upgradePermission: {
-        isAppModelList,
-        isUpgradeRecord,
-        isUpgrade,
-        isRollback
-      }
+      backUpgradeLoading
     } = this.state;
+    const { isAppModelList, isUpgradeRecord, isUpgrade, isRollback } =
+      roleUtil.queryPermissionsInfo(
+        this.props.currentTeamPermissionsInfo?.team,
+        'app_upgrade',
+        `app_${this.getGroupId()}`
+      );
     if (!isAppModelList && !isUpgradeRecord) {
       return roleUtil.noPermission()
     }
@@ -937,7 +935,7 @@ export default class AppList extends PureComponent {
                         >
                           <List.Item.Meta
                             avatar={
-                              <getApplication
+                              <Avatar
                                 src={
                                   item.pic || appIcon
                                 }

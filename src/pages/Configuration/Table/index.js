@@ -262,6 +262,7 @@ export default class ConfigurationTable extends PureComponent {
                 dataIndex: 'create_time',
                 align: 'center',
                 render: val => {
+                  if (!val) return '—';
                   return `${moment(val)
                     .locale('zh-cn')
                     .format('YYYY-MM-DD HH:mm:ss')}`;

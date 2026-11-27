@@ -42,7 +42,7 @@ export default class indexs extends Component {
   }
   render() {
     const { existsAutomaticIssuanceCert } = this.state;
-    const platformUrl = this.props.rainbondInfo.document.enable && this.props.rainbondInfo.document.value.platform_url;
+    const platformUrl = this.props.rainbondInfo?.document?.enable && this.props.rainbondInfo.document.value?.platform_url;
 
     return (
       <Tabs defaultActiveKey={this.state.activeKey} onChange={this.onChange}>

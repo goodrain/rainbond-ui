@@ -72,6 +72,7 @@ class AppPublishSetting extends PureComponent {
     editorAppModel: false,
     appModelInfo: false,
     share_service_list: [],
+    selectedServiceIds: [],
     plugin_list: [],
     publish_mode: 'runtime',
     versionDropdownOpen: false
@@ -147,6 +148,7 @@ class AppPublishSetting extends PureComponent {
         this.setState({
           info: data.bean,
           share_service_list: data.bean.share_service_list || [],
+          selectedServiceIds: (data.bean.share_service_list || []).map(item => item.service_id),
           plugin_list: data.bean.share_plugin_list || [],
           publish_mode: data.bean.publish_mode || 'runtime'
         });
@@ -468,7 +470,10 @@ class AppPublishSetting extends PureComponent {
         share_id: shareId,
         use_force: true,
         new_info: {
-          app_version_info: appVersionInfo
+          app_version_info: appVersionInfo,
+          ...(this.state.publish_mode === 'runtime' && this.state.share_service_list.length
+            ? { share_service_list: this.state.selectedServiceIds.map(service_id => ({ service_id })) }
+            : {})
         }
       },
       callback: data => {
@@ -976,9 +981,13 @@ class AppPublishSetting extends PureComponent {
   renderSnapshotSummary = () => {
     const { record, share_service_list, plugin_list, publish_mode } = this.state;
     const snapshotVersion = (record && (record.version || record.share_version)) || '-';
-    const componentNames = share_service_list.map(item => {
-      return item.service_cname || item.service_alias || item.service_id;
-    }).filter(Boolean);
+    const componentLabel = item => {
+      const name = item.service_cname || item.service_alias || item.service_id;
+      const volumes = (item.service_volume_map_list || [])
+        .filter(volume => volume.volume_capacity != null)
+        .map(volume => `${volume.volume_name} (${volume.volume_capacity} GiB)`);
+      return [name, ...volumes].join(' · ');
+    };
     return (
       <Card className={styles.publishCard} bodyStyle={{ padding: 0 }}>
         <div className={styles.snapshotMergedSectionHeader}>
@@ -998,10 +1007,16 @@ class AppPublishSetting extends PureComponent {
             <div className={styles.cardTitle} style={{ marginBottom: 12 }}>
               组件摘要
             </div>
-            {componentNames.length ? (
-              componentNames.map(name => (
-                <Tag key={name} style={{ marginBottom: 8 }}>
-                  {name}
+            {share_service_list.length ? (
+              publish_mode === 'runtime' ? (
+                <Checkbox.Group
+                  value={this.state.selectedServiceIds}
+                  options={share_service_list.map(item => ({ value: item.service_id, label: componentLabel(item) }))}
+                  onChange={selectedServiceIds => this.setState({ selectedServiceIds })}
+                />
+              ) : share_service_list.map(item => (
+                <Tag key={item.service_id || item.service_key} style={{ marginBottom: 8 }}>
+                  {componentLabel(item)}
                 </Tag>
               ))
             ) : (
@@ -1135,6 +1150,8 @@ class AppPublishSetting extends PureComponent {
             </Button>
             <Button
               type="primary"
+              disabled={!this.state.info || (this.state.publish_mode === 'runtime' &&
+                this.state.share_service_list.length > 0 && this.state.selectedServiceIds.length === 0)}
               loading={this.state.submitLoading}
               onClick={this.handleSubmitConditions}
             >
