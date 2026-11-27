@@ -4,7 +4,7 @@ import { routerRedux } from 'dva/router';
 import React, { PureComponent } from 'react';
 import { formatMessage } from '@/utils/intl';
 import Plugin from './pluginTable'
-import Capacity from './capacityTable'
+import DeferredConsolePage from '../../DeferredConsolePage'
 import ScrollerX from '@/components/ScrollerX';
 import styles from './index.less'
 const { TabPane } = Tabs;
@@ -33,7 +33,7 @@ class Index extends PureComponent {
                             <Plugin {...this.props}/>
                         </TabPane>
                         <TabPane tab={formatMessage({id:'extensionEnterprise.tabs.capacity'})} key='1' >
-                            <Capacity {...this.props}/>
+                            <DeferredConsolePage />
                         </TabPane>
                     </Tabs>
                 </Card>

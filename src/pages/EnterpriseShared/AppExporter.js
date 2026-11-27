@@ -331,10 +331,11 @@ export default class AppExporter extends PureComponent {
       },
       callback: res => {
         if (res && res.status_code === 200) {
-          if (res.bean && res.bean.list) {
+          const team = res.bean?.list?.[0];
+          if (team) {
             this.setState({
-              teamName: res.bean.list[0].team_name,
-              region_name: res.bean.list[0].region_list[0].region_name
+              teamName: team.team_name,
+              region_name: team.region_list?.[0]?.region_name || ''
             });
           }
         }

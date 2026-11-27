@@ -81,12 +81,6 @@ function menuData(eid, currentUser, enterprise, pluginList, clusterList, rainbon
         icon: getMenuSvg.getSvg('shareAlt'),
         path: `/enterprise/${eid}/shared/local`,
         authority: ['admin', 'user']
-      },
-      {
-        name: formatMessage({ id: 'menu.enterprise.log' }),
-        icon: getMenuSvg.getSvg('logs'),
-        path: `/enterprise/${eid}/logs`,
-        authority: ['admin', 'user']
       }
     ];
 

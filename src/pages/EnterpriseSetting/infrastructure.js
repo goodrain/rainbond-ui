@@ -49,7 +49,6 @@ class Infrastructure extends PureComponent {
     dispatch({
       type: 'global/getIsRegist'
     });
-    this.fetchSmsConfig();
     this.fetchGlobalImageHub();
     this.fetchPlatformSettings();
   }
@@ -409,15 +408,6 @@ class Infrastructure extends PureComponent {
           </Col>
 
           <Col span={4} style={{ textAlign: 'right' }}>
-            {this.props.isRegist && isSaas && (
-              <a
-                onClick={this.handelOpenSmsConfig}
-                style={{ marginRight: '10px' }}
-              >
-                {/* 查看配置 */}
-                <FormattedMessage id='enterpriseSetting.basicsSetting.checkTheConfiguration'/>
-              </a>
-            )}
             <Switch
               onChange={this.onRegistChange}
               // className={styles.automaTictelescopingSwitch}

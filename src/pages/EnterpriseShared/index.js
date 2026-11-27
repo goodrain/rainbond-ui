@@ -246,8 +246,8 @@ export default class EnterpriseShared extends PureComponent {
         name: '',
         marketList: [],
         helmList: [],
-        helmLoading: true,
-        marketLoading: true,
+        helmLoading: isHelms,
+        marketLoading: isArr && arr[0].status === 1,
         marketPag: {
           pageSize: 10,
           total: 0,

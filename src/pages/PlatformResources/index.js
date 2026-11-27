@@ -975,6 +975,9 @@ class PlatformResources extends PureComponent {
   renderStorageConfigTab() {
     const { storageClasses, storageConfig } = this.props;
     const { configEditing, selectedStorageClass } = this.state;
+    if (storageConfig?.capability_status === 'unavailable') {
+      return <div data-capability-status="unavailable">{t('platformResources.operatorUnavailable', '未安装 rainbond-operator，当前集群无全局存储配置。')}</div>;
+    }
     const currentStorageClass = storageConfig && storageConfig.default_storage_class;
     const currentStorageInfo = storageClasses.find(sc => sc.name === currentStorageClass);
     const sectionMeta = getStorageSectionMeta();

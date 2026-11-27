@@ -26,12 +26,6 @@ class Info extends Component {
         defaultMessage="Personal"
       />
     );
-    menuMap.accesstoken = (
-      <FormattedMessage
-        id="app.settings.menuMap.access-token"
-        defaultMessage="Access Token"
-      />
-    );
     menuMap.img = (
       <FormattedMessage
         id="app.settings.menuMap.img"

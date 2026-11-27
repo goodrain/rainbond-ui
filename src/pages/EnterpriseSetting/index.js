@@ -6,7 +6,7 @@ import { TransitionGroup, CSSTransition } from 'react-transition-group';
 import PageHeaderLayout from '../../layouts/PageHeaderLayout';
 import userUtil from '../../utils/user';
 import pageheaderSvg from '@/utils/pageHeaderSvg';
-import BackupManage from './backup';
+import DeferredConsolePage from '../DeferredConsolePage';
 import Infrastructure from './infrastructure';
 import { FormattedMessage } from 'umi';
 import Management from './management';
@@ -163,7 +163,7 @@ export default class EnterpriseSetting extends PureComponent {
             />
           ) : null;
         case 'backup':
-          return adminer ? <BackupManage {...this.props} /> : null;
+          return <DeferredConsolePage />;
         case 'upload':
           return showEnterprisePlugin ? <EnterprisePluginsPage type="PackageUpload" key="PackageUpload" /> : null;
         case 'OverMark':
@@ -208,12 +208,6 @@ export default class EnterpriseSetting extends PureComponent {
             <TabPane
               tab={<FormattedMessage id='enterpriseSetting.TabPane.individuation' />}
               key="individuation"
-            />
-          )}
-          {adminer && (
-            <TabPane
-              tab={<FormattedMessage id='enterpriseSetting.TabPane.dataBackups' />}
-              key="backup"
             />
           )}
           {showEnterprisePlugin && (

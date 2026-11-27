@@ -146,7 +146,7 @@ export default [
           },
           {
             path: '/enterprise/:eid/clusters/:clusterID/dashboard',
-            component: './EnterpriseClusterDashboard',
+            component: './DeferredConsolePage',
             name: 'EnterpriseClusterDashboard',
             authority: ['admin', 'user']
           },
@@ -170,7 +170,7 @@ export default [
           },
           {
             path: '/enterprise/:eid/logs',
-            component: './LogManagement',
+            component: './DeferredConsolePage',
             name: 'LogManagement',
             authority: ['admin', 'user']
           },
@@ -772,7 +772,7 @@ export default [
               },
               {
                 path: '/account/center/accesstoken',
-                component: './Account/Center/AccesstokenView'
+                component: './DeferredConsolePage'
               },
               {
                 path: '/account/center/img',
