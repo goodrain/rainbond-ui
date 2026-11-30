@@ -46,6 +46,7 @@ import {
   DatabaseIcon,
   InstalledDatabaseIcon,
   StoreIcon,
+  FolderOpenIcon,
   UploadIcon,
   ContainerIcon,
   PackageIcon,
@@ -195,6 +196,7 @@ const CreateComponentModal = ({ visible, onCancel, dispatch, currentEnterprise, 
   const [marketIsDeploy, setMarketIsDeploy] = useState(true);
 
   // 本地组件库相关状态
+  const [hasLocalMarketApps, setHasLocalMarketApps] = useState(false);
   const [localMarketApps, setLocalMarketApps] = useState([]);
   const [localMarketLoading, setLocalMarketLoading] = useState(false);
   const [localMarketSearchValue, setLocalMarketSearchValue] = useState('');
@@ -288,6 +290,25 @@ const CreateComponentModal = ({ visible, onCancel, dispatch, currentEnterprise, 
     });
   };
 
+  const fetchLocalMarketAvailability = (onResult) => {
+    dispatch({
+      type: 'market/fetchAppModels',
+      payload: {
+        enterprise_id: marketEnterpriseId,
+        need_install: true,
+        app_name: '',
+        page: 1,
+        page_size: 1,
+        tenant_name: globalUtil.getCurrTeamName(),
+        scope: ''
+      },
+      callback: res => {
+        const list = (res && res.list) || [];
+        onResult(list.length > 0);
+      }
+    });
+  };
+
   // 获取本地组件库应用列表
   const fetchLocalMarketApps = (page = 1, searchKey = '', tab = 'all') => {
     setLocalMarketLoading(page === 1); // 只有第一页才显示加载状态
@@ -295,7 +316,8 @@ const CreateComponentModal = ({ visible, onCancel, dispatch, currentEnterprise, 
     dispatch({
       type: 'market/fetchAppModels',
       payload: {
-        enterprise_id: currentEnterprise.enterprise_id,
+        enterprise_id: marketEnterpriseId,
+        need_install: true,
         app_name: searchKey,
         page,
         page_size: 10,
@@ -359,6 +381,7 @@ const CreateComponentModal = ({ visible, onCancel, dispatch, currentEnterprise, 
 
   // 处理本地应用安装按钮点击
   const handleLocalAppInstall = (app) => {
+    marketInstallIntent.current = null;
     setSelectedLocalApp(app);
     setMarketIsDeploy(true);
     // 初始化版本信息为第一个版本
@@ -553,12 +576,19 @@ const CreateComponentModal = ({ visible, onCancel, dispatch, currentEnterprise, 
     const group_id = globalUtil.getAppID();
     const timestamp = new Date().getTime();
 
+    const target = group_id || (vals.install_type === 'new' ? vals.group_name : vals.group_id);
+    const intent = JSON.stringify([teamName, regionName, vals.install_type, target, vals.group_version, marketIsDeploy]);
+    if (marketInstallIntent.current?.intent !== intent) {
+      marketInstallIntent.current = { intent, key: newMarketInstallKey() };
+    }
+
     const buildInstallPayload = finalGroupId => ({
       team_name: teamName,
       region_name: regionName,
       ...vals,
       group_id: finalGroupId,
       app_id: selectedLocalApp.app_id,
+      request_key: marketInstallIntent.current.key,
       is_deploy: marketIsDeploy,
       group_key: selectedLocalApp.group_key || selectedLocalApp.ID,
       app_version: vals.group_version,
@@ -606,6 +636,8 @@ const CreateComponentModal = ({ visible, onCancel, dispatch, currentEnterprise, 
       if (group_id) {
         // 已有 group_id,直接安装
         installApp(group_id);
+      } else if (marketInstallIntent.current.groupId) {
+        installApp(marketInstallIntent.current.groupId, true);
       } else if (vals.install_type === 'new' && vals.group_name) {
         // 创建新应用,先创建应用获取 group_id,再安装
         const k8s_app = generateEnglishName(vals.group_name);
@@ -621,6 +653,7 @@ const CreateComponentModal = ({ visible, onCancel, dispatch, currentEnterprise, 
           callback: (res) => {
             roleUtil.refreshPermissionsInfo();
             if (res && res.group_id) {
+              marketInstallIntent.current.groupId = res.group_id;
               installApp(res.group_id, true);
             } else {
               setLocalSubmitLoading(false);
@@ -641,7 +674,7 @@ const CreateComponentModal = ({ visible, onCancel, dispatch, currentEnterprise, 
 
     runMarketInstallPreflight({
       dispatch,
-      payload: buildInstallPayload(group_id || vals.group_id || 0),
+      payload: buildInstallPayload(group_id || (vals.install_type === 'existing' ? vals.group_id : undefined)),
       onPass: submitInstall,
       onCancel: () => setLocalSubmitLoading(false),
       onError: (err) => {
@@ -710,15 +743,25 @@ const CreateComponentModal = ({ visible, onCancel, dispatch, currentEnterprise, 
   const showVmEntry = true;
   const showExtensionSection = true;
 
-  const marketSectionItems = marketStores.map(store => ({
-    icon: 'shop',
-    iconSrc: StoreIcon,
-    title: store.alias || store.name,
-    key: `store-${store.name}`,
-    storeName: store.name,
-    showMarketModal: true,
-    iconColor: '#1890ff',
-  }));
+  const marketSectionItems = [
+    ...marketStores.map(store => ({
+      icon: 'shop',
+      iconSrc: StoreIcon,
+      title: store.alias || store.name,
+      key: `store-${store.name}`,
+      storeName: store.name,
+      showMarketModal: true,
+      iconColor: '#1890ff',
+    })),
+    ...(hasLocalMarketApps ? [{
+      icon: 'appstore',
+      iconSrc: FolderOpenIcon,
+      title: formatMessage({ id: 'componentOverview.body.CreateComponentModal.local_market' }),
+      key: 'local-market',
+      showLocalMarketModal: true,
+      iconColor: '#1890ff',
+    }] : [])
+  ];
 
   const marketSubItems = [
     ...marketSectionItems,
@@ -1762,9 +1805,15 @@ const CreateComponentModal = ({ visible, onCancel, dispatch, currentEnterprise, 
   }, [visible, pluginsList]);
 
   useEffect(() => {
+    let active = true;
+    setHasLocalMarketApps(false);
     if (visible && marketEnterpriseId) {
       fetchMarketStores();
+      fetchLocalMarketAvailability(available => {
+        if (active) setHasLocalMarketApps(available);
+      });
     }
+    return () => { active = false; };
   }, [visible, marketEnterpriseId]);
 
   // 处理 URL 传入的 initialView 参数
