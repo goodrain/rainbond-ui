@@ -4,10 +4,23 @@ import { Select, Empty } from 'antd';
 import { routerRedux } from 'dva/router';
 import { formatMessage } from '@/utils/intl';
 import PageHeaderLayout from '../../layouts/PageHeaderLayout';
+import MenuContext from '../../layouts/MenuContext';
 import EnterprisePluginsPage from '../../components/EnterprisePluginsPage';
 import { bundledDiskCleanupRegions } from '../../utils/enterpriseDiskCleanup';
 
-@connect(({ global, region }) => ({ pluginsList: global.pluginsList, clusters: region.cluster_info }))
+// Keep the layout's region snapshots outside DVA's legacy Redux context.
+function withEnterprisePlugins(Component) {
+  return class EnterprisePluginContext extends PureComponent {
+    render() {
+      return <MenuContext.Consumer>{context => <Component {...this.props}
+        pluginsList={context?.enterprisePluginList || {}}
+        clusters={context?.enterpriseClusters || []} />}</MenuContext.Consumer>;
+    }
+  };
+}
+
+@withEnterprisePlugins
+@connect()
 export default class EnterpriseDiskCleanup extends PureComponent {
   render() {
     const { pluginsList, clusters, match, location, dispatch } = this.props;
