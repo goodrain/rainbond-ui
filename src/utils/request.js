@@ -43,8 +43,11 @@ function checkStatus(response) {
   if (response.status >= 200 && response.status < 300) {
     return response;
   }
-  const errortext = codeMessage[response.status] || response.statusText;
-  if (response.config?.showMessage !== false) {
+  const sensitiveError = response.config?.sensitiveError === true;
+  const errortext = sensitiveError
+    ? formatMessage({ id: 'utils.request.server_error' })
+    : codeMessage[response.status] || response.statusText;
+  if (!sensitiveError && response.config?.showMessage !== false) {
     notification.warning({
       message:  formatMessage({id:'utils.request.warning_url'},{url:response.url}),
       description: errortext
@@ -56,6 +59,49 @@ function checkStatus(response) {
   error.response = response;
 
   throw error;
+}
+
+export function getRequestFailureMetadata(error, responseData) {
+  const response = error && error.response;
+  const data = responseData || (response && response.data) || {};
+  const httpStatus = response && Number(response.status) ? Number(response.status) : 0;
+  const businessCode = data && data.code;
+  if (businessCode !== undefined && businessCode !== null && (typeof businessCode === 'number' || /^\d+$/.test(String(businessCode)) || /^[A-Z][A-Z0-9_]*$/.test(String(businessCode)))) {
+    return {
+      error_code: `business_${businessCode}`,
+      error_category: 'business_failure',
+      http_status: httpStatus
+    };
+  }
+  if (httpStatus >= 400 && httpStatus < 500) {
+    return { error_code: `http_${httpStatus}`, error_category: 'http_4xx', http_status: httpStatus };
+  }
+  if (httpStatus >= 500) {
+    return { error_code: `http_${httpStatus}`, error_category: 'http_5xx', http_status: httpStatus };
+  }
+  if (error && (error.code === 'ECONNABORTED' || /timeout/i.test(error.message || ''))) {
+    return { error_code: 'timeout', error_category: 'timeout', http_status: 0 };
+  }
+  return { error_code: 'network_error', error_category: 'network_error', http_status: 0 };
+}
+
+function attachRequestTelemetry(error, metadata) {
+  if (error && typeof error === 'object') {
+    error.requestTelemetry = metadata;
+  }
+  return error;
+}
+
+export function getRequestFailureResult(error, responseData, options = {}, handleErrorResult) {
+  const metadata = getRequestFailureMetadata(error, responseData);
+  attachRequestTelemetry(error, metadata);
+  if (!options.returnErrorMetadata) {
+    return handleErrorResult;
+  }
+  return {
+    __rainbondRequestFailure: true,
+    ...metadata
+  };
 }
 
 function handleStoreDispatch(type, payload = {}) {
@@ -215,6 +261,17 @@ export default function request(url, options) {
     ...defaultOptions,
     ...options
   };
+  // Optional scoped callers can discard obsolete work before shared effects.
+  // Calls without this predicate retain the existing request policy.
+  const isCurrent = () => {
+    if (newOptions.shouldApply === undefined) return true;
+    try {
+      return typeof newOptions.shouldApply === 'function' && Boolean(newOptions.shouldApply());
+    } catch (_) {
+      return false;
+    }
+  };
+  if (!isCurrent()) return Promise.resolve(undefined);
   // if (newOptions.method === "POST" || newOptions.method === "PUT") {
   newOptions.headers = {
     Accept: 'application/json',
@@ -286,14 +343,26 @@ export default function request(url, options) {
   if (showLoading) {
     handleStoreDispatch('global/showLoading');
   }
-  const slowRequestContext = startSlowRequestTracking(newOptions);
+  const sensitiveError = newOptions.sensitiveError === true;
+  const slowRequestContext = sensitiveError ? undefined : startSlowRequestTracking(newOptions);
   return trackSlowRequestLifecycle(axios(newOptions), {
     context: slowRequestContext,
-    finish: finishSlowRequestTracking,
-    checkStatus,
+    finish: sensitiveError ? undefined : (context, outcome) => finishSlowRequestTracking(
+      context, isCurrent() ? outcome : { ...outcome, cancelled: true }
+    ),
+    checkStatus: response => isCurrent() ? checkStatus(response) : response,
     isCancel: error => axios.isCancel(error)
   })
     .then(response => {
+      if (!isCurrent()) {
+        if (showLoading) handleStoreDispatch('global/hiddenLoading');
+        return undefined;
+      }
+      const businessCode = response.data && response.data.code;
+      if (sensitiveError && businessCode !== undefined &&
+          !(Number(businessCode) >= 200 && Number(businessCode) < 300)) {
+        throw new Error(formatMessage({ id: 'utils.request.server_error' }));
+      }
       updateRenewedTokenFromResponse(response);
       if (showLoading) {
         handleStoreDispatch('global/hiddenLoading');
@@ -301,10 +370,33 @@ export default function request(url, options) {
       return handleData(response);
     })
     .catch(error => {
+      if (!isCurrent()) {
+        if (showLoading) handleStoreDispatch('global/hiddenLoading');
+        return undefined;
+      }
+      if (sensitiveError) {
+        if (showLoading) {
+          handleStoreDispatch('global/hiddenLoading');
+        }
+        // Validation responses can echo user input. Never expose the original
+        // response, Axios config or error text to UI callbacks or telemetry.
+        const safeError = new Error(formatMessage({ id: 'utils.request.server_error' }));
+        safeError.name = 'SensitiveRequestError';
+        if (newOptions.handleError) {
+          newOptions.handleError(safeError);
+        } else if (newOptions.showMessage !== false) {
+          notification.error({
+            message: formatMessage({ id: 'utils.request.warning' }),
+            description: safeError.message
+          });
+        }
+        return undefined;
+      }
       captureRequestError(error, newOptions);
-      captureErrorViewed(error && error.response ? 'api_response_error' : 'network_error', {
-        error_code: error && (error.name || error.code || error.message),
-        status: error && error.response && error.response.status,
+      const failureMetadata = getRequestFailureMetadata(error);
+      captureErrorViewed(failureMetadata.error_category, {
+        error_code: failureMetadata.error_code,
+        http_status: failureMetadata.http_status,
         stage: 'request'
       });
       if (showLoading) {
@@ -322,15 +414,23 @@ export default function request(url, options) {
           // ignore parse error
         }
         const { code = '' } = resData;
+        const failureResult = getRequestFailureResult(error, resData, newOptions);
 
         // 处理特殊业务错误码（需要特殊处理的错误）
         const isSpecialCode = handleSpecialErrorCode(code, resData, newOptions, error, TEAM_NAME, REGION_NAME, url);
 
+        if (isSpecialCode) {
+          return failureResult;
+        }
         if (!isSpecialCode) {
           // 调用自定义错误处理
           if (newOptions.handleError) {
-            newOptions.handleError(error);
-            return;
+            try {
+              newOptions.handleError(error);
+            } catch (handlerError) {
+              throw attachRequestTelemetry(handlerError, failureMetadata);
+            }
+            return failureResult;
           }
 
           // 使用统一错误处理
@@ -340,11 +440,17 @@ export default function request(url, options) {
           if (newOptions.noModels) {
             return Promise.reject(error);
           }
+          return failureResult;
         }
       } else {
+        const failureResult = getRequestFailureResult(error, {}, newOptions);
         // 网络错误或请求配置错误
         if (newOptions.handleError) {
-          return newOptions.handleError(error);
+          try {
+            return getRequestFailureResult(error, {}, newOptions, newOptions.handleError(error));
+          } catch (handlerError) {
+            throw attachRequestTelemetry(handlerError, failureMetadata);
+          }
         }
         if (newOptions.noModels) {
           return Promise.reject(error);
@@ -354,6 +460,7 @@ export default function request(url, options) {
           message: formatMessage({id:'utils.request.warning'}),
           description: formatMessage({id:'utils.request.server_error'})
         });
+        return failureResult;
       }
     });
 }

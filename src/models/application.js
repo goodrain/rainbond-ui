@@ -69,6 +69,7 @@ import {
   fetchGroupAllResource,
   deleteGroupAllResource
 } from '../services/application';
+import { clearComposeAttempt } from '../utils/operationAttempt';
 
 export default {
   namespace: 'application',
@@ -338,11 +339,12 @@ export default {
         callback(response);
       }
     },
-    *fetchShareRecords({ payload, callback }, { call }) {
-      const response = yield call(getShareRecords, payload);
-      if (response && callback) {
-        callback(response);
-      }
+    *fetchShareRecords({ payload, callback, onError }, { call }) {
+      try {
+        const response = yield call(getShareRecords, payload);
+        if (response && callback) callback(response);
+        else if (!response && onError) onError();
+      } catch (error) { if (onError) onError(error); }
     },
     *fetchShareRecord({ payload, callback }, { call }) {
       const response = yield call(getShareRecord, payload);
@@ -357,11 +359,12 @@ export default {
       }
     },
     // 创建发布记录
-    *ShareGroup({ payload, callback }, { call }) {
-      const response = yield call(createShare, payload);
-      if (response && callback) {
-        callback(response);
-      }
+    *ShareGroup({ payload, callback, onError }, { call }) {
+      try {
+        const response = yield call(createShare, payload);
+        if (response && callback) callback(response);
+        else if (!response && onError) onError();
+      } catch (error) { if (onError) onError(error); }
     },
     // 查询发布信息
     *getShareInfo({ payload, callback }, { call }) {
@@ -386,9 +389,13 @@ export default {
     },
     // 构建compose应用
     *buildCompose({ payload, callback }, { call }) {
-      const response = yield call(buildCompose, payload);
-      if (response && callback) {
-        callback(response);
+      try {
+        const response = yield call(buildCompose, payload);
+        if (response && callback) {
+          callback(response);
+        }
+      } finally {
+        clearComposeAttempt(payload);
       }
     },
     *getShareEventInfo({ payload, callback }, { call }) {

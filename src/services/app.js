@@ -2,6 +2,7 @@
 /* eslint-disable no-undef */
 import apiconfig from '../../config/api.config';
 import request from '../utils/request';
+import { buildAttemptHeaders, getServiceAttempt } from '../utils/operationAttempt';
 import { captureTopologyOperation } from '../utils/topologyRefresh';
 
 /* 删除应用的某个版本 */
@@ -22,9 +23,11 @@ export function getAppVersionList(
     `${apiconfig.baseUrl}/console/teams/${body.team_name}/apps/${body.service_alias}/version`,
     {
       method: 'get',
+      ...(body.showMessage === false ? { showMessage: false } : {}),
       params: {
         page_num: body.page_num,
-        page_size: body.page_size
+        page_size: body.page_size,
+        ...(body.region_name ? { region_name: body.region_name } : {})
       }
     }
   );
@@ -144,7 +147,7 @@ export function getActionLogDetail(
 /*
   部署应用
 */
-export function deploy(body = {}, handleError) {
+export function deploy(body = {}, handleError, telemetryOptions = {}) {
   return request(
     `${apiconfig.baseUrl}/console/teams/${body.team_name}/apps/${body.app_alias}/deploy`,
     {
@@ -153,11 +156,13 @@ export function deploy(body = {}, handleError) {
         is_upgrate: !!body.is_upgrate,
         group_version: body.group_version
       },
-      handleError
+      handleError,
+      returnErrorMetadata: (telemetryOptions || {}).returnErrorMetadata,
+      headers: buildAttemptHeaders((telemetryOptions || {}).attemptId)
     }
   );
 }
-export function upgrade(body = {}, handleError) {
+export function upgrade(body = {}, handleError, telemetryOptions = {}) {
   return request(
     `${apiconfig.baseUrl}/console/teams/${body.team_name}/apps/${body.app_alias}/market_service/upgrade`,
     {
@@ -166,7 +171,8 @@ export function upgrade(body = {}, handleError) {
         is_upgrate: !!body.is_upgrate,
         group_version: body.group_version
       },
-      handleError
+      handleError,
+      returnErrorMetadata: (telemetryOptions || {}).returnErrorMetadata
     }
   );
 }
@@ -178,13 +184,17 @@ export function updateRolling(
   body = {
     team_name,
     app_alias
-  }
+  },
+  handleError,
+  telemetryOptions = {}
 ) {
   const refreshTopology = captureTopologyOperation(body);
   return request(
     `${apiconfig.baseUrl}/console/teams/${body.team_name}/apps/${body.app_alias}/upgrade`,
     {
-      method: 'post'
+      method: 'post',
+      handleError,
+      returnErrorMetadata: (telemetryOptions || {}).returnErrorMetadata
     }
   ).then(response => { refreshTopology(response); return response; });
 }
@@ -216,11 +226,12 @@ export function restart(
   body = {
     team_name,
     app_alias
-  }
+  },
+  telemetryOptions = {}
 ) {
   return request(
     `${apiconfig.baseUrl}/console/teams/${body.team_name}/apps/${body.app_alias}/restart`,
-    { method: 'post' }
+    { method: 'post', returnErrorMetadata: (telemetryOptions || {}).returnErrorMetadata }
   );
 }
 
@@ -233,7 +244,7 @@ export function restart(
   upgrade: 更新组件
   deploy: 构建组件
 */
-export function batchOperation(body = {}, handleError) {
+export function batchOperation(body = {}, handleError, telemetryOptions = {}) {
   return request(
     `${apiconfig.baseUrl}/console/teams/${body.team_name}/batch_actions`,
     {
@@ -242,7 +253,8 @@ export function batchOperation(body = {}, handleError) {
         action: body.action,
         service_ids: body.serviceIds
       },
-      handleError
+      handleError,
+      returnErrorMetadata: (telemetryOptions || {}).returnErrorMetadata
     }
   );
 }
@@ -255,13 +267,15 @@ export function start(
     team_name,
     app_alias
   },
-  handleError
+  handleError,
+  telemetryOptions = {}
 ) {
   return request(
     `${apiconfig.baseUrl}/console/teams/${body.team_name}/apps/${body.app_alias}/start`,
     {
       method: 'post',
-      handleError
+      handleError,
+      returnErrorMetadata: (telemetryOptions || {}).returnErrorMetadata
     }
   );
 }
@@ -295,12 +309,14 @@ export function stop(
   body = {
     team_name,
     app_alias
-  }
+  },
+  telemetryOptions = {}
 ) {
   return request(
     `${apiconfig.baseUrl}/console/teams/${body.team_name}/apps/${body.app_alias}/stop`,
     {
-      method: 'post'
+      method: 'post',
+      returnErrorMetadata: (telemetryOptions || {}).returnErrorMetadata
     }
   );
 }
@@ -452,7 +468,8 @@ export function horizontal(
     app_alias,
     new_node
   },
-  handleError
+  handleError,
+  telemetryOptions = {}
 ) {
   return request(
     `${apiconfig.baseUrl}/console/teams/${body.team_name}/apps/${body.app_alias}/horizontal`,
@@ -461,7 +478,8 @@ export function horizontal(
       data: {
         new_node: body.new_node
       },
-      handleError
+      handleError,
+      returnErrorMetadata: (telemetryOptions || {}).returnErrorMetadata
     }
   );
 }
@@ -476,7 +494,8 @@ export function vertical(
     app_alias,
     new_memory
   },
-  handleError
+  handleError,
+  telemetryOptions = {}
 ) {
   return request(
     `${apiconfig.baseUrl}/console/teams/${body.team_name}/apps/${body.app_alias}/vertical`,
@@ -487,7 +506,8 @@ export function vertical(
         new_gpu: body.new_gpu,
         new_cpu: body.new_cpu
       },
-      handleError
+      handleError,
+      returnErrorMetadata: (telemetryOptions || {}).returnErrorMetadata
     }
   );
 }
@@ -503,7 +523,8 @@ export function newVertical(
     new_memory,
     new_node
   },
-  handleError
+  handleError,
+  telemetryOptions = {}
 ) {
   return request(
     `${apiconfig.baseUrl}/console/teams/${body.team_name}/apps/${body.app_alias}/scaling`,
@@ -515,7 +536,8 @@ export function newVertical(
         new_cpu: body.new_cpu,
         new_node: body.new_node
       },
-      handleError
+      handleError,
+      returnErrorMetadata: (telemetryOptions || {}).returnErrorMetadata
     }
   );
 }
@@ -759,6 +781,22 @@ export async function getPorts(
   );
 }
 
+/* 获取单个端口配置，不创建或开放访问入口 */
+export async function getPortDetail(body = {}, handleError) {
+  const headers = buildAttemptHeaders(getServiceAttempt(body));
+  return request(
+    `${apiconfig.baseUrl}/console/teams/${body.team_name}/apps/${body.app_alias}/ports/${body.port}`,
+    {
+      method: 'get',
+      showLoading: body.showLoading,
+      showMessage: body.showMessage,
+      sensitiveError: body.sensitiveError === true,
+      handleError,
+      ...(headers ? { headers } : {})
+    }
+  );
+}
+
 /*
    修改端口协议
 */
@@ -921,7 +959,8 @@ export async function bindDomain(
     certificate_id,
     group_id,
     rule_extensions
-  }
+  },
+  telemetryOptions = {}
 ) {
   return request(
     `${apiconfig.baseUrl}/console/teams/${body.team_name}/apps/${body.app_alias}/domain`,
@@ -935,7 +974,8 @@ export async function bindDomain(
         group_id: body.group_id,
         rule_extensions:
           body.rule_extensions.length > 0 ? body.rule_extensions : []
-      }
+      },
+      returnErrorMetadata: (telemetryOptions || {}).returnErrorMetadata
     }
   );
 }
@@ -1073,7 +1113,7 @@ export async function deleteVariable(
  添加应用的自定义环境变量
  name ： 说明
 */
-export async function addInnerEnvs(body = {}) {
+export async function addInnerEnvs(body = {}, telemetryOptions = {}) {
   return request(
     `${apiconfig.baseUrl}/console/teams/${body.team_name}/apps/${body.app_alias}/envs`,
     {
@@ -1084,7 +1124,8 @@ export async function addInnerEnvs(body = {}) {
         attr_value: body.attr_value || '',
         scope: body.scope ? body.scope : 'inner',
         is_change: true
-      }
+      },
+      returnErrorMetadata: (telemetryOptions || {}).returnErrorMetadata
     }
   );
 }
@@ -1121,7 +1162,7 @@ export async function getOuterEnvs(
  添加应用的自定义环境变量
  name ： 说明
 */
-export async function addOuterEnvs(body = {}) {
+export async function addOuterEnvs(body = {}, telemetryOptions = {}) {
   return request(
     `${apiconfig.baseUrl}/console/teams/${body.team_name}/apps/${body.app_alias}/envs`,
     {
@@ -1131,7 +1172,8 @@ export async function addOuterEnvs(body = {}) {
         attr_name: body.attr_name,
         attr_value: body.attr_value || '',
         scope: 'outer'
-      }
+      },
+      returnErrorMetadata: (telemetryOptions || {}).returnErrorMetadata
     }
   );
 }
@@ -1140,7 +1182,7 @@ export async function addOuterEnvs(body = {}) {
  修改应用的环境变量
  name ： 说明
 */
-export async function editEvns(body = {}) {
+export async function editEvns(body = {}, telemetryOptions = {}) {
   const data = {
     name: body.name,
     attr_value: body.attr_value || ''
@@ -1152,7 +1194,8 @@ export async function editEvns(body = {}) {
     `${apiconfig.baseUrl}/console/teams/${body.team_name}/apps/${body.app_alias}/envs/${body.ID}`,
     {
       method: 'put',
-      data
+      data,
+      returnErrorMetadata: (telemetryOptions || {}).returnErrorMetadata
     }
   );
 }
@@ -1584,12 +1627,14 @@ export async function getVMDisks(
   body = {
     team_name,
     app_alias
-  }
+  },
+  handleError
 ) {
   return request(
     `${apiconfig.baseUrl}/console/teams/${body.team_name}/apps/${body.app_alias}/vm-disks`,
     {
-      method: 'get'
+      method: 'get',
+      handleError
     }
   );
 }
@@ -1642,12 +1687,17 @@ export async function getVolumeOpts(
   body = {
     team_name,
     app_alias
-  }
+  },
+  handleError
 ) {
+  const headers = buildAttemptHeaders(getServiceAttempt(body));
   return request(
     `${apiconfig.baseUrl}/console/teams/${body.team_name}/apps/${body.app_alias}/volume-opts`,
     {
-      method: 'get'
+      method: 'get',
+      ...(body.sensitiveError === true ? { sensitiveError: true } : {}),
+      ...(handleError ? { handleError } : {}),
+      ...(headers ? { headers } : {})
     }
   );
 }
@@ -1665,7 +1715,8 @@ export async function addVolume(
     volume_path,
     volume_capacity,
     file_content
-  }
+  },
+  telemetryOptions = {}
 ) {
   return request(
     `${apiconfig.baseUrl}/console/teams/${body.team_name}/apps/${body.app_alias}/volumes`,
@@ -1679,7 +1730,8 @@ export async function addVolume(
         mode: body.mode,
         volume_capacity: new Number(body.volume_capacity),
         file_content: body.volume_type == 'config-file' ? body.file_content : ''
-      }
+      },
+      returnErrorMetadata: (telemetryOptions || {}).returnErrorMetadata
     }
   );
 }
@@ -2634,12 +2686,16 @@ export async function editAppCreateInfo(
   },
   handleError
 ) {
+  const { sensitiveError, ...data } = body;
+  const headers = buildAttemptHeaders(getServiceAttempt(body));
   return request(
     `${apiconfig.baseUrl}/console/teams/${body.team_name}/apps/${body.app_alias}/check_update`,
     {
       method: 'put',
-      data: body,
-      handleError
+      data,
+      ...(sensitiveError === true ? { sensitiveError: true } : {}),
+      handleError,
+      ...(headers ? { headers } : {})
     }
   );
 }
