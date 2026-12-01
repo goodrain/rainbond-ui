@@ -42,6 +42,7 @@ export default class Index extends PureComponent {
       logs: [],
       instances: [],
       started: true,
+      streamStatus: 'connecting',
       showHistoryLog: false,
       showHighlighted: '',
       filter: '',
@@ -54,6 +55,7 @@ export default class Index extends PureComponent {
       previousPodNames: []
     };
     this.eventSources = {};
+    this.streamStates = {};
     this.runtimeLogReplayBudgets = {};
     this.recentRuntimeLogMessages = [];
     this.messageBuffer = [];
@@ -132,10 +134,13 @@ export default class Index extends PureComponent {
         const url = `/console/sse/v2/tenants/${teamName}/services/${appAlias}/pods/${podName}/logs?region_name=${regionName}&lines=${lines}`;
         const eventSource = new EventSource(url, { withCredentials: true });
         this.eventSources[podName] = eventSource;
+        this.streamStates[podName] = 'connecting';
         eventSource.onopen = () => {
           if (this.eventSources[podName] !== eventSource) {
             return;
           }
+          this.streamStates[podName] = 'streaming';
+          this.updateStreamStatus();
           this.runtimeLogReplayBudgets[podName] = buildRuntimeLogReplayBudget(
             this.recentRuntimeLogMessages,
             podName,
@@ -168,10 +173,27 @@ export default class Index extends PureComponent {
           if (this.eventSources[podName] !== eventSource) {
             return;
           }
+          this.streamStates[podName] = eventSource.readyState === EventSource.CLOSED
+            ? 'disconnected' : 'reconnecting';
+          this.updateStreamStatus();
           console.error(`${podName} EventSource failed:`, error);
         };
       }
     });
+    this.updateStreamStatus();
+  }
+
+  updateStreamStatus() {
+    if (this.unmounted) return;
+    const states = Object.values(this.streamStates);
+    const streamStatus = states.includes('disconnected')
+      ? 'disconnected'
+      : states.includes('reconnecting')
+        ? 'reconnecting'
+      : states.length > 0 && states.every(status => status === 'streaming')
+        ? 'streaming'
+        : 'connecting';
+    this.setState({ streamStatus });
   }
 
   closeEventSource(podsName) {
@@ -183,6 +205,7 @@ export default class Index extends PureComponent {
       eventSource.close();
       delete this.eventSources[podsName];
     }
+    delete this.streamStates[podsName];
     delete this.runtimeLogReplayBudgets[podsName];
   }
 
@@ -319,14 +342,20 @@ export default class Index extends PureComponent {
   }
   handleStop = () => {
     this.setState({ started: false });
+    this.closeTimer();
     if (this.eventSources) {
       this.closeAllEventSources();
     }
   };
   handleStart = () => {
-    const { instances } = this.state;
-    this.setState({ started: true });
-    this.initializeEventSources(instances, 100);
+    const { instances, pod_name } = this.state;
+    this.setState({ started: true }, () => {
+      if (pod_name) {
+        this.fetchContainerLog();
+      } else {
+        this.initializeEventSources(instances, 100);
+      }
+    });
   };
   onChangeCascader = value => {
     const { instances } = this.state;
@@ -339,7 +368,7 @@ export default class Index extends PureComponent {
         () => {
           this.closeTimer();
           this.closeAllEventSources();
-          this.fetchContainerLog();
+          if (this.state.started) this.fetchContainerLog();
         }
       );
     } else {
@@ -351,16 +380,16 @@ export default class Index extends PureComponent {
         },
         () => {
           this.closeTimer();
-          this.initializeEventSources(instances, 100);
+          if (this.state.started) this.initializeEventSources(instances, 100);
         }
       );
     }
   };
 
   hanleTimer = () => {
-    const { refreshValue } = this.state;
+    const { refreshValue, started, pod_name } = this.state;
     this.closeTimer();
-    if (!refreshValue) {
+    if (!refreshValue || !started || !pod_name) {
       return null;
     }
     this.timer = setTimeout(() => {
@@ -376,7 +405,8 @@ export default class Index extends PureComponent {
   };
 
   fetchContainerLog = () => {
-    const { pod_name, container_name } = this.state;
+    const { pod_name, container_name, started } = this.state;
+    if (this.unmounted || !started || !pod_name) return;
     getContainerLog({
       team_name: globalUtil.getCurrTeamName(),
       app_alias: this.props.appAlias,
@@ -385,6 +415,7 @@ export default class Index extends PureComponent {
     }).then(data => {
       if (
         this.unmounted ||
+        !this.state.started ||
         this.state.pod_name !== pod_name ||
         this.state.container_name !== container_name
       ) {
@@ -479,17 +510,17 @@ export default class Index extends PureComponent {
       showHistoryLog,
       lokiUrl
     } = this.state;
+    const status = !started || (this.state.filter && !pod_name)
+      ? 'paused'
+      : pod_name ? 'refresh' : this.state.streamStatus;
     return (
       <div className={styles.logContainer}>
         <div className={styles.logHeader}>
           <div className={styles.logHeaderLeft}>
             <div className={styles.logStatus}>
-              <span className={`${styles.statusDot} ${started ? styles.statusActive : styles.statusInactive}`} />
+              <span className={`${styles.statusDot} ${status === 'streaming' || status === 'refresh' ? styles.statusActive : styles.statusInactive}`} />
               <span className={styles.statusText}>
-                {started
-                  ? <FormattedMessage id='componentOverview.body.tab.log.streaming' defaultMessage="实时推送中" />
-                  : <FormattedMessage id='componentOverview.body.tab.log.paused' defaultMessage="已暂停" />
-                }
+                <FormattedMessage id={`componentOverview.body.tab.log.${status}`} />
               </span>
             </div>
             {started ? (
