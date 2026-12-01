@@ -60,6 +60,7 @@ export default class Index extends PureComponent {
     this.recentRuntimeLogMessages = [];
     this.messageBuffer = [];
     this.batchUpdateTimer = null;
+    this.containerLogRequestId = 0;
     this.MAX_LOGS = 1000;
     this.unmounted = false;
   }
@@ -113,6 +114,7 @@ export default class Index extends PureComponent {
   }
   componentWillUnmount() {
     this.unmounted = true;
+    this.containerLogRequestId += 1;
     if (this.eventSources) {
       this.closeAllEventSources();
     }
@@ -325,9 +327,9 @@ export default class Index extends PureComponent {
           previousPodNames: currentPodNames
         }, () => {
           if (podsChanged) {
-            const { instances, started, pod_name, filter } = this.state;
+            const { instances, started, pod_name } = this.state;
             this.closeAllEventSources();
-            if (started && !pod_name && filter === '') {
+            if (started && !pod_name) {
               this.initializeEventSources(instances, 100);
             }
           }
@@ -341,15 +343,21 @@ export default class Index extends PureComponent {
     return appUtil.canManageAppLog(this.props.appDetail);
   }
   handleStop = () => {
+    this.containerLogRequestId += 1;
     this.setState({ started: false });
     this.closeTimer();
     if (this.eventSources) {
       this.closeAllEventSources();
     }
+    if (this.batchUpdateTimer) {
+      clearTimeout(this.batchUpdateTimer);
+      this.batchUpdateTimer = null;
+    }
+    this.processBatchMessages();
   };
   handleStart = () => {
-    const { instances, pod_name } = this.state;
-    this.setState({ started: true }, () => {
+    this.setState({ started: true, filter: '' }, () => {
+      const { instances, pod_name } = this.state;
       if (pod_name) {
         this.fetchContainerLog();
       } else {
@@ -358,6 +366,7 @@ export default class Index extends PureComponent {
     });
   };
   onChangeCascader = value => {
+    this.containerLogRequestId += 1;
     const { instances } = this.state;
     if (value && value.length > 1) {
       this.setState(
@@ -407,6 +416,8 @@ export default class Index extends PureComponent {
   fetchContainerLog = () => {
     const { pod_name, container_name, started } = this.state;
     if (this.unmounted || !started || !pod_name) return;
+    this.closeTimer();
+    const requestId = ++this.containerLogRequestId;
     getContainerLog({
       team_name: globalUtil.getCurrTeamName(),
       app_alias: this.props.appAlias,
@@ -416,6 +427,7 @@ export default class Index extends PureComponent {
       if (
         this.unmounted ||
         !this.state.started ||
+        requestId !== this.containerLogRequestId ||
         this.state.pod_name !== pod_name ||
         this.state.container_name !== container_name
       ) {
@@ -438,6 +450,7 @@ export default class Index extends PureComponent {
           () => {
             if (
               !this.unmounted &&
+              requestId === this.containerLogRequestId &&
               this.state.pod_name === pod_name &&
               this.state.container_name === container_name
             ) {
@@ -451,12 +464,13 @@ export default class Index extends PureComponent {
 
   onFinish = value => {
     this.setState({ filter: value }, () => {
-      const { logs } = this.state;
+      const { logs, containerLog, pod_name } = this.state;
       if (value === '') {
         this.handleStart();
       } else {
-        this.closeAllEventSources();
-        this.setLogs(logs);
+        const source = pod_name ? containerLog : [...logs, ...this.messageBuffer];
+        this.handleStop();
+        this.setLogs(source);
       }
     });
   };
@@ -510,7 +524,7 @@ export default class Index extends PureComponent {
       showHistoryLog,
       lokiUrl
     } = this.state;
-    const status = !started || (this.state.filter && !pod_name)
+    const status = !started
       ? 'paused'
       : pod_name ? 'refresh' : this.state.streamStatus;
     return (
@@ -550,6 +564,8 @@ export default class Index extends PureComponent {
             <Input.Search
               className={styles.searchInput}
               placeholder={formatMessage({ id: 'componentOverview.body.tab.log.filtertext' })}
+              value={this.state.filter}
+              onChange={event => this.setState({ filter: event.target.value })}
               onSearch={this.onFinish}
               allowClear
             />
