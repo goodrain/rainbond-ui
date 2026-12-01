@@ -28,7 +28,7 @@ export class PublicationStatuses extends PureComponent {
       {versionPublications(item).map(row => {
         const local = listingRequiresReview(row), status = ['unlisted', 'cancelled'].includes(row.publication_status) ? row.publication_status : local ? row.status : row.publication_status || 'not_started';
         return <span className={workflowStyles.publicationStatus} key={row.id}>
-          <span className={workflowStyles.publicationChannel}>{w(local ? 'localCatalog' : 'onlineMarket')}：</span>
+          <span className={workflowStyles.publicationChannel}>{w(local ? 'localCatalog' : 'onlineMarket')}{!local && row.market_app_name ? ` · ${row.market_app_name}` : ''}：</span>
           {compact ? statusLabel(status, local ? status : onlineStatusLabel(status)) : listingStatusLabel(row, retry)}
         </span>;
       })}
@@ -46,7 +46,7 @@ class TaskRetryButton extends PureComponent {
 }
 
 export class ListingModal extends PureComponent {
-  state = { reason: '', error: false, destination: this.props.initialDestination || 'local', marketId: undefined, markets: [], marketsLoading: true, marketFailed: false };
+  state = { reason: '', error: false, destination: this.props.initialDestination || 'local', marketId: undefined, markets: [], marketsLoading: true, marketFailed: false, mode: 'existing', appId: undefined, templates: [], templatesLoading: false, templatesFailed: false };
   alive = false;
   componentDidMount() {
     this.alive = true;
@@ -54,23 +54,36 @@ export class ListingModal extends PureComponent {
       callback: bean => { if (this.alive) this.setState({ markets: bean.items || [], marketsLoading: false }); },
       onError: () => { if (this.alive) this.setState({ marketFailed: true, marketsLoading: false }); } });
   }
-  componentWillUnmount() { this.alive = false; }
+  ticket = 0;
+  componentWillUnmount() { this.alive = false; this.ticket += 1; }
+  changeMarket = marketId => {
+    const ticket = ++this.ticket;
+    this.setState({ marketId, appId: undefined, templates: [], templatesLoading: true, templatesFailed: false, error: false });
+    this.props.dispatch({ type: 'templateDelivery/load', payload: { kind: 'marketTemplates', scope: this.props.scope, marketId },
+      callback: bean => { if (this.alive && ticket === this.ticket) this.setState({ templates: bean.items || [], templatesLoading: false }); },
+      onError: () => { if (this.alive && ticket === this.ticket) this.setState({ templatesFailed: true, templatesLoading: false }); } });
+  };
   render() {
     const { template, busy, onCancel, onSubmit } = this.props;
     const online = this.state.destination === 'market';
+    const existing = online && this.state.mode === 'existing';
+    const selected = this.state.templates.find(item => item.id === this.state.appId);
+    const versionExists = !!selected && (selected.versions || []).includes(template.version);
+    const missingTarget = existing && (this.state.templatesLoading || this.state.templatesFailed || !selected || versionExists);
     const duplicate = (this.props.existingRequests || []).some(row => {
       const destination = row.destination || {type:'local'};
       if ((destination.type || 'local') !== this.state.destination || online && destination.market_id !== this.state.marketId) return false;
+      if (online && (existing ? (destination.app_id || row.market_app_id) !== this.state.appId : destination.mode === 'existing')) return false;
       if (!online && row.status === 'approved') return true;
       return (
         ['pending','approved','not_required'].includes(row.status) && !['cancelled','unlisted'].includes(row.publication_status) &&
         !(online && row.status === 'pending' && !row.publication_task_id));
     });
     return <Modal visible title={w('publishVersion')} onCancel={busy ? undefined : onCancel} confirmLoading={busy} closable={!busy} maskClosable={false}
-      okText={w(online ? 'startMarketSync' : 'submit')} okButtonProps={{disabled:duplicate || online && (this.state.marketsLoading || this.state.marketFailed || !this.state.marketId)}} cancelText={w('cancel')} onOk={() => {
-        if (duplicate) return;
+      okText={w(online ? 'startMarketSync' : 'submit')} okButtonProps={{disabled:duplicate || online && (this.state.marketsLoading || this.state.marketFailed || !this.state.marketId || missingTarget)}} cancelText={w('cancel')} onOk={() => {
+        if (duplicate || missingTarget) return;
         if (!online && !this.state.reason.trim() || online && !this.state.marketId) { this.setState({ error: true }); return; }
-        onSubmit(online ? '' : this.state.reason.trim(), { type: this.state.destination, ...(this.state.destination === 'market' ? { market_id: this.state.marketId } : {}) });
+        onSubmit(online ? '' : this.state.reason.trim(), { type: this.state.destination, ...(this.state.destination === 'market' ? { market_id: this.state.marketId, mode: this.state.mode, ...(existing ? { app_id: this.state.appId } : {}) } : {}) });
       }}>
       <p>{template.template_name} · {template.version}</p>
       <Form layout="vertical">
@@ -81,10 +94,31 @@ export class ListingModal extends PureComponent {
         {this.state.destination === 'market' && <Form.Item required label={w('onlineMarket')} validateStatus={this.state.error && !this.state.marketId ? 'error' : undefined}>
           <Select value={this.state.marketId} loading={this.state.marketsLoading} disabled={this.state.marketsLoading}
             placeholder={w('chooseOnlineMarket')} notFoundContent={w(this.state.marketFailed ? 'marketsUnavailable' : 'noPublishableMarkets')}
-            onChange={marketId => this.setState({ marketId, error: false })}>
+            onChange={this.changeMarket}>
             {this.state.markets.map(market => <Select.Option key={market.id} value={market.id}>{market.name}</Select.Option>)}
           </Select>{this.state.marketFailed && <span>{w('marketsUnavailable')}</span>}
         </Form.Item>}
+        {online && this.state.marketId && <React.Fragment>
+          <Form.Item label={w('marketPublishMode')} required><Radio.Group value={this.state.mode}
+            onChange={event => this.setState({ mode: event.target.value, appId: undefined, error: false })}>
+            <Radio value="existing">{w('existingMarketTemplate')}</Radio><Radio value="new">{w('newMarketTemplate')}</Radio>
+          </Radio.Group></Form.Item>
+          {existing && <Form.Item label={w('marketTargetTemplate')} required>
+            <Select showSearch optionFilterProp="children" value={this.state.appId} loading={this.state.templatesLoading}
+              disabled={this.state.templatesLoading || this.state.templatesFailed} placeholder={w('chooseMarketTemplate')}
+              notFoundContent={w(this.state.templatesFailed ? 'marketTemplatesUnavailable' : 'noOwnedMarketTemplates')}
+              onChange={appId => this.setState({ appId, error: false })}>
+              {this.state.templates.map(item => <Select.Option key={item.id} value={item.id}>
+                {`${item.name} · ${w(item.status === 'upShelves' ? 'marketTemplateListed' : 'marketTemplateUnlisted')}`}
+              </Select.Option>)}
+            </Select>
+            {this.state.templatesFailed && <Button type="link" onClick={() => this.changeMarket(this.state.marketId)}>{w('retry')}</Button>}
+            {selected && <p>{w('marketExistingVersions')}：{selected.versions.length ? selected.versions.join('、') : w('marketNoVersions')}</p>}
+            {versionExists && <Alert type="warning" showIcon message={w('marketVersionExists')} />}
+            {selected && selected.status !== 'upShelves' && <Alert type="info" showIcon message={w('marketUnlistedHelp')} />}
+          </Form.Item>}
+          {!existing && <Alert type="info" showIcon message={w('newMarketTemplateHelp')} />}
+        </React.Fragment>}
         {!online && <Form.Item label={w('reason')} required validateStatus={this.state.error ? 'error' : undefined} help={this.state.error ? w('reasonRequired') : undefined}>
         <Input.TextArea rows={4} maxLength={500} value={this.state.reason} onChange={event => this.setState({ reason: event.target.value, error: false })} />
       </Form.Item>}</Form><p>{w(duplicate ? 'alreadySubmitted' : online ? 'onlineListingHelp' : 'listingHelp')}</p>

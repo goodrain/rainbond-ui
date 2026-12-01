@@ -1,6 +1,6 @@
 import { message } from 'antd';
 import { formatMessage } from '@/utils/intl';
-import { listDeliveryTemplates, loadDeliveryComponents, loadDeliveryConfig, loadDeliveryMarkets, publishDeliveryTemplate, loadTemplateChanges, deleteDeliveryVersion, loadDeliveryExports, vmDeliveryPreparation } from '../services/templateDelivery';
+import { listDeliveryTemplates, loadDeliveryComponents, loadDeliveryConfig, loadDeliveryMarkets, loadMarketTemplates, publishDeliveryTemplate, loadTemplateChanges, deleteDeliveryVersion, loadDeliveryExports, vmDeliveryPreparation } from '../services/templateDelivery';
 import { startTemplateSync, getTemplateSync, retryTemplateSync, cancelTemplateSync, loadTemplateSyncLogs } from '../services/templateSync';
 
 export default {
@@ -73,8 +73,8 @@ export default {
     }, { type: 'takeLatest' }],
     *load({ payload, callback, onError }, { call }) {
       try {
-        const operation = payload.kind === 'config' ? loadDeliveryConfig : payload.kind === 'markets' ? loadDeliveryMarkets : loadDeliveryComponents;
-        const response = yield call(operation, payload.kind === 'config' ? payload : payload.scope);
+        const operation = payload.kind === 'config' ? loadDeliveryConfig : payload.kind === 'markets' ? loadDeliveryMarkets : payload.kind === 'marketTemplates' ? loadMarketTemplates : loadDeliveryComponents;
+        const response = yield call(operation, ['config', 'marketTemplates'].includes(payload.kind) ? payload : payload.scope);
         if (!response || !response.bean) throw new Error('delivery.unavailable');
         if (callback) callback(response.bean);
       } catch (error) { if (onError) onError(error); }

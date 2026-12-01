@@ -364,11 +364,13 @@ class EnterpriseLayout extends PureComponent {
     });
   };
 
-  getContext() {
+  getContext(enterprisePluginList = {}, enterpriseClusters = []) {
     const { location } = this.props;
     return {
       location,
-      breadcrumbNameMap: this.breadcrumbNameMap
+      breadcrumbNameMap: this.breadcrumbNameMap,
+      enterprisePluginList,
+      enterpriseClusters
     };
   }
   handleJumpLogin = () => {
@@ -573,7 +575,7 @@ class EnterpriseLayout extends PureComponent {
         <DocumentTitle title={SiteTitle}>
           <ContainerQuery query={query}>
             {params => (
-              <Context.Provider value={this.getContext()}>
+              <Context.Provider value={this.getContext(pluginList, clusterList)}>
                 <div className={classNames(params)}>{layout()}</div>
               </Context.Provider>
             )}
