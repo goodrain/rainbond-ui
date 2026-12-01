@@ -6,7 +6,7 @@ const babel = require('@umijs/deps/compiled/babel/core');
 const React = require('react');
 const { renderToStaticMarkup } = require('react-dom/server');
 
-function createPage() {
+function createPage({ deferContainerLogs = false } = {}) {
   const filename = path.join(__dirname, 'log.js');
   const code = babel.transformSync(fs.readFileSync(filename, 'utf8'), {
     filename, babelrc: false, configFile: false,
@@ -21,6 +21,7 @@ function createPage() {
   }).code;
   const sources = [];
   const timers = new Map();
+  const pending = [];
   let requests = 0;
   class EventSource {
     static CLOSED = 2;
@@ -37,6 +38,7 @@ function createPage() {
     if (name === '@/utils/intl') return { formatMessage: ({ id }) => id };
     if (name.endsWith('/app')) return { __esModule: true, default: { canManageAppLog: () => true }, getContainerLog: () => {
       requests++;
+      if (deferContainerLogs) return new Promise(resolve => pending.push(resolve));
       return Promise.resolve({ status_code: 200, response_data: 'a container log' });
     } };
     if (name.endsWith('/global')) return { __esModule: true, default: { getCurrTeamName: () => 'team' } };
@@ -52,7 +54,7 @@ function createPage() {
   const page = new module.exports.default({ appAlias: 'service', teamName: 'team', regionName: 'region' });
   page.setState = (next, callback) => { page.state = { ...page.state, ...(typeof next === 'function' ? next(page.state) : next) }; if (callback) callback(); };
   page.state.instances = [{ pod_name: 'pod-a' }, { pod_name: 'pod-b' }];
-  return { page, sources, timers, requests: () => requests,
+  return { page, sources, timers, pending, requests: () => requests,
     header: () => renderToStaticMarkup(page.render().props.children[0]) };
 }
 
@@ -112,4 +114,76 @@ test('permanently closed connections are not presented as retrying', () => {
   f.sources[0].readyState = 2;
   f.sources[0].onerror();
   assert.match(f.header(), /tab.log.disconnected/);
+});
+
+test('resuming a container ignores the previous request even when it returns last', async () => {
+  const f = createPage({ deferContainerLogs: true });
+  f.page.onChangeCascader(['实例：pod-a', '容器：main']);
+  f.page.handleStop();
+  f.page.handleStart();
+  assert.equal(f.pending.length, 2);
+  f.pending[1]({ status_code: 200, response_data: 'new logs' });
+  await Promise.resolve();
+  assert.deepEqual(f.page.state.containerLog, ['new logs']);
+  f.pending[0]({ status_code: 200, response_data: 'old logs' });
+  await Promise.resolve();
+  assert.deepEqual(f.page.state.containerLog, ['new logs']);
+  assert.equal(f.timers.size, 1);
+});
+
+test('switching away and back ignores requests from the previous selection', async () => {
+  const f = createPage({ deferContainerLogs: true });
+  f.page.onChangeCascader(['实例：pod-a', '容器：main']);
+  f.page.onChangeCascader(['实例：pod-b', '容器：main']);
+  f.page.onChangeCascader(['实例：pod-a', '容器：main']);
+  f.pending[2]({ status_code: 200, response_data: 'current selection' });
+  await Promise.resolve();
+  f.pending[0]({ status_code: 200, response_data: 'previous selection' });
+  f.pending[1]({ status_code: 200, response_data: 'other pod' });
+  await Promise.resolve();
+  assert.deepEqual(f.page.state.containerLog, ['current selection']);
+  assert.equal(f.timers.size, 1);
+});
+
+test('filtering pauses the stream and resuming clears the filter and updates the indicator', () => {
+  const f = createPage();
+  f.page.state.logs = ['error first', 'info second'];
+  f.page.initializeEventSources(f.page.state.instances, 100);
+  f.sources.forEach(source => source.onopen());
+  f.sources[0].onmessage({ data: 'error buffered' });
+  f.sources[0].onmessage({ data: 'info buffered' });
+  f.page.onFinish('error');
+  assert.ok(f.sources.every(source => source.closed));
+  assert.match(f.header(), /tab.log.paused/);
+  assert.match(f.header(), /tab.log.startPushing/);
+  assert.doesNotMatch(f.header(), /tab.log.push</);
+  assert.equal(f.page.state.logs.length, 2);
+  assert.ok(f.page.state.logs.every(line => line.includes('error')));
+  assert.equal(f.timers.size, 0);
+  f.page.handleStart();
+  assert.equal(f.page.state.filter, '');
+  f.sources.filter(source => !source.closed).forEach(source => source.onopen());
+  assert.match(f.header(), /tab.log.streaming/);
+  assert.match(f.header(), /tab.log.push/);
+  assert.doesNotMatch(f.header(), /tab.log.paused/);
+});
+
+test('container filters use the selected container and stop its pending polling', async () => {
+  const f = createPage();
+  f.page.state.pod_name = 'pod-a';
+  f.page.state.container_name = 'main';
+  f.page.state.logs = ['error from another view'];
+  f.page.state.containerLog = ['error from selected container', 'info from selected container'];
+  f.page.hanleTimer();
+  f.page.onFinish('error');
+  assert.equal(f.page.state.containerLog.length, 1);
+  assert.match(f.page.state.containerLog[0].replace(/\x1b\[[0-9;]*m/g, ''), /error from selected container/);
+  assert.match(f.header(), /tab.log.paused/);
+  assert.match(f.header(), /tab.log.startPushing/);
+  assert.equal(f.timers.size, 0);
+  f.page.handleStart();
+  await Promise.resolve();
+  assert.deepEqual(f.page.state.containerLog, ['a container log']);
+  assert.equal(f.page.state.filter, '');
+  assert.match(f.header(), /tab.log.refresh/);
 });
