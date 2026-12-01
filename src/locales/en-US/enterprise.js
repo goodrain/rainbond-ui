@@ -700,6 +700,12 @@ const enterpriseColony = {
     'enterpriseColony.table.handle.delete': 'Delete',
     'enterpriseColony.table.handle.edit': 'Edit',
     'enterpriseColony.table.handle.quota': 'Quota',
+    'enterpriseTeams.quota.title': 'Edit resource quota',
+    'enterpriseTeams.quota.scope': 'Set resource quotas for {name} in cluster {region}',
+    'enterpriseTeams.quota.units': 'Quotas apply only to the selected cluster. CPU: 1000m = 1 core; memory: 1024MB = 1GB; storage: GB. 0 means unlimited.',
+    'enterpriseTeams.quota.storage': 'Storage limit(GB)',
+    'enterpriseTeams.quota.unavailable': 'Unavailable',
+    'enterpriseTeams.quota.loadFailed': 'Current quotas for this cluster are unavailable. Refresh the list and try again.',
     'enterpriseColony.table.handle.import': 'Import',
     'enterpriseColony.table.handle.deploy': 'NodeConfig',
     // guideStep变量控制

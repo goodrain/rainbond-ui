@@ -17,7 +17,8 @@ import {
   Modal,
   Alert,
   Form,
-  InputNumber
+  InputNumber,
+  Select
 } from 'antd';
 import { connect } from 'dva';
 import { routerRedux } from 'dva/router';
@@ -272,17 +273,19 @@ export default class EnterpriseTeams extends PureComponent {
       regions.length > 0 &&
       regions.map(item => {
         return (
-          <Tooltip placement="top" title={item.region_alias} key={`${item.region_name}region`}>
-            <Button
-              className={styles.regionShow}
-              onClick={() => {
-                this.onJumpTeam(team_name, item.region_name);
-              }}
-            >
-              {item.region_alias}
-              <Icon type="right" />
-            </Button>
-          </Tooltip>
+          <div className={styles.regionResource} key={`${item.region_name}region`}>
+            <Tooltip placement="top" title={item.region_alias}>
+              <Button
+                className={styles.regionShow}
+                onClick={() => {
+                  this.onJumpTeam(team_name, item.region_name);
+                }}
+              >
+                {item.region_alias}
+                <Icon type="right" />
+              </Button>
+            </Tooltip>
+          </div>
         );
       })
     );
@@ -318,24 +321,52 @@ export default class EnterpriseTeams extends PureComponent {
  * 该函数用于设置团队的资源限制，并显示相应的对话框。
  */
   setTenantLimit = (name, teamList) => {
-    let info = {}
-    teamList && teamList.length > 0 &&
-      teamList.map(item => {
-        if (item.team_name == name) {
-          info = item
-        }
-      })
-    const { region_list } = info
+    const info = teamList.find(item => item.team_name === name);
+    const regions = (info && info.region_list) || [];
+    if (!regions.length) {
+      return;
+    }
+    const region = regions[0];
+    this.props.form.resetFields();
     this.setState({
       setTenantLimitShow: true,
       limitTenantName: info.team_name,
       limitTeamName: info.team_alias,
-      initLimitValue: info.set_limit_memory,
-      initCupLimitValue: info.set_limit_cpu || 0,
-      showTenantListRegion: region_list[0].region_id,
-      regionAlias: region_list[0].region_alias,
-      initLimitStorageValue: info.set_limit_storage || 0
+      limitRegions: regions,
+      initLimitValue: region.set_limit_memory,
+      initCupLimitValue: region.set_limit_cpu,
+      showTenantListRegion: region.region_id,
+      regionAlias: region.region_alias,
+      limitResourceAvailable: region.resource_available === true,
+      initLimitStorageValue: region.set_limit_storage
     });
+  };
+  changeLimitRegion = regionId => {
+    const region = this.state.limitRegions.find(item => item.region_id === regionId);
+    if (!region) {
+      return;
+    }
+    this.setState({
+      showTenantListRegion: region.region_id,
+      regionAlias: region.region_alias,
+      limitResourceAvailable: region.resource_available === true
+    });
+    this.props.form.setFieldsValue({
+      limit_memory: region.set_limit_memory,
+      limit_cpu: region.set_limit_cpu,
+      limit_storage: region.set_limit_storage
+    });
+  };
+
+  renderRegionResource = (row, resource) => {
+    const regions = row.region_list || [];
+    return regions.map(region => (
+      <div className={styles.regionResource} key={region.region_id}>
+        <Tooltip title={region.region_alias}>
+          {region.resource_available ? resource(region) : formatMessage({ id: 'enterpriseTeams.quota.unavailable' })}
+        </Tooltip>
+      </div>
+    ));
   };
   /**
 * 提交资源限制设置。
@@ -349,7 +380,10 @@ export default class EnterpriseTeams extends PureComponent {
       dispatch
     } = this.props;
     const eid = globalUtil.getCurrEnterpriseId()
-    const { limitTenantName, showTenantListRegion } = this.state;
+    const { limitTenantName, showTenantListRegion, limitResourceAvailable, limitSummitLoading } = this.state;
+    if (!showTenantListRegion || !limitResourceAvailable || limitSummitLoading) {
+      return;
+    }
     form.validateFields(
       {
         force: true
@@ -433,6 +467,9 @@ export default class EnterpriseTeams extends PureComponent {
       regionAlias,
       limitSummitLoading,
       initLimitStorageValue,
+      limitRegions,
+      showTenantListRegion,
+      limitResourceAvailable,
       showEnterprisePlugin
     } = this.state;
     const moreSvg = () => (
@@ -546,26 +583,26 @@ export default class EnterpriseTeams extends PureComponent {
         dataIndex: 'memory_request',
         align: 'center',
         width: 180,
-        render: (val, row) => {
-          const memory = val === 0 ? 0 : val % 1024 === 0 ? (val / 1024) : (val / 1024).toFixed(1);
-          const limit = row.set_limit_memory === 0
+        render: (val, row) => this.renderRegionResource(row, region => {
+          const memory = region.memory_request === 0 ? 0 : region.memory_request % 1024 === 0 ? (region.memory_request / 1024) : (region.memory_request / 1024).toFixed(1);
+          const limit = region.set_limit_memory === 0
             ? formatMessage({ id: 'appOverview.no_limit' })
-            : row.set_limit_memory % 1024 === 0 ? (row.set_limit_memory / 1024) : (row.set_limit_memory / 1024).toFixed(1);
+            : region.set_limit_memory % 1024 === 0 ? (region.set_limit_memory / 1024) : (region.set_limit_memory / 1024).toFixed(1);
           return `${memory}/${limit}`;
-        }
+        })
       },
       {
         title: formatMessage({ id: 'enterpriseTeamManagement.table.CUP_total' }),
         dataIndex: 'cpu_request',
         align: 'center',
         width: 160,
-        render: (val, row) => `${val}/${row.set_limit_cpu === 0 ? formatMessage({ id: 'appOverview.no_limit' }) : row.set_limit_cpu}`
+        render: (val, row) => this.renderRegionResource(row, region => `${region.cpu_request}/${region.set_limit_cpu === 0 ? formatMessage({ id: 'appOverview.no_limit' }) : region.set_limit_cpu}`)
       },
       {
         title: formatMessage({ id: 'enterpriseTeamManagement.table.quota_total' }),
         dataIndex: 'storage_request',
         align: 'center',
-        render: (val, row) => `${val}/${row.set_limit_storage === 0 ? formatMessage({ id: 'appOverview.no_limit' }) : `${row.set_limit_storage}(GB)`}`
+        render: (val, row) => this.renderRegionResource(row, region => `${region.storage_request == null ? '-' : region.storage_request}/${region.set_limit_storage === 0 ? formatMessage({ id: 'appOverview.no_limit' }) : `${region.set_limit_storage}(GB)`}`)
       }
     ];
 
@@ -714,20 +751,40 @@ export default class EnterpriseTeams extends PureComponent {
         <Modal
           centered
           maskClosable={false}
-          title="编辑资源限额"
+          title={formatMessage({ id: 'enterpriseTeams.quota.title' })}
           width={800}
           visible={setTenantLimitShow}
           footer={null}
           onOk={this.hideTenantListShow}
-          onCancel={this.hideTenantListShow}
+          onCancel={limitSummitLoading ? undefined : this.hideTenantListShow}
+          closable={!limitSummitLoading}
         >
           {setTenantLimitShow && (
             <div>
               <Alert
                 style={{ margin: '0px 0 16px 0' }}
-                message={formatMessage({ id: 'enterpriseColony.table.handle.quota.alert' }, { name: limitTeamName }) + formatMessage({ id: 'enterpriseColony.table.handle.quota.alert1' }, { region: regionAlias })}
+                message={formatMessage({ id: 'enterpriseTeams.quota.scope' }, { name: limitTeamName, region: regionAlias })}
+                description={formatMessage({ id: limitResourceAvailable ? 'enterpriseTeams.quota.units' : 'enterpriseTeams.quota.loadFailed' })}
+                type={limitResourceAvailable ? 'info' : 'warning'}
               />
               <Form onSubmit={this.submitLimit}>
+                <Form.Item
+                  {...formItemLayout}
+                  label={formatMessage({ id: 'enterpriseTeamManagement.table.colony' })}
+                >
+                  <Select
+                    value={showTenantListRegion}
+                    onChange={this.changeLimitRegion}
+                    disabled={limitSummitLoading}
+                    style={{ width: '200px' }}
+                  >
+                    {limitRegions.map(region => (
+                      <Select.Option key={region.region_id} value={region.region_id}>
+                        {region.region_alias}
+                      </Select.Option>
+                    ))}
+                  </Select>
+                </Form.Item>
                 <Form.Item
                   {...formItemLayout}
                   name="limit_memory"
@@ -747,6 +804,7 @@ export default class EnterpriseTeams extends PureComponent {
                       min={0}
                       precision={0}
                       max={2147483647}
+                      disabled={!limitResourceAvailable || limitSummitLoading}
                     />
                   )}
                 </Form.Item>
@@ -769,13 +827,14 @@ export default class EnterpriseTeams extends PureComponent {
                       min={0}
                       precision={0}
                       max={2147483647}
+                      disabled={!limitResourceAvailable || limitSummitLoading}
                     />
                   )}
                 </Form.Item>
                 <Form.Item
                   {...formItemLayout}
                   name="limit_storage"
-                  label="存储限额(GB)"
+                  label={formatMessage({ id: 'enterpriseTeams.quota.storage' })}
                 >
                   {getFieldDecorator('limit_storage', {
                     initialValue: initLimitStorageValue,
@@ -791,11 +850,13 @@ export default class EnterpriseTeams extends PureComponent {
                       min={0}
                       precision={0}
                       max={2147483647}
+                      disabled={!limitResourceAvailable || limitSummitLoading}
                     />
                   )}
                 </Form.Item>
                 <div style={{ textAlign: "right" }}>
                   <Button
+                    disabled={limitSummitLoading}
                     onClick={() => {
                       this.setState({
                         setTenantLimitShow: false,
@@ -807,6 +868,7 @@ export default class EnterpriseTeams extends PureComponent {
                   <Button
                     style={{ marginLeft: '16px' }}
                     loading={limitSummitLoading}
+                    disabled={!limitResourceAvailable}
                     type="primary"
                     htmlType="submit"
                   >

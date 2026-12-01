@@ -701,6 +701,12 @@ const enterpriseColony = {
     'enterpriseColony.table.handle.delete': '删除',
     'enterpriseColony.table.handle.edit': '编辑',
     'enterpriseColony.table.handle.quota': '资源限额',
+    'enterpriseTeams.quota.title': '编辑资源限额',
+    'enterpriseTeams.quota.scope': '设置 {name} 在 {region} 集群的资源限额',
+    'enterpriseTeams.quota.units': '限额仅对所选集群生效。CPU 1000m = 1 核，内存 1024MB = 1GB，存储单位为 GB；0 表示不限制。',
+    'enterpriseTeams.quota.storage': '存储限额(GB)',
+    'enterpriseTeams.quota.unavailable': '未获取',
+    'enterpriseTeams.quota.loadFailed': '未获取该集群的当前配额，请刷新列表后重试。',
     'enterpriseColony.table.handle.import': '导入',
     'enterpriseColony.table.handle.deploy': '节点配置',
     // guideStep变量控制
