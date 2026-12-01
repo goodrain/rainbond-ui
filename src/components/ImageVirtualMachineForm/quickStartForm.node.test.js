@@ -21,32 +21,40 @@ const code = babel.transformSync(fs.readFileSync(filename, 'utf8'), {
     [require('@umijs/deps/compiled/babel/plugin-proposal-class-properties').default, { loose: true }]
   ]
 }).code;
-const moduleExports = {};
-vm.runInNewContext(code, {
-  exports: moduleExports,
-  URL,
-  require(name) {
-    if (name.endsWith('/vmLoginCredentials')) return require('../../utils/vmLoginCredentials');
-    if (name === 'react') return React;
-    if (name === 'dva') return { connect: () => Component => Component };
-    if (name === 'antd') return {
-      Form: { create: () => Component => Component, Item: 'FormItem' },
-      Select: { Option: 'Option' }, Input: Object.assign(() => null, { TextArea: 'TextArea' }),
-      message: { warning: () => {} }
-    };
-    if (name === '@/utils/vmQuickStart') return quickStart;
-    if (name === '@/utils/intl') return { formatMessage: ({ id }) => id };
-    if (name.endsWith('/messages')) return { t: key => `vmCreation.${key}` };
-    if (name.endsWith('/global')) return { getAppID: () => '868',
-      getCurrTeamName: () => 'team-a', getCurrRegionName: () => 'region-a' };
-    if (name === './runtimeFieldMerge' || name === './assetReadiness' || name === './imageNameValidation')
-      return require(path.join(__dirname, name));
-    return {};
-  }
-}, { filename });
-const NativeVmForm = moduleExports.default;
+function loadNativeVmForm(scope = { application: '868' }) {
+  const moduleExports = {};
+  vm.runInNewContext(code, {
+    exports: moduleExports,
+    URL,
+    require(name) {
+      if (name.endsWith('/vmLoginCredentials')) return require('../../utils/vmLoginCredentials');
+      if (name === 'react') return React;
+      if (name === 'pinyin-pro') return require('pinyin-pro');
+      if (name === 'dva') return { connect: () => Component => Component };
+      if (name === 'antd') return {
+        Form: { create: () => Component => Component, Item: 'FormItem' },
+        Select: { Option: 'Option' }, Input: Object.assign(() => null, { TextArea: 'TextArea' }),
+        message: { warning: () => {} }
+      };
+      if (name === '@/utils/vmQuickStart') return quickStart;
+      if (name === '@/utils/intl') return { formatMessage: ({ id }) => id };
+      if (name.endsWith('/messages')) return { t: key => `vmCreation.${key}` };
+      if (name.endsWith('/global')) return { getAppID: () => scope.application,
+        getCurrTeamName: () => 'team-a', getCurrRegionName: () => 'region-a' };
+      if (name === './runtimeFieldMerge' || name === './assetReadiness' || name === './imageNameValidation')
+        return require(path.join(__dirname, name));
+      return {};
+    }
+  }, { filename });
+  return moduleExports.default;
+}
+const NativeVmForm = loadNativeVmForm();
 
-function formHarness({ source = 'url', url = quickStart.UBUNTU_NOBLE_QCOW2_URL } = {}) {
+function formHarness(options = {}) {
+  const { source = 'url', url = quickStart.UBUNTU_NOBLE_QCOW2_URL } = options;
+  const groupId = Object.hasOwn(options, 'groupId') ? options.groupId : 868;
+  const routeScope = { application: Object.hasOwn(options, 'routeApplication') ? options.routeApplication : '868' };
+  const ScopedNativeVmForm = loadNativeVmForm(routeScope);
   const fields = {
     service_cname: 'vm-quickstart', image_name: 'ubuntu-24.04-minimal-cloudimg-amd64', vm_url: url,
     ssh_username: 'ubuntu', ssh_public_key: 'opaque-public-input',
@@ -66,8 +74,8 @@ function formHarness({ source = 'url', url = quickStart.UBUNTU_NOBLE_QCOW2_URL }
       return element => element;
     }
   };
-  const instance = new NativeVmForm({
-    form, archInfo: ['amd64'], virtualMachineImage: [{ id: 'asset-1', name: fields.image_name, status: 'ready', image_url: 'internal-image' }], groupId: 868, handleType: 'Service',
+  const instance = new ScopedNativeVmForm({
+    form, archInfo: ['amd64'], virtualMachineImage: [{ id: 'asset-1', name: fields.image_name, status: 'ready', image_url: 'internal-image' }], groupId, handleType: groupId ? 'Service' : undefined,
     onSubmit: (payload, eventId) => submissions.push({ payload, eventId })
   });
   instance.state = { ...instance.state, radioKey: source, existFileList: ['image.iso'], event_id: 'event-1', fileList: [{ name: 'image.iso', status: 'done' }] };
@@ -77,6 +85,45 @@ function formHarness({ source = 'url', url = quickStart.UBUNTU_NOBLE_QCOW2_URL }
   instance.validateSshFields = () => true;
   return { instance, fields, decorations, resets, submissions, fieldErrors, validateSshFields };
 }
+
+test('team submission without expanded advanced fields defaults application names from the VM name', () => {
+  const fixture = formHarness({ groupId: undefined, routeApplication: undefined,
+    url: 'https://example.invalid/windows.vmdk' });
+  fixture.fields.service_cname = '迁移测试';
+  fixture.fields.k8s_component_name = 'migration-vm';
+  assert.equal(fixture.instance.state.showAdvanced, false);
+  fixture.instance.handleSubmit({ preventDefault() {} });
+  assert.equal(fixture.submissions.length, 1);
+  const payload = fixture.submissions[0].payload;
+  assert.equal(payload.group_id, undefined);
+  assert.equal(payload.group_name, '迁移测试');
+  assert.equal(payload.k8s_app, 'qianyiceshi');
+});
+
+test('team submission preserves application names entered in the advanced fields', () => {
+  const fixture = formHarness({ groupId: undefined, routeApplication: '',
+    url: 'https://example.invalid/windows.vmdk' });
+  fixture.instance.state.showAdvanced = true;
+  Object.assign(fixture.fields, { group_name: '迁移应用', k8s_app: 'migration-app' });
+  fixture.instance.handleSubmit({ preventDefault() {} });
+  assert.equal(fixture.submissions.length, 1);
+  const payload = fixture.submissions[0].payload;
+  assert.equal(payload.group_id, undefined);
+  assert.equal(payload.group_name, '迁移应用');
+  assert.equal(payload.k8s_app, 'migration-app');
+});
+
+test('application submission keeps its fixed target ahead of a collected group field', () => {
+  const fixture = formHarness({ groupId: 68, routeApplication: '68',
+    url: 'https://example.invalid/windows.vmdk' });
+  fixture.fields.group_id = 999;
+  fixture.instance.handleSubmit({ preventDefault() {} });
+  assert.equal(fixture.submissions.length, 1);
+  const payload = fixture.submissions[0].payload;
+  assert.equal(payload.group_id, 68);
+  assert.equal(payload.group_name, undefined);
+  assert.equal(payload.k8s_app, undefined);
+});
 
 test('native production Noble URL submission carries the confirmed Linux metadata and paired public fields', () => {
   const fixture = formHarness();
