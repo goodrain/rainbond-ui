@@ -408,3 +408,12 @@ test('environment status reads the target overview endpoint and rejects missing 
   response = { bean: { status: null } };
   await assert.rejects(context.loadDeliveryCenter({ kind: 'environmentStatus', scope }), /environmentStatusUnavailable/);
 });
+
+test('different templates in one market keep independent publication results', () => {
+  const old = { ...submit(), id: 'old-app', status: 'not_required', publication_status: 'published',
+    destination: { type: 'market', market_id: 'store' }, market_app_id: 'first-app', submitted_at: '2026-12-01T01:00:00Z' };
+  const selected = { ...old, id: 'selected-app', publication_status: 'publishing',
+    destination: { type: 'market', market_id: 'store', mode: 'existing', app_id: 'second-app' }, submitted_at: '2026-12-01T02:00:00Z' };
+  const retry = { ...selected, id: 'selected-retry', publication_status: 'published', submitted_at: '2026-12-01T03:00:00Z' };
+  assert.deepEqual(latestPublications([old, selected, retry]).map(row => row.id), ['selected-retry', 'old-app']);
+});
