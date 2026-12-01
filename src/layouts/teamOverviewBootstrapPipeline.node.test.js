@@ -139,7 +139,10 @@ function createPipeline(sources, options = {}) {
     },
     notification: { warning: value => warnings.push(value) }, formatMessage: value => value.id,
     notifyAPIWarning: error => errors.push(error), handleAPIError: error => errors.push(error),
-    routerRedux: { push: payload => ({ type: 'router/push', payload }) },
+    routerRedux: {
+      push: payload => ({ type: 'router/push', payload }),
+      replace: payload => ({ type: 'router/replace', payload })
+    },
     enquireScreen: callback => callback(false),
     getFallbackRoute: () => '/fallback', isMissingResourceError: () => false,
     setTimeout: (callback, delay) => { const id = ++timerID; timers.set(id, { callback, delay }); return id; },
@@ -346,6 +349,57 @@ if (!process.env.RAINBOND_PIPELINE_FIXTURE_ONLY) {
     assert.equal(h.stores.global.teamOverview.team_id, 'team-id-a');
     assert.equal(h.stores.index.overviewInfo.team_id, 'team-id-a');
   };
+
+  for (const exists of [true, false]) {
+    test(`team absent from cached memberships waits for server confirmation (exists=${exists})`, async () => {
+      let resolveUser;
+      const h = harness({ hydrate: true, transport: url => {
+        if (url.endsWith('/users/details')) return new Promise(resolve => { resolveUser = resolve; });
+        if (url.endsWith('/overview')) return Promise.resolve(h.backend.overview);
+        return Promise.resolve({ status_code: 200, list: [], total: 0 });
+      } });
+      const completeUser = h.props.currentUser;
+      const cachedUser = { ...completeUser, is_enterprise_admin: true, teams: [completeUser.teams[0]] };
+      h.update({ currentUser: cachedUser, currUser: cachedUser,
+        match: { params: { teamName: 'team-b', regionName: 'region-a' } },
+        location: { pathname: '/team/team-b/region/region-a/index' }
+      }, { beforeLifecycle: true });
+      h.mountLayout();
+      await h.flush();
+      assert.equal(h.errors.length, 0, 'cached memberships cannot prove that the target team is missing');
+      assert.equal(h.actions.filter(action => action.type === 'router/replace').length, 0);
+      assert.equal(h.count('/console/users/details'), 1, 'reuse the pending target-team user lookup');
+      resolveUser({ status_code: 200, bean: exists ? completeUser : cachedUser });
+      await h.flush();
+      assert.equal(h.errors.length, exists ? 0 : 1);
+      assert.equal(h.actions.filter(action => action.type === 'router/replace').length, exists ? 0 : 1);
+      if (exists) assert.equal(h.layout.state.currentTeam.team_name, 'team-b');
+      h.unmount();
+    });
+  }
+
+  test('late membership response cannot redirect a newer team route', async () => {
+    const pendingUsers = new Map();
+    const h = harness({ hydrate: true, transport: (url, config) => {
+      if (url.endsWith('/users/details')) return new Promise(resolve => { pendingUsers.set(config.params.team_name, resolve); });
+      if (url.endsWith('/overview')) return Promise.resolve(h.backend.overview);
+      return Promise.resolve({ status_code: 200, list: [], total: 0 });
+    } });
+    const completeUser = h.props.currentUser;
+    h.mountLayout();
+    await h.flush();
+    h.update({ match: { params: { teamName: 'team-b', regionName: 'region-a' } },
+      location: { pathname: '/team/team-b/region/region-a/index' } });
+    await h.flush();
+    pendingUsers.get('team-a')({ status_code: 200, bean: { ...completeUser, teams: [completeUser.teams[0]] } });
+    await h.flush();
+    assert.equal(h.errors.length, 0);
+    assert.equal(h.actions.filter(action => action.type === 'router/replace').length, 0);
+    pendingUsers.get('team-b')({ status_code: 200, bean: completeUser });
+    await h.flush();
+    assert.equal(h.layout.state.currentTeam.team_name, 'team-b');
+    h.unmount();
+  });
   const withReactPipeline = async (options, verify) => {
     const { JSDOM } = require('jsdom');
     const dom = new JSDOM('<!doctype html><div id="root"></div>', { url: 'http://127.0.0.1/' });
@@ -364,7 +418,8 @@ if (!process.env.RAINBOND_PIPELINE_FIXTURE_ONLY) {
         // A real HTTP response arrives on a later task, not a synchronous
         // resolved-Promise fixture inside the same React lifecycle commit.
         transport: url => new Promise(resolve => setImmediate(() => {
-          if (url.endsWith('/console/users/details')) resolve({ status_code: 200, bean: h.props.currentUser });
+          if (url.endsWith('/console/users/details')) resolve({ status_code: 200,
+            bean: options.getUserResponse ? options.getUserResponse(h) : h.props.currentUser });
           else if (url.endsWith('/overview')) resolve(url.includes('/teams/team-b/')
             ? { ...h.backend.overview, bean: { ...h.backend.overview.bean, team_id: 'team-id-b' } } : h.backend.overview);
           else resolve({ status_code: 200, list: [], total: 0 });
@@ -384,6 +439,24 @@ if (!process.env.RAINBOND_PIPELINE_FIXTURE_ONLY) {
       Object.keys(globals).forEach(key => { if (previous[key]) Object.defineProperty(global, key, previous[key]); else delete global[key]; });
     }
   };
+
+  test('real React commit opens a team absent from cached memberships with one target lookup', async () => {
+    let completeUser;
+    await withReactPipeline({ getUserResponse: h => completeUser || h.props.currentUser }, async h => {
+      completeUser = h.props.currentUser;
+      const cachedUser = { ...completeUser, is_enterprise_admin: true, teams: [completeUser.teams[0]] };
+      const initialRequests = h.count('/console/users/details');
+      h.update({ currentUser: cachedUser, currUser: cachedUser,
+        match: { params: { teamName: 'team-b', regionName: 'region-a' } },
+        location: { pathname: '/team/team-b/region/region-a/index' }
+      });
+      await h.flush();
+      assert.equal(h.errors.length, 0);
+      assert.equal(h.actions.filter(action => action.type === 'router/replace').length, 0);
+      assert.equal(h.layout.state.currentTeam.team_name, 'team-b');
+      assert.equal(h.count('/console/users/details') - initialRequests, 1);
+    });
+  });
 
   const verifyLatePageCount = async (ref, count) => {
     const sources = readSources(ref);
