@@ -22,6 +22,7 @@ function createPage({ deferContainerLogs = false } = {}) {
   const sources = [];
   const timers = new Map();
   const pending = [];
+  const podRequests = [];
   let requests = 0;
   class EventSource {
     static CLOSED = 2;
@@ -51,10 +52,13 @@ function createPage({ deferContainerLogs = false } = {}) {
     callback => { const id = timers.size + 1; timers.set(id, callback); return id; }, id => timers.delete(id),
     { error() {} }
   );
-  const page = new module.exports.default({ appAlias: 'service', teamName: 'team', regionName: 'region' });
+  const page = new module.exports.default({
+    appAlias: 'service', teamName: 'team', regionName: 'region',
+    dispatch: action => podRequests.push(action)
+  });
   page.setState = (next, callback) => { page.state = { ...page.state, ...(typeof next === 'function' ? next(page.state) : next) }; if (callback) callback(); };
   page.state.instances = [{ pod_name: 'pod-a' }, { pod_name: 'pod-b' }];
-  return { page, sources, timers, pending, requests: () => requests,
+  return { page, sources, timers, pending, podRequests, requests: () => requests,
     header: () => renderToStaticMarkup(page.render().props.children[0]) };
 }
 
@@ -147,9 +151,11 @@ test('switching away and back ignores requests from the previous selection', asy
 
 test('filtering pauses the stream and resuming clears the filter and updates the indicator', () => {
   const f = createPage();
-  f.page.state.logs = ['error first', 'info second'];
   f.page.initializeEventSources(f.page.state.instances, 100);
   f.sources.forEach(source => source.onopen());
+  f.sources[0].onmessage({ data: 'error first' });
+  f.sources[0].onmessage({ data: 'info second' });
+  f.page.processBatchMessages();
   f.sources[0].onmessage({ data: 'error buffered' });
   f.sources[0].onmessage({ data: 'info buffered' });
   f.page.onFinish('error');
@@ -186,4 +192,97 @@ test('container filters use the selected container and stop its pending polling'
   assert.deepEqual(f.page.state.containerLog, ['a container log']);
   assert.equal(f.page.state.filter, '');
   assert.match(f.header(), /tab.log.refresh/);
+});
+
+test('resuming a filter restores unfiltered raw history including application ANSI colors', () => {
+  const f = createPage();
+  const raw = [
+    '2026-12-01T09:00:00.000000001Z \x1b[31mGET error\x1b[0m',
+    '2026-12-01T09:00:00.000000002Z INFO ready'
+  ];
+  f.page.initializeEventSources([{ pod_name: 'pod-a' }], 100);
+  f.sources[0].onopen();
+  raw.forEach(data => f.sources[0].onmessage({ data }));
+  f.page.processBatchMessages();
+  f.page.onFinish('GET');
+  assert.equal(f.page.state.logs.length, 1);
+  assert.ok(f.page.state.logs[0].includes('\x1b[33mGET\x1b[0m'));
+  f.page.onFinish('INFO');
+  assert.equal(f.page.state.logs.length, 1);
+  assert.match(f.page.state.logs[0], /ready/);
+  f.page.handleStart();
+  assert.deepEqual(f.page.state.logs, raw);
+});
+
+test('filtered reconnect consumes replay per pod and retains logs produced while paused', () => {
+  const f = createPage();
+  const repeated = '2026-12-01T09:00:00.000000001Z GET repeated';
+  const unmatched = '2026-12-01T09:00:00.000000002Z INFO ready';
+  const paused = '2026-12-01T09:00:01.000000001Z GET produced while paused';
+  const newer = '2026-12-01T09:00:02.000000001Z GET repeated';
+  f.page.initializeEventSources(f.page.state.instances, 100);
+  f.sources.forEach(source => source.onopen());
+  f.sources[0].onmessage({ data: repeated });
+  f.sources[0].onmessage({ data: repeated });
+  f.sources[0].onmessage({ data: unmatched });
+  f.sources[1].onmessage({ data: repeated });
+  f.page.processBatchMessages();
+  f.page.onFinish('GET');
+  f.page.handleStart();
+  const resumed = f.sources.slice(-2);
+  resumed.forEach(source => source.onopen());
+  [repeated, repeated, unmatched, paused].forEach(data => resumed[0].onmessage({ data }));
+  resumed[1].onmessage({ data: repeated });
+  resumed[1].onmessage({ data: newer });
+  f.page.processBatchMessages();
+  assert.deepEqual(f.page.state.logs, [repeated, repeated, unmatched, repeated, paused, newer]);
+  f.page.handleStop();
+  f.page.handleStart();
+  const again = f.sources.slice(-2);
+  again.forEach(source => source.onopen());
+  [repeated, repeated, unmatched, paused].forEach(data => again[0].onmessage({ data }));
+  [repeated, newer].forEach(data => again[1].onmessage({ data }));
+  f.page.processBatchMessages();
+  assert.deepEqual(f.page.state.logs, [repeated, repeated, unmatched, repeated, paused, newer]);
+});
+
+test('pod discovery respects pauses, filtered snapshots, and selected containers', () => {
+  for (const mode of ['paused', 'filtered', 'container', 'streaming']) {
+    const f = createPage();
+    if (mode === 'paused') f.page.handleStop();
+    if (mode === 'filtered') f.page.onFinish('GET');
+    if (mode === 'container') f.page.state.pod_name = 'pod-a';
+    f.page.fetchInstanceInfo();
+    f.podRequests[0].callback({ list: { new_pods: [{ pod_name: 'pod-new', container: [] }] } });
+    assert.equal(f.sources.length, mode === 'streaming' ? 1 : 0, mode);
+  }
+});
+
+test('a late HTTP response after unmount cannot update logs or restart polling', async () => {
+  const f = createPage({ deferContainerLogs: true });
+  f.page.onChangeCascader(['实例：pod-a', '容器：main']);
+  f.page.componentWillUnmount();
+  f.pending[0]({ status_code: 200, response_data: 'obsolete response' });
+  await Promise.resolve();
+  assert.deepEqual(f.page.state.containerLog, []);
+  assert.equal(f.timers.size, 0);
+});
+
+test('restarting while a batch is pending cannot append the buffered line twice', () => {
+  const f = createPage();
+  const raw = '2026-12-01T09:00:00.000000001Z GET buffered';
+  f.page.state.instances = [{ pod_name: 'pod-a' }];
+  f.page.initializeEventSources(f.page.state.instances, 100);
+  f.sources[0].onopen();
+  f.sources[0].onmessage({ data: raw });
+  const queuedBatch = f.timers.values().next().value;
+  f.page.handleStart();
+  queuedBatch();
+  const resumed = f.sources.filter(source => !source.closed);
+  resumed.forEach(source => {
+    source.onopen();
+    source.onmessage({ data: raw });
+  });
+  f.page.processBatchMessages();
+  assert.deepEqual(f.page.state.logs, [raw]);
 });
