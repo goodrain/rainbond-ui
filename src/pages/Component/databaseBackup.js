@@ -945,9 +945,9 @@ export default class Index extends PureComponent {
           selectedBackupName: ''
         });
 
-        if (res && res.status_code === 200) {
-          notification.success({
-            message: formatMessage({ id: 'kubeblocks.database.backup.restore.success' }),
+        if (res && (res.status_code === 200 || res.status_code === 202)) {
+          notification[res.status_code === 202 ? 'info' : 'success']({
+            message: res.msg_show || formatMessage({ id: 'kubeblocks.database.backup.restore.success' }),
             duration: 4
           });
 

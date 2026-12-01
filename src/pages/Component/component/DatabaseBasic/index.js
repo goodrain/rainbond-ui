@@ -1,5 +1,5 @@
 /* eslint-disable no-nested-ternary */
-import { Col, Form, Row, Tooltip, Card, Skeleton } from 'antd';
+import { Col, Form, Row, Tooltip, Card, Skeleton, Alert } from 'antd';
 // eslint-disable-next-line import/first
 import numeral from 'numeral';
 import React, { Fragment, PureComponent } from 'react';
@@ -85,6 +85,11 @@ class Index extends PureComponent {
       );
     return (
       <Row>
+        {clusterDetail?.restore && clusterDetail.restore.restore_state !== 'complete' && (
+          <Alert showIcon type={clusterDetail.restore.restore_state === 'failed' ? 'error' : 'info'}
+            message={formatMessage({ id: clusterDetail.restore.restore_state === 'failed'
+              ? 'kubeblocks.database.restore.terminal' : 'kubeblocks.database.restore.pending' })} />
+        )}
         {status && Object.keys(status).length > 0 ? (
           <Col xs={24} xm={24} md={24} lg={24} xl={24}>
             <div
