@@ -356,7 +356,13 @@ export default class Index extends PureComponent {
     this.processBatchMessages();
   };
   handleStart = () => {
-    this.setState({ started: true, filter: '' }, () => {
+    if (this.batchUpdateTimer) {
+      clearTimeout(this.batchUpdateTimer);
+      this.batchUpdateTimer = null;
+    }
+    // Accepted buffered frames are already present in the raw history below.
+    this.messageBuffer = [];
+    this.setState({ started: true, filter: '', logs: this.getRuntimeLogs() }, () => {
       const { instances, pod_name } = this.state;
       if (pod_name) {
         this.fetchContainerLog();
@@ -464,16 +470,20 @@ export default class Index extends PureComponent {
 
   onFinish = value => {
     this.setState({ filter: value }, () => {
-      const { logs, containerLog, pod_name } = this.state;
+      const { containerLog, pod_name } = this.state;
       if (value === '') {
         this.handleStart();
       } else {
-        const source = pod_name ? containerLog : [...logs, ...this.messageBuffer];
+        const source = pod_name ? containerLog : this.getRuntimeLogs();
         this.handleStop();
         this.setLogs(source);
       }
     });
   };
+
+  // Raw messages retain pod identity for replay reconciliation. Filtering and
+  // highlighting only change the displayed copy.
+  getRuntimeLogs = () => this.recentRuntimeLogMessages.map(item => item.message);
 
   setLogs = logs => {
     const { filter, pod_name: podName } = this.state;
@@ -487,10 +497,6 @@ export default class Index extends PureComponent {
     });
     if (newlogs.length > 5000) {
       newlogs = newlogs.slice(logs.length - 5000, logs.length);
-    }
-    if (!podName) {
-      this.recentRuntimeLogMessages = [];
-      this.runtimeLogReplayBudgets = {};
     }
     const updateInfo = podName ? { containerLog: newlogs } : { logs: newlogs };
     this.setState(updateInfo);
