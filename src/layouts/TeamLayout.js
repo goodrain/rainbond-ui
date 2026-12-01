@@ -359,14 +359,18 @@ class TeamLayout extends PureComponent {
   };
   fetchGroup = callback => {
     const { dispatch } = this.props;
+    const { teamName, regionName } = this.props.match.params;
+    const isCurrentRoute = () => !this._isUnmounted &&
+      this.props.match.params.teamName === teamName && this.props.match.params.regionName === regionName;
     dispatch({
       type: 'user/fetchCurrent',
       payload: {
-        team_name: globalUtil.getCurrTeamName()
+        team_name: teamName
       },
       callback: res => {
+        if (!isCurrentRoute()) return;
         if (res && res.bean) {
-          const team = userUtil.getTeamByTeamName(res.bean, globalUtil.getCurrTeamName());
+          const team = userUtil.getTeamByTeamName(res.bean, teamName);
           if (!team) {
             this.redirectMissingResource('team');
             if (callback) {
@@ -378,13 +382,13 @@ class TeamLayout extends PureComponent {
             type: 'teamControl/fetchCurrentTeamPermissions',
             payload: team && team.tenant_actions
           });
-          const region = userUtil.hasTeamAndRegion(res.bean, globalUtil.getCurrTeamName(), globalUtil.getCurrRegionName());
+          const region = userUtil.hasTeamAndRegion(res.bean, teamName, regionName);
           dispatch({ type: 'teamControl/fetchCurrentTeam', payload: team });
           this.setState({
             currentTeam: team,
             currentRegion: region
           }, () => {
-            if (callback) {
+            if (callback && isCurrentRoute()) {
               callback(team);
             }
           });
@@ -392,6 +396,7 @@ class TeamLayout extends PureComponent {
         }
       },
       handleError: () => {
+        if (!isCurrentRoute()) return;
         this.setState({ permissionsRefreshing: false });
         if (callback) {
           callback(null);
@@ -679,14 +684,18 @@ class TeamLayout extends PureComponent {
     })
   }
 
-  load = () => {
+  load = resolvedTeam => {
     // 组件详情按参数变化单独触发，避免 load 内部重复拉取
     const { enterpriseList, eid, teamOverviewPermission: { isAccess } } = this.state;
     const { currentUser, dispatch, enterprise } = this.props;
     const { teamName, regionName } = this.props.match.params;
-    const team = userUtil.getTeamByTeamName(currentUser, teamName);
+    const team = resolvedTeam || userUtil.getTeamByTeamName(currentUser, teamName);
     if (currentUser && !team) {
-      this.redirectMissingResource('team');
+      // Enterprise admins can open teams outside their cached memberships.
+      // The target-team lookup includes those teams before checking existence.
+      this.fetchGroup(refreshedTeam => {
+        if (refreshedTeam) this.load(refreshedTeam);
+      });
       return;
     }
     this.missingResourceRedirected = false;
@@ -723,7 +732,7 @@ class TeamLayout extends PureComponent {
       payload: { team_name: teamName, region_name: regionName }
     });
     this.fetchTeamApps();
-    this.fetchGroup()
+    if (!resolvedTeam) this.fetchGroup();
     this.setState({
       currentEnterprise: this.state.currentEnterprise || currentEnterprise || (enterpriseList && enterpriseList[0]) || null,
       currentTeam: team,
