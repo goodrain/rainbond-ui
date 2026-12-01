@@ -120,7 +120,7 @@ function workflowHarness(fixture, extra = {}) {
       getAppID: () => scope.application
     },
     '@/components/PageHeader': () => null,
-    '@/utils/pageHeaderSvg': {}, './CreateVm': () => null
+    '@/utils/pageHeaderSvg': {}, '@/utils/newRole': {}, './CreateVm': () => null
   });
   const instance = new exports.VmCreateWorkflow({
     teamName: scope.team, regionName: scope.region, groupId: scope.application,

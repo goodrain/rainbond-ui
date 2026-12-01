@@ -24,6 +24,8 @@ global.MessageChannel = oldChannel;
 let native;
 let workflow;
 let currentScope = { team: 'team-a', region: 'region-a', application: '868' };
+let vmPluginInstalled = true;
+const pluginPrompts = [];
 const Box = ({ children }) => React.createElement('div', null, children);
 const Button = ({ children, onClick, disabled, ...props }) => React.createElement('button', {
   onClick, disabled, 'data-testid': props['data-testid']
@@ -33,7 +35,7 @@ function Modal({ visible, children, footer, title }) {
   // hardware steps. Keep this lifetime behavior in the lifecycle fixture.
   return React.createElement('div', { 'data-modal': title === 'createTitle' ? 'hardware' : 'chooser', hidden: !visible }, children, footer);
 }
-Modal.warning = Modal.confirm = Modal.error = () => {};
+Modal.warning = Modal.confirm = Modal.error = value => pluginPrompts.push(value);
 const Radio = Box;
 Radio.Group = Radio.Button = Box;
 const Input = Box;
@@ -109,7 +111,7 @@ vm.runInNewContext(code, {
       getCurrTeamName: () => currentScope.team, getCurrRegionName: () => currentScope.region,
       getAppID: () => currentScope.application
     };
-    if (name.endsWith('/utils/pulginUtils')) return { isInstallPlugin: () => true, segregatePluginsByHierarchy: () => [] };
+    if (name.endsWith('/utils/pulginUtils')) return { isInstallPlugin: () => vmPluginInstalled, segregatePluginsByHierarchy: () => [] };
     if (name.endsWith('/utils/vmQuickStart')) return quickStart;
     if (name.endsWith('/VirtualMachineCreation/sourceMetadata')) return metadata;
     if (name.endsWith('/VirtualMachineCreation/messages')) return { t: key => key };
@@ -132,7 +134,7 @@ const root = document.getElementById('root');
 const hardwareModal = () => root.querySelector('[data-modal="hardware"]');
 const flush = () => new Promise(resolve => setImmediate(resolve));
 
-async function mountChooser(expectNative = true) {
+async function mountChooser(expectNative = true, initialProps = {}) {
   const actions = [], cancellations = [];
   let props = {
     visible: true, initialVmForm: true,
@@ -149,13 +151,15 @@ async function mountChooser(expectNative = true) {
     act(() => { ReactDOM.render(React.createElement(Chooser, props), root); });
     await flush();
   };
-  await render({});
+  await render(initialProps);
   assert.equal(Boolean(native), expectNative);
   return { actions, cancellations, render };
 }
 
 test.beforeEach(() => {
   currentScope = { team: 'team-a', region: 'region-a', application: '868' };
+  vmPluginInstalled = true;
+  pluginPrompts.length = 0;
   native = null; workflow = null;
 });
 test.afterEach(() => { act(() => { ReactDOM.unmountComponentAtNode(root); }); });
@@ -237,24 +241,64 @@ test('production app creation previews real Windows hardware before any create r
   assert.equal(collected[0].os_name, 'Windows 10 Education 22H2');
 });
 
-test('the team entry opens the target modal and can return to the chooser without navigating', async () => {
+test('the team entry opens the same source form directly and previews hardware without creating an application', async () => {
   currentScope.application = '';
-  const h = await mountChooser(false);
-  const target = root.querySelector('[data-target-modal]');
-  assert.ok(target);
-  assert.equal(root.querySelector('[data-modal]').hidden, true);
-  assert.equal(h.actions.some(action => typeof action === 'string'), false);
-  assert.equal(hardwareModal(), null);
-  act(() => target.click());
+  const h = await mountChooser();
   assert.equal(root.querySelector('[data-target-modal]'), null);
   assert.equal(root.querySelector('[data-modal]').hidden, false);
+  assert.equal(h.actions.some(action => typeof action === 'string'), false);
+  assert.equal(hardwareModal(), null);
+  const source = native;
+  act(() => source.handleSubmit({ preventDefault() {} }));
+  assert.equal(hardwareModal().hidden, false);
+  assert.equal(workflow.props.groupId, '');
+  act(() => workflow.props.onBackToSource());
+  assert.equal(root.querySelector('[data-modal]').hidden, false);
+  assert.equal(native, source);
+  assert.equal(h.actions.some(action => /addGroup|createAppByVirtualMachine|createVirtualMachineWorkflow/.test(action.type)), false);
   assert.equal(h.cancellations.length, 0);
 });
 
 test('an invalid application scope cannot expose a direct VM creation fallback', async () => {
   currentScope.application = 'invalid';
   const h = await mountChooser(false);
-  assert.ok(root.querySelector('[data-target-modal]'));
+  assert.equal(root.querySelector('[data-target-modal]'), null);
   assert.equal(document.querySelector('[data-native-source]'), null);
   assert.equal(h.actions.some(action => /addGroup|createAppByVirtualMachine/.test(action.type)), false);
+});
+
+test('the direct team entry cannot open a VM source form when the VM plugin is missing', async () => {
+  currentScope.application = '';
+  vmPluginInstalled = false;
+  const h = await mountChooser(false);
+  assert.equal(root.querySelector('[data-native-source]'), null);
+  assert.equal(hardwareModal(), null);
+  assert.equal(h.actions.some(action => /addGroup|createVirtualMachine/.test(action.type)), false);
+});
+
+test('cold direct entry waits for the plugin result without consuming the intent or showing an installation prompt', async () => {
+  currentScope.application = '';
+  vmPluginInstalled = false;
+  const h = await mountChooser(false, { pluginsLoaded: false });
+  assert.equal(pluginPrompts.length, 0);
+  vmPluginInstalled = true;
+  await h.render({ pluginsLoaded: true });
+  assert.ok(native);
+  assert.equal(root.querySelector('[data-target-modal]'), null);
+  assert.equal(pluginPrompts.length, 0);
+  assert.equal(h.actions.some(action => /addGroup|createVirtualMachine/.test(action.type)), false);
+});
+
+test('plugin removal before final collection blocks application and VM creation', async () => {
+  currentScope.application = '';
+  const h = await mountChooser();
+  const source = native;
+  act(() => source.handleSubmit({ preventDefault() {} }));
+  vmPluginInstalled = false;
+  await h.render({});
+  const results = [];
+  act(() => workflow.props.collectSourcePayload(value => results.push(value)));
+  assert.deepEqual(results, [null]);
+  assert.equal(source.fields.ssh_public_key, undefined);
+  assert.equal(h.actions.some(action => /addGroup|createVirtualMachine/.test(action.type)), false);
 });

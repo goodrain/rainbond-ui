@@ -20,6 +20,7 @@ const code = babel.transformSync(fs.readFileSync(filename, 'utf8'), {
 }).code;
 const exportsObject = {};
 vm.runInNewContext(code, { exports: exportsObject, require: name => {
+  if (name.endsWith('/vmCreationEntry')) return require('../Create/vmCreationEntry');
   if (name.endsWith('/vmCreationStorage')) return require('../../utils/vmCreationStorage');
     if (name.endsWith('/vmLoginCredentials')) return require('../../utils/vmLoginCredentials');
   if (name === 'react') return React;
