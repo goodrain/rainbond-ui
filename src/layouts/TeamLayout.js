@@ -97,6 +97,8 @@ class TeamLayout extends PureComponent {
     this.lastPluginUrlKey = '';
     this.lastInitializedTeamOverviewKey = '';
     this._isUnmounted = false;
+    this.appDetailGeneration = 0;
+    this.activeAppDetailIdentity = '';
     this.teamOverviewScope = createTeamOverviewScope();
     this.teamOverviewBootstrap = createTeamOverviewBootstrap(
       this.requestSharedTeamOverview,
@@ -106,7 +108,7 @@ class TeamLayout extends PureComponent {
     this.activeInitialAppDetailIdentity = '';
     this.initialDetailBootstrap = createTeamOverviewBootstrap(
       this.requestInitialAppDetail,
-      identity => !this._isUnmounted && identity === this.getInitialAppDetailIdentity()
+      identity => !this._isUnmounted && this.isCurrentAppDetailRoute() && identity === this.getInitialAppDetailIdentity()
     );
     this.loadInitialAppDetail.isCurrent = response => this.initialDetailBootstrap.isCurrentResponse(response);
     this.activeInitialTeamGroupsIdentity = '';
@@ -182,6 +184,7 @@ class TeamLayout extends PureComponent {
       cookie.set('team_name', teamName);
       cookie.set('region_name', regionName);
       this.load();
+      this.activeAppDetailIdentity = this.getAppDetailIdentity();
       const appID = globalUtil.getAppID(this.props.location && this.props.location.pathname);
       if (appID) {
         this.fetchAppDetail(appID);
@@ -256,13 +259,24 @@ class TeamLayout extends PureComponent {
     }
     const previousAppID = globalUtil.getAppID(prevProps.location && prevProps.location.pathname);
     const currentAppID = globalUtil.getAppID(this.props.location && this.props.location.pathname);
+    const nextAppDetailIdentity = this.getAppDetailIdentity();
+    const appDetailScopeChanged = this.activeAppDetailIdentity !== nextAppDetailIdentity;
+    const appDetailPathChanged = prevProps.location.pathname !== this.props.location.pathname;
+    if (appDetailScopeChanged) {
+      this.activeAppDetailIdentity = nextAppDetailIdentity;
+    }
+    if (appDetailScopeChanged || appDetailPathChanged) {
+      this.appDetailGeneration += 1;
+    }
     const nextDetailIdentity = this.getInitialAppDetailIdentity();
     const detailScopeChanged = this.activeInitialAppDetailIdentity !== nextDetailIdentity;
     if (detailScopeChanged) {
       this.activeInitialAppDetailIdentity = nextDetailIdentity;
       this.initialDetailBootstrap.invalidate();
     }
-    if (currentAppID && (previousAppID !== currentAppID || (detailScopeChanged && nextDetailIdentity))) {
+    if (currentAppID && (previousAppID !== currentAppID || (detailScopeChanged && nextDetailIdentity) ||
+        (nextAppDetailIdentity && !this.isAppOverviewPath(this.props.location.pathname) &&
+          (appDetailScopeChanged || (appDetailPathChanged && !this.state.currentApp))))) {
       this.fetchAppDetail(currentAppID);
     }
     this.syncInitialTeamGroupsScope();
@@ -922,6 +936,17 @@ class TeamLayout extends PureComponent {
     if (identity) this.fetchTeamApps();
   };
 
+  isCurrentAppDetailRoute = (pathname = this.props.location && this.props.location.pathname) =>
+    pathname === this.props.location.pathname && pathname ===
+      (window.location.hash.replace(/^#/, '') || window.location.pathname).split('?')[0];
+
+  getAppDetailIdentity = () => {
+    const location = this.props.location || {};
+    const teamIdentity = this.getTeamOverviewIdentity();
+    const id = globalUtil.getAppID(location.pathname);
+    return teamIdentity && id ? JSON.stringify([teamIdentity, String(id)]) : '';
+  };
+
   getInitialAppDetailIdentity = () => {
     const location = this.props.location || {};
     if (!this.isAppOverviewPath(location.pathname)) return '';
@@ -954,8 +979,10 @@ class TeamLayout extends PureComponent {
       reject(error || new Error('Application detail unavailable'));
       if (!isCurrent()) return;
       this.setState({ currentApp: false });
-      if (isMissingResourceError(error)) {
+      if (isMissingResourceError(error, 'app')) {
         this.redirectMissingResource('app', `/team/${payload.team_name}/region/${payload.region_name}/index`);
+      } else if (error) {
+        handleAPIError(error);
       }
     };
     const pending = this.props.dispatch({
@@ -972,6 +999,7 @@ class TeamLayout extends PureComponent {
         settled = true;
         succeed(response);
         if (isCurrent()) {
+          this.resolvedAppDetailIdentity = this.getAppDetailIdentity();
           this.missingResourceRedirected = false;
           this.setState({ currentApp: response.bean, GroupShow: true });
         }
@@ -993,8 +1021,13 @@ class TeamLayout extends PureComponent {
       return this.loadInitialAppDetail({ team_name: teamName, region_name: regionName,
         group_id: appID }).catch(() => undefined);
     }
-    // 避免重复请求：当 appID 与当前相同且已有 currentApp 时跳过
-    if (this.state.currentApp && this.state.currentApp.group_id === appID) {
+    const identity = this.getAppDetailIdentity();
+    if (!identity) return false;
+    const generation = this.appDetailGeneration;
+    const pathname = this.props.location.pathname;
+    const isCurrent = () => !this._isUnmounted && generation === this.appDetailGeneration &&
+      identity === this.getAppDetailIdentity() && this.isCurrentAppDetailRoute(pathname);
+    if (this.state.currentApp && this.resolvedAppDetailIdentity === identity) {
       return false;
     }
     dispatch({
@@ -1004,8 +1037,11 @@ class TeamLayout extends PureComponent {
         region_name: regionName,
         group_id: appID
       },
+      shouldApply: isCurrent,
+      skipDetailDedup: true,
       callback: res => {
-        if (res && res.status_code === 200) {
+        if (isCurrent() && res && res.status_code === 200) {
+          this.resolvedAppDetailIdentity = identity;
           this.missingResourceRedirected = false;
           this.setState({
             currentApp: res.bean,
@@ -1014,14 +1050,17 @@ class TeamLayout extends PureComponent {
         }
       },
       handleError: res => {
+        if (!isCurrent()) return;
         this.setState({
           currentApp: false
         });
-        if (isMissingResourceError(res)) {
+        if (isMissingResourceError(res, 'app')) {
           this.redirectMissingResource(
             'app',
             `/team/${teamName}/region/${regionName}/index`
           );
+        } else {
+          handleAPIError(res);
         }
       }
     });

@@ -2606,11 +2606,18 @@ export async function getRuntimeBuildInfo(
   body = {
     team_name,
     app_alias
-  }
+  },
+  handleError,
+  shouldApply
 ) {
   return request(
     `${apiconfig.baseUrl}/console/teams/${body.team_name}/apps/${body.app_alias}/build_envs`,
-    { method: 'get' }
+    {
+      method: 'get',
+      params: { region_name: body.region_name },
+      handleError,
+      shouldApply
+    }
   );
 }
 
@@ -2651,16 +2658,19 @@ export async function editRuntimeBuildInfo(
     app_alias,
     build_env_dict
   },
-  handleError
+  handleError,
+  shouldApply
 ) {
   return request(
     `${apiconfig.baseUrl}/console/teams/${body.team_name}/apps/${body.app_alias}/build_envs`,
     {
       method: 'put',
+      params: { region_name: body.region_name },
       data: {
         build_env_dict: body.build_env_dict
       },
-      handleError
+      handleError,
+      shouldApply
     }
   );
 }

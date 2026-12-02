@@ -96,6 +96,7 @@ export default class Index extends PureComponent {
   static contextType = ResumeContext;
 
   componentDidMount() {
+    this._isUnmounted = false;
     this.setOauthService();
 
     if (this.props.appDetail && this.props.appDetail.service && this.props.appDetail.service.service_alias) {
@@ -108,6 +109,7 @@ export default class Index extends PureComponent {
     }
   }
   componentWillUnmount() {
+    this._isUnmounted = true;
     this.loop = false;
     this.statusloop = false;
     this.unbindEvent()
@@ -330,41 +332,60 @@ export default class Index extends PureComponent {
     const { loadBuildState } = this.context;
     loadBuildState(true);
   };
+  getRuntimeRequestIdentity = () => {
+    const service = this.props.appDetail && this.props.appDetail.service;
+    const componentID = globalUtil.getComponentID() || globalUtil.getSlidePanelComponentID();
+    if (this._isUnmounted || !service || !service.service_alias || componentID !== service.service_alias) return '';
+    return JSON.stringify([globalUtil.getCurrTeamName(), globalUtil.getCurrRegionName(),
+      globalUtil.getAppID(), service.service_id, service.service_alias]);
+  };
   getRuntimeInfo = () => {
     const { dispatch, appDetail } = this.props;
+    const identity = this.getRuntimeRequestIdentity();
+    if (!identity) return;
+    this.runtimeInfoGeneration = (this.runtimeInfoGeneration || 0) + 1;
+    const generation = this.runtimeInfoGeneration;
+    const shouldApply = () => generation === this.runtimeInfoGeneration && identity === this.getRuntimeRequestIdentity();
     dispatch({
       type: 'appControl/getRuntimeBuildInfo',
+      shouldApply,
       payload: {
         team_name: globalUtil.getCurrTeamName(),
+        region_name: globalUtil.getCurrRegionName(),
         app_alias: appDetail?.service?.service_alias
       },
       callback: data => {
-        if (data) {
+        if (shouldApply() && data) {
           this.setState({ runtimeInfo: data.bean || {} });
         }
       },
       handleError: (err) => {
-        handleAPIError(err);
+        if (shouldApply()) handleAPIError(err);
       }
     });
   };
   handleEditRuntime = build_env_dict => {
     const { dispatch, appDetail } = this.props;
-    dispatch({
+    const identity = this.getRuntimeRequestIdentity();
+    if (!identity) return false;
+    const shouldApply = () => identity === this.getRuntimeRequestIdentity();
+    return dispatch({
       type: 'appControl/editRuntimeBuildInfo',
+      shouldApply,
       payload: {
         team_name: globalUtil.getCurrTeamName(),
+        region_name: globalUtil.getCurrRegionName(),
         app_alias: appDetail?.service?.service_alias,
         build_env_dict
       },
       callback: res => {
-        if (res && res.status_code === 200) {
+        if (shouldApply() && res && res.status_code === 200) {
           notification.success({ message: formatMessage({ id: 'notification.success.modified' }) });
           this.getRuntimeInfo();
         }
       },
       handleError: (err) => {
-        handleAPIError(err);
+        if (shouldApply()) handleAPIError(err);
       }
     });
   };
