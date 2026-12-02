@@ -1381,6 +1381,10 @@ const componentOverview = {
     'componentOverview.body.JavaMavenConfig.input': '请输入启动命令',
     // tabs栏>Resource>JavaCNBConfig
     'componentOverview.body.JavaCNBConfig.disable_cache_tip': '控制本次构建是否禁用缓存',
+    'componentOverview.body.CNBVersion.unavailable': '不可用',
+    'componentOverview.body.CNBVersion.retired': '当前构建环境不支持已保存的版本 {version}。请选择可用版本后保存，系统不会自动升级语言版本。',
+    'componentOverview.body.CNBVersion.no_versions': '当前构建环境未提供可用版本，暂时无法保存此构建配置。',
+    'componentOverview.body.CNBVersion.select_supported': '请选择当前构建环境支持的版本。',
     'componentOverview.body.JavaCNBConfig.jvm_version_tip': '选择构建和运行时使用的 Java 主版本',
     'componentOverview.body.JavaCNBConfig.jvm_type': 'JVM 类型',
     'componentOverview.body.JavaCNBConfig.jvm_type_tip': '默认使用 JRE. 仅在运行期依赖 JDK 工具时选择 JDK',

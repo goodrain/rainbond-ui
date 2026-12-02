@@ -1,12 +1,12 @@
 import React, { PureComponent } from 'react';
-import { Form, Icon, Input, Radio, Switch, Tooltip } from 'antd';
+import { Form, Icon, Input, Switch, Tooltip } from 'antd';
 import { formatMessage } from '@/utils/intl';
-import { resolveCnbPolicyVersion } from '../cnbVersionPolicy';
+import { createCnbPolicyVersionValidator, resolveCnbPolicyVersion } from '../cnbVersionPolicy';
+import CnbVersionSelector from '../CnbVersionSelector';
 import buildEnvHelpers from '../buildEnvHelpers';
 
 const { isBuildEnvTruthy } = buildEnvHelpers;
 
-const RadioGroup = Radio.Group;
 const DEFAULT_PYTHON_MIRROR_SOURCE = 'https://mirrors.tuna.tsinghua.edu.cn/pypi/web/simple';
 
 const renderLabelWithTip = (label, tip) => (
@@ -80,16 +80,13 @@ class PythonCNBConfig extends PureComponent {
           )}
         >
           {getFieldDecorator('BP_CPYTHON_VERSION', {
+            rules: [{ validator: createCnbPolicyVersionValidator('python', versions, formatMessage({ id: 'componentOverview.body.CNBVersion.select_supported' })) }],
             initialValue: getPythonDefaultVersion(
               cnbVersionPolicy,
               firstNonEmptyEnv(envs, ['BP_CPYTHON_VERSION', 'BUILD_RUNTIMES', 'RUNTIMES'])
             )
           })(
-            <RadioGroup>
-              {versions.map(item => (
-                <Radio key={item} value={item}>{item}</Radio>
-              ))}
-            </RadioGroup>
+            <CnbVersionSelector policyKey="python" versions={versions} />
           )}
         </Form.Item>
 

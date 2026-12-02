@@ -3,7 +3,8 @@ import MavenConfiguration from '@/components/MavenConfiguration';
 import handleAPIError from '@/utils/error';
 import { formatMessage } from '@/utils/intl';
 import globalUtil from '@/utils/global';
-import { resolveCnbPolicyVersion } from '../cnbVersionPolicy';
+import { createCnbPolicyVersionValidator, resolveCnbPolicyVersion } from '../cnbVersionPolicy';
+import CnbVersionSelector from '../CnbVersionSelector';
 import { Button, Form, Icon, Input, Radio, Select, Switch, Tag, Tooltip } from 'antd';
 import { connect } from 'dva';
 import React, { PureComponent } from 'react';
@@ -323,15 +324,10 @@ class JavaCNBConfig extends PureComponent {
           )}
         >
           {getFieldDecorator('BP_JVM_VERSION', {
+            rules: [{ validator: createCnbPolicyVersionValidator('java', javaVersions, formatMessage({ id: 'componentOverview.body.CNBVersion.select_supported' })) }],
             initialValue: defaultJavaVersion
           })(
-            <RadioGroup>
-              {javaVersions.map(item => (
-                <Radio key={item} value={item}>
-                  {item}
-                </Radio>
-              ))}
-            </RadioGroup>
+            <CnbVersionSelector policyKey="java" versions={javaVersions} />
           )}
         </Form.Item>
         <Form.Item

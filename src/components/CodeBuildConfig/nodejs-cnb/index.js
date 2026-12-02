@@ -6,6 +6,8 @@ import React, { PureComponent } from 'react';
 import globalUtil from '@/utils/global';
 import buildEnvHelpers from '../buildEnvHelpers';
 import mirrorConfigHelpers from './mirrorConfig';
+import { createCnbPolicyVersionValidator, resolveCnbPolicyVersion } from '../cnbVersionPolicy';
+import CnbVersionSelector from '../CnbVersionSelector';
 
 const { hasNodePackageManagerPrefix, isBuildEnvTruthy } = buildEnvHelpers;
 const {
@@ -149,7 +151,6 @@ class NodeJSCNBConfig extends PureComponent {
       'mirrorContent_.npmrc': npmMirrorContent,
       'mirrorContent_.yarnrc': yarnMirrorContent,
       // API 数据（componentDidMount 加载）
-      nodeVersions: [],
       frameworkList: [],
     };
   }
@@ -159,19 +160,7 @@ class NodeJSCNBConfig extends PureComponent {
   }
 
   fetchCNBData = () => {
-    const { dispatch, currentEnterprise, cnbVersionPolicy, form } = this.props;
-    const policyVersions = cnbVersionPolicy?.nodejs?.nodejs?.visible_versions || [];
-    const policyDefault = cnbVersionPolicy?.nodejs?.nodejs?.default_version || '';
-    if (policyVersions.length) {
-      const versions = policyVersions.map(version => ({
-        version,
-        _default: version === policyDefault
-      }));
-      this.setState({ nodeVersions: versions });
-      if (!form.getFieldValue('CNB_NODE_VERSION') && policyDefault) {
-        form.setFieldsValue({ CNB_NODE_VERSION: policyDefault });
-      }
-    }
+    const { dispatch, currentEnterprise } = this.props;
     if (!dispatch || !currentEnterprise) return;
 
     const enterprise_id = currentEnterprise.enterprise_id;
@@ -276,7 +265,7 @@ class NodeJSCNBConfig extends PureComponent {
       }
     };
 
-    const { envs } = this.props;
+    const { envs, cnbVersionPolicy } = this.props;
     const { getFieldDecorator } = this.props.form;
     const {
       selectedFramework,
@@ -291,13 +280,18 @@ class NodeJSCNBConfig extends PureComponent {
       hasProjectConfig,
       detectedPackageManager,
       mirrorConfig,
-      nodeVersions,
       frameworkList
     } = this.state;
 
     // 获取 Node.js 版本
     // CNB_NODE_VERSION 是用户已保存的精确版本；未保存时由 cnbVersionPolicy 的默认值回填
-    const nodeVersion = envs?.CNB_NODE_VERSION || '';
+    const nodeVersions = cnbVersionPolicy?.nodejs?.nodejs?.visible_versions || [];
+    const nodeVersion = resolveCnbPolicyVersion(
+      'nodejs',
+      nodeVersions,
+      envs?.CNB_NODE_VERSION || envs?.BP_NODE_VERSION || envs?.BUILD_RUNTIMES || envs?.RUNTIMES || '',
+      cnbVersionPolicy?.nodejs?.nodejs?.default_version || ''
+    );
 
     // 获取构建配置
     // 优先级: CNB_* > BUILD_*
@@ -387,14 +381,10 @@ class NodeJSCNBConfig extends PureComponent {
             }
           >
             {getFieldDecorator('CNB_NODE_VERSION', {
+              rules: [{ validator: createCnbPolicyVersionValidator('nodejs', nodeVersions, formatMessage({ id: 'componentOverview.body.CNBVersion.select_supported' })) }],
               initialValue: nodeVersion
             })(
-              <Radio.Group>
-                {nodeVersions.map(v => {
-                  const ver = typeof v === 'string' ? v : v.version;
-                  return <Radio key={ver} value={ver}>{ver}</Radio>;
-                })}
-              </Radio.Group>
+              <CnbVersionSelector policyKey="nodejs" versions={nodeVersions} />
             )}
           </Form.Item>
         )}

@@ -1368,6 +1368,10 @@ const componentOverview = {
     'componentOverview.body.JavaMavenConfig.input': 'Please enter the startup command',
     // tabs栏>Resource>JavaCNBConfig
     'componentOverview.body.JavaCNBConfig.disable_cache_tip': 'Controls whether build cache is disabled for this build',
+    'componentOverview.body.CNBVersion.unavailable': 'Unavailable',
+    'componentOverview.body.CNBVersion.retired': 'The current build environment does not support the saved version {version}. Select an available version before saving. The language version will not be upgraded automatically.',
+    'componentOverview.body.CNBVersion.no_versions': 'The current build environment has no available versions. This build configuration cannot be saved yet.',
+    'componentOverview.body.CNBVersion.select_supported': 'Select a version supported by the current build environment.',
     'componentOverview.body.JavaCNBConfig.jvm_version_tip': 'Select the Java major version used for build and runtime',
     'componentOverview.body.JavaCNBConfig.jvm_type': 'JVM Type',
     'componentOverview.body.JavaCNBConfig.jvm_type_tip': 'JRE is used by default; choose JDK only when runtime tools require it',

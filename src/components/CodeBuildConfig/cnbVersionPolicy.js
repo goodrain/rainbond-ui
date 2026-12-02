@@ -33,12 +33,10 @@ const normalizeCnbPolicyVersion = (policyKey, version) => {
 
 const resolveCnbPolicyVersion = (policyKey, versions = [], currentValue = '', defaultValue = '') => {
   const visibleVersions = Array.isArray(versions) ? versions.filter(Boolean) : [];
-  if (!visibleVersions.length) {
-    return '';
-  }
-
   const normalizedCurrent = normalizeCnbPolicyVersion(policyKey, currentValue);
-  if (normalizedCurrent && visibleVersions.includes(normalizedCurrent)) {
+  // Keep an explicit saved selection even when the current Builder retires it.
+  // Only an empty selection may use the declared default.
+  if (normalizedCurrent) {
     return normalizedCurrent;
   }
 
@@ -50,7 +48,18 @@ const resolveCnbPolicyVersion = (policyKey, versions = [], currentValue = '', de
   return '';
 };
 
+const isCnbPolicyVersionSupported = (policyKey, versions = [], value = '') => {
+  const normalized = normalizeCnbPolicyVersion(policyKey, value);
+  return Boolean(normalized && Array.isArray(versions) && versions.includes(normalized));
+};
+
+const createCnbPolicyVersionValidator = (policyKey, versions, message) => (rule, value, callback) => {
+  callback(isCnbPolicyVersionSupported(policyKey, versions, value) ? undefined : message);
+};
+
 module.exports = {
   normalizeCnbPolicyVersion,
-  resolveCnbPolicyVersion
+  resolveCnbPolicyVersion,
+  isCnbPolicyVersionSupported,
+  createCnbPolicyVersionValidator
 };

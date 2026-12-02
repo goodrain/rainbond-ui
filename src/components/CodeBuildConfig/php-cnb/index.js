@@ -1,7 +1,8 @@
 import React, { PureComponent } from 'react';
 import { Form, Icon, Input, Radio, Switch, Tooltip } from 'antd';
 import { formatMessage } from '@/utils/intl';
-import { resolveCnbPolicyVersion } from '../cnbVersionPolicy';
+import { createCnbPolicyVersionValidator, resolveCnbPolicyVersion } from '../cnbVersionPolicy';
+import CnbVersionSelector from '../CnbVersionSelector';
 import buildEnvHelpers from '../buildEnvHelpers';
 
 const { isBuildEnvTruthy } = buildEnvHelpers;
@@ -106,16 +107,13 @@ class PHPCNBConfig extends PureComponent {
           )}
         >
           {getFieldDecorator('BP_PHP_VERSION', {
+            rules: [{ validator: createCnbPolicyVersionValidator('php', versions, formatMessage({ id: 'componentOverview.body.CNBVersion.select_supported' })) }],
             initialValue: getPHPDefaultVersion(
               cnbVersionPolicy,
               firstNonEmptyEnv(envs, ['BP_PHP_VERSION', 'BUILD_RUNTIMES', 'RUNTIMES'])
             )
           })(
-            <RadioGroup>
-              {versions.map(item => (
-                <Radio key={item} value={item}>{item}</Radio>
-              ))}
-            </RadioGroup>
+            <CnbVersionSelector policyKey="php" versions={versions} />
           )}
         </Form.Item>
 
