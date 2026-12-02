@@ -7,7 +7,8 @@ meta:
 contract:
   export: agentApp
   protocolVersion: 1
-  mount: 'mount(container, { context, bridge }) -> { update(nextOptions), unmount() }'
+  mount: 'mount(container, { page: root|other, context, bridge, legacyProps? }) -> { update(nextOptions), unmount() }'
+  pages: [root, other]
   context: 'user, enterpriseId, teamName, regionName, appId, locale, theme.primaryColor, initialDraft'
   bridge: 'actions.back(), actions.openSettings(), api.getCurrentUser() -> Promise<plain user>'
   transport: existing installed plugin static main.js; no chat/SSE requests
@@ -16,33 +17,35 @@ sprints:
     name: Independent Agent demo
     commits:
       - id: plugin
-        message: 'feat: add isolated React 18 agent chat demo to plugin bundle'
+        message: 'feat: render agent chat from the existing plugin other page'
         tasks: [plugin-demo]
       - id: host
         message: 'feat: open agent demo in a standalone plugin page'
         tasks: [host-page]
     tasks:
       - id: plugin-demo
-        status: pending
+        status: completed
         repo: /Users/guox/Desktop/Project/rainbond-agent-ui
         requirements:
-          - 'React 18.3.1, Ant Design X 2.10.0, compatible Antd 6, isolated child dependencies'
+          - 'Upgrade existing rainbond-agent-ui to React 18.3.1, Ant Design X 2.10.0 and compatible Antd 6; bundle React independently of host'
           - 'Preserve plugin named export and installation metadata; add agentApp to the same AMD main.js'
-          - 'Separate package chat-demo with bundled React, scoped styles and popup containers'
+          - 'Chat in existing src/pages/other; no new project; chat Shadow DOM and management legacyProps; local popup containers'
           - 'Sample-room layout, local conversations, immediate canned responses, no real chat network calls'
           - 'Idempotent cleanup, repeated mount, context updates; build and packaging documentation'
+          - 'Apply installed Modern Web Guidance and Ant Design X Skill; modular frontend files below 600 lines'
         acceptance:
           - 'npm run build succeeds; old management exports and new agentApp exist'
           - 'browser interaction and AMD lifecycle validation'
       - id: host-page
-        status: pending
+        status: completed
         repo: /Users/guox/Desktop/Project/rainbond-ui
         requirements:
           - 'Authenticated /agent/:regionName route outside existing main/sidebar layout'
           - 'Replace existing sidebar entry with navigation; disable default AgentRootShell'
           - 'Use existing installation identity, access endpoint, enabled status and real plugin name'
+          - 'Accept only rainbond-agent and its architecture suffixes; reject rainbond-copilot'
           - 'No model-key prerequisite for this local demo'
-          - 'Dedicated SystemJS lifecycle loader with exact amd metadata, version check, retry and stale-load prevention'
+          - 'Special-case rainbond-agent in loader and rendering; /agent uses other, existing management route uses root; exact amd metadata, protocol check, retry and stale-load prevention'
           - 'Allowlisted context/bridge; handle unmount, changed region and user; Chinese/English text'
         acceptance:
           - 'yarn build succeeds; relevant behavior checks pass'

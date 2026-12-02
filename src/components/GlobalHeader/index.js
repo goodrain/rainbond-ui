@@ -29,6 +29,7 @@ import { buildPortalSsoUrl } from '../../utils/portal';
 import { cacheCopilotPluginNameFromList } from '../../services/agent';
 import * as agentLauncherAction from './agentLauncherAction';
 import { isSuccessfulPluginResponse } from '../../utils/pluginInitialization';
+import { buildAgentPagePath, isIndependentAgentPlugin } from '../../utils/agentPagePolicy';
 
 const { resolveAgentLauncherAction, resolveAgentPlatformPolicy } = agentLauncherAction;
 
@@ -250,7 +251,7 @@ class GlobalHeader extends PureComponent {
         });
       }
       this.props.dispatch({ type: 'agent/clearEntryRequest' });
-      this.openAgentDrawer();
+      this.openAgentPage();
     }
   }
 
@@ -348,7 +349,7 @@ class GlobalHeader extends PureComponent {
     if (!plugin) {
       return false;
     }
-    if (!isPluginBaseId(plugin, baseId)) {
+    if (baseId === 'rainbond-agent' ? !isIndependentAgentPlugin(plugin) : !isPluginBaseId(plugin, baseId)) {
       return false;
     }
     if (Object.prototype.hasOwnProperty.call(plugin, 'installed')) {
@@ -1043,55 +1044,27 @@ class GlobalHeader extends PureComponent {
       return;
     }
 
-    this.fetchAgentConfig({
-      onConfigured: () => {
-        dispatch({
-          type: 'agent/show'
-        });
-        this.setState({ checkingAgentAccess: false });
-      },
-      onMissing: () => {
-        this.setState({ checkingAgentAccess: false });
-        this.handleMissingAgentApiKey();
-      },
-      onError: () => {
-        this.setState({ checkingAgentAccess: false });
-        notification.warning({
-          message: formatMessage({
-            id: 'GlobalHeader.agent.config.load_error',
-            defaultMessage: 'AI 助手配置获取失败，请稍后重试。'
-          })
-        });
-      }
-    });
+    this.navigateToAgentPage();
   };
 
   continueAgentOpenForEnterpriseUser = () => {
-    const { dispatch } = this.props;
-    this.fetchAgentConfig({
-      onConfigured: () => {
-        dispatch({
-          type: 'agent/show'
-        });
-        this.setState({ checkingAgentAccess: false });
-      },
-      onMissing: () => {
-        this.setState({ checkingAgentAccess: false });
-        this.handleMissingAgentApiKey();
-      },
-      onError: () => {
-        this.setState({ checkingAgentAccess: false });
-        notification.warning({
-          message: formatMessage({
-            id: 'GlobalHeader.agent.config.load_error',
-            defaultMessage: 'AI 助手配置获取失败，请稍后重试。'
-          })
-        });
-      }
-    });
+    this.navigateToAgentPage();
   };
 
-  openAgentDrawer = () => {
+  navigateToAgentPage = () => {
+    const regionName = globalUtil.getCurrRegionName() || cookie.get('region_name') || this.getFallbackPluginRegionName();
+    const currentPath = (window.location.hash || window.location.pathname).replace(/^#/, '');
+    this.props.dispatch({ type: 'agent/hide' });
+    this.setState({ checkingAgentAccess: false });
+    this.props.dispatch(routerRedux.push(buildAgentPagePath({
+      regionName,
+      teamName: globalUtil.getCurrTeamName(),
+      appId: globalUtil.getAppID(),
+      returnTo: currentPath,
+    })));
+  };
+
+  openAgentPage = () => {
     const { dispatch, currentUser } = this.props;
     const { checkingAgentAccess } = this.state;
     if (checkingAgentAccess) {

@@ -2,19 +2,17 @@ import cookie from '../utils/cookie';
 import globalUtil from '../utils/global';
 import agentPayload from './agentPayload';
 import * as agentStream from './agentStream';
+import { isIndependentAgentPlugin } from '../utils/agentPagePolicy';
 
 const { buildAgentSessionPayload } = agentPayload;
 const { readSseEvents, subscribeToRunEvents, streamRunWithResume } = agentStream;
 
 const AGENT_SESSION_KEY_PREFIX = 'rainbond_ui_agent_session_v1';
 
-// copilot 插件 RBDPlugin CR 历史上同时存在过 rainbond-agent 和 rainbond-copilot 两个名字。
-// 新发布统一使用 rainbond-agent，但老用户集群里仍可能只有 rainbond-copilot。
-// 解析顺序：rainbond-agent 优先，没装就回退到 rainbond-copilot。
-// 解析失败（接口异常 / 都没装）走 DEFAULT 兜底。
-const COPILOT_PLUGIN_CANDIDATES = ['rainbond-agent', 'rainbond-copilot'];
+// Only the rainbond-agent installation identity (including architecture variants)
+// is supported. Public backend API paths retain the /api/v1/copilot contract.
 const DEFAULT_COPILOT_PLUGIN_NAME = 'rainbond-agent';
-const COPILOT_PLUGIN_CACHE_KEY = 'rainbond_ui_copilot_plugin_name_v1';
+const COPILOT_PLUGIN_CACHE_KEY = 'rainbond_ui_agent_plugin_name_v2';
 const COPILOT_API_PATH = '/api/v1/copilot';
 
 let cachedCopilotPluginName = '';
@@ -28,7 +26,7 @@ function resolveCopilotRegion() {
 }
 
 function readCachedCopilotPluginName() {
-  if (cachedCopilotPluginName) {
+  if (isIndependentAgentPlugin({ name: cachedCopilotPluginName })) {
     return cachedCopilotPluginName;
   }
   if (!canUseSessionStorage()) {
@@ -36,7 +34,7 @@ function readCachedCopilotPluginName() {
   }
   try {
     const stored = window.sessionStorage.getItem(COPILOT_PLUGIN_CACHE_KEY);
-    if (stored && COPILOT_PLUGIN_CANDIDATES.indexOf(stored) >= 0) {
+    if (stored && isIndependentAgentPlugin({ name: stored })) {
       cachedCopilotPluginName = stored;
       return stored;
     }
@@ -59,14 +57,11 @@ function writeCachedCopilotPluginName(name) {
 }
 
 export function cacheCopilotPluginNameFromList(list = []) {
-  const installedNames = new Set(
-    (Array.isArray(list) ? list : [])
-      .map(item => item && item.name)
-      .filter(Boolean)
+  const installed = (Array.isArray(list) ? list : []).filter(item =>
+    item && item.name && item.installed !== false && isIndependentAgentPlugin(item)
   );
-  const pluginName = COPILOT_PLUGIN_CANDIDATES.find(candidate =>
-    installedNames.has(candidate)
-  );
+  const plugin = installed.find(item => item.name === DEFAULT_COPILOT_PLUGIN_NAME) || installed[0];
+  const pluginName = plugin && plugin.name;
   if (pluginName) {
     writeCachedCopilotPluginName(pluginName);
   }

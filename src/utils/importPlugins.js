@@ -5,6 +5,8 @@ import react from 'react';
 import * as ReactDom from 'react-dom';
 import * as RbdData from 'xu-demo-data';
 import { RainbondRootPagePlugin, RainbondEnterprisePagePlugin } from 'xu-demo-data'
+import { isIndependentAgentPlugin } from './agentPagePolicy';
+import { createAgentAppLoader } from './agentAppLoader';
 
 
 
@@ -59,7 +61,12 @@ export async function importPluginModule(meta, regionName) {
   return module;
 }
 
-export async function importAppPagePlugin(meta, regionName, type) {
+export async function importAppPagePlugin(meta, regionName, type, options = {}) {
+  // The Agent plugin owns its React 18 roots. Never expose its page components
+  // to the host React 16 renderer, including through legacy plugin entry points.
+  if (isIndependentAgentPlugin(meta)) {
+    return createAgentAppLoader(SystemJS)(meta, regionName, options);
+  }
   const xu = await importPluginModule(meta, regionName).then(function (pluginExports) {
     const plugin = pluginExports.plugin ? (pluginExports.plugin) :type == 'enterprise' ? new RainbondEnterprisePagePlugin() : new RainbondRootPagePlugin();
     plugin.init(meta);

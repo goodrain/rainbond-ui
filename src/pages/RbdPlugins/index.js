@@ -37,6 +37,7 @@ export default class Index extends Component {
   }
 
   componentDidMount() {
+    this.mounted = true;
     // 对于isCom模式，延迟加载以确保URL参数正确更新
     if (this.props.isCom) {
       setTimeout(() => {
@@ -52,6 +53,9 @@ export default class Index extends Component {
   }
   
   componentWillUnmount() {
+    this.mounted = false;
+    this.importGeneration = (this.importGeneration || 0) + 1;
+    this.listGeneration = (this.listGeneration || 0) + 1;
     // 清理可能的定时器和异步操作
     this.isLoading = false;
     this.importingPlugin = null;
@@ -75,7 +79,9 @@ export default class Index extends Component {
     const prevTab = prevUrlParams.get('tab');
     const currentTab = currentUrlParams.get('tab');
 
-    if (prevRegionName !== currentRegionName) {
+    if (prevRegionName !== currentRegionName ||
+        prevProps.match?.params?.regionID !== this.props.match?.params?.regionID ||
+        prevProps.match?.params?.pluginId !== this.props.match?.params?.pluginId) {
       this.isLoading = false; // 允许重新加载
       this.getPluginsList();
       return; // 避免同时执行tab切换逻辑
@@ -105,29 +111,42 @@ export default class Index extends Component {
     }
   }
 
-  importPlugin = (meta, regionName) => {
-    // 防止重复导入同一个插件
-    if (this.importingPlugin === meta.name) {
-      return;
-    }
-    
-    this.importingPlugin = meta.name;
-    this.setState({ pluginLoading: true }); // 设置加载状态
-    
-    importAppPagePlugin(meta, regionName, 'enterprise').then(res => {
+  importPlugin = (meta, regionName, reload = false) => {
+    const importKey = `${regionName}/${meta.name}`;
+    if (!this.mounted || (!reload && this.importingPlugin === importKey)) return;
+    const generation = (this.importGeneration || 0) + 1;
+    this.importGeneration = generation;
+    this.importingPlugin = importKey;
+    this.setState({ app: {}, pluginLoading: true, error: false, errInfo: '' });
+    const isCurrent = () => this.mounted && generation === this.importGeneration;
+    importAppPagePlugin(meta, regionName, 'enterprise', { reload: reload ? Date.now() : undefined }).then(res => {
+      if (!isCurrent()) return;
       this.importingPlugin = null;
-      this.setState({ app: res, pluginLoading: false })
+      this.setState({ app: res, pluginLoading: false });
     }).catch(err => {
+      if (!isCurrent()) return;
       this.importingPlugin = null;
       this.setState({
-        errInfo: err?.response?.data?.message || err?.message || "An unexpected error occurred.",
+        errInfo: err && err.code === 'AGENT_APP_UPGRADE_REQUIRED'
+          ? formatMessage({ id: 'agentPage.upgrade.description' })
+          : (err?.response?.data?.message || err?.message || 'An unexpected error occurred.'),
         pluginLoading: false,
-        error: true
-      })
-    })
-  }
+        error: true,
+      });
+    });
+  };
+
+  retryPlugin = () => {
+    if (this.state.plugins && this.state.plugins.name) {
+      this.importPlugin(this.state.plugins, this.state.regionName || Global.getCurrRegionName(), true);
+    } else {
+      this.isLoading = false;
+      this.getPluginsList();
+    }
+  };
+
   getPluginsList = () => {
-    if (this.isLoading) {
+    if (!this.mounted || this.isLoading) {
       return;
     }
     this.isLoading = true;
@@ -159,10 +178,17 @@ export default class Index extends Component {
     }
     const enterpriseId = Global.getCurrEnterpriseId() || user?.enterprise_id;
     const currentRegionName = regionName || Global.getCurrRegionName();
+    const generation = (this.listGeneration || 0) + 1;
+    this.listGeneration = generation;
+    this.importGeneration = (this.importGeneration || 0) + 1;
+    this.importingPlugin = null;
+    this.setState({ loading: true, app: {}, regionName: currentRegionName });
+    const isCurrent = () => this.mounted && generation === this.listGeneration;
     dispatch({
       type: 'global/getPluginList',
       payload: { enterprise_id: enterpriseId, region_name: currentRegionName },
       callback: (res) => {
+        if (!isCurrent()) return;
         this.isLoading = false; // 重置加载标志
         if (res && res.list) {
           const plugin = res.list.find((item) =>
@@ -175,14 +201,19 @@ export default class Index extends Component {
           // 对于JSInject类型的插件，延迟调用importPlugin避免重复渲染
           if (plugin.plugin_type === 'JSInject') {
             setTimeout(() => {
-              this.importPlugin(plugin, currentRegionName);
+              if (isCurrent()) this.importPlugin(plugin, currentRegionName);
             }, 50);
           }
+        } else {
+          this.setState({ loading: false, pluginLoading: false, plugins: {}, error: true,
+            errInfo: formatMessage({ id: 'agentPage.failed.description' }) });
         }
       },
       handleError: () => {
+        if (!isCurrent()) return;
         this.isLoading = false; // 重置加载标志
-        this.setState({ plugins: {}, loading: false });
+        this.setState({ plugins: {}, loading: false, pluginLoading: false, error: true,
+          errInfo: formatMessage({ id: 'agentPage.failed.description' }) });
       },
     });
   };
@@ -258,7 +289,7 @@ export default class Index extends Component {
                   </>
               }
             >
-              <RbdPluginsCom {...this.props} {...this.state} key={regionName} viewPosition={viewPosition} />
+              <RbdPluginsCom {...this.props} {...this.state} key={regionName} viewPosition={viewPosition} retryPlugin={this.retryPlugin} />
             </PageHeaderLayout>
         ) : (
           <div style={{ width: '100%', height: 500, display: 'flex', justifyContent: 'center', alignItems: 'center' }}>

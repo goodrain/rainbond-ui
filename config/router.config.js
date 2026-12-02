@@ -36,6 +36,19 @@ export default [
     authority: ['admin', 'user'],
     routes: [
       // Enterprise view layout
+      // The agent owns its entire viewport and mounts an independent React root.
+      {
+        path: '/agent/:regionName',
+        component: './AgentPage',
+        name: 'AgentPage',
+        authority: ['admin', 'user'],
+      },
+      {
+        path: '/agent',
+        component: './AgentPage',
+        name: 'AgentPage',
+        authority: ['admin', 'user'],
+      },
       {
         path: '/',
         redirect: '/redirect'

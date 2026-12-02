@@ -8,6 +8,8 @@ import { routerRedux } from 'dva/router';
 import Global from '../../utils/global'
 import cookie from "@/utils/cookie";
 import styles from './index.less';
+import AgentPluginMount from '../AgentPluginMount';
+import { isIndependentAgentPlugin } from '../../utils/agentPagePolicy';
 @connect(({ user, region, global, index, appControl, application, teamControl }) => ({
   currentUser: user.currentUser,
   currentTeam: teamControl.currentTeam,
@@ -75,6 +77,41 @@ export default class index extends Component {
     const appID = this.props.appID || this.props.appId || this.props.app_id || this.props.group_id || Global.getAppID();
     const teamName = this.props.teamName || this.props.team_name || Global.getCurrTeamName();
     const regionName = this.props.regionName || this.props.region_name || Global.getCurrRegionName();
+    const pageProps = {
+      dispatch,
+      formatMessage,
+      globalUtile: Global,
+      jumpRouter: this.jumpRouter,
+      baseInfo: {
+        colorPrimary: Global.getPublicColor('primary-color'),
+        currentLocale: cookie.get('language') === 'zh-CN' ? 'zh' : 'en',
+        cluster_info: this.props.cluster_info,
+        currentTeam: this.props.currentTeam,
+        namespace: this.props.currentTeam && this.props.currentTeam.namespace,
+        currentUser: this.props.currentUser,
+        token: cookie.get('token'),
+        pluginsList: this.props.pluginsList,
+        overviewInfo: this.props.overviewInfo,
+        appDetail: this.props.appDetail,
+        componentID,
+        component_id: componentID,
+        service_id: componentID,
+        service_alias: serviceAlias,
+        appID,
+        app_id: appID,
+        team_name: teamName,
+        // 插件所在 region（宿主加载该插件时使用的 region）。插件后端 API 路径
+        // /console/regions/{region_name}/backend/plugins/... 需要它，不能靠插件
+        // 自己从 URL 解析（插件路由 URL 未必含 region 段）。
+        region_name: regionName,
+      },
+    };
+    const { plugins, app, viewPosition } = this.props;
+    const currentView = PluginsUtiles.getCurrentViewPosition(window.location.href, viewPosition);
+    const views = (plugins && plugins.plugin_views) || [];
+    const agentPageAllowed = !views.length || views.includes(currentView);
+    const independentAgent = isIndependentAgentPlugin(plugins) && agentPageAllowed;
+    const agentPage = PluginsUtiles.isCurrentPluginMultiView(window.location.href, views, viewPosition) === 'root' ? 'root' : 'other';
     return pluginLoading ? (
       <div style={{ width: '100%', height: 500, display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
         <Spin size="large" />
@@ -87,7 +124,7 @@ export default class index extends Component {
             title='加载失败'
             description={`错误信息：${errInfo}`}
             actions={
-              <Button onClick={() => {}}>查看文档</Button>
+              <Button onClick={this.props.retryPlugin || (() => window.location.reload())}>{formatMessage({ id: 'agentPage.retry' })}</Button>
             }
             style={{
               marginTop: 48,
@@ -96,36 +133,10 @@ export default class index extends Component {
           />
         </Card>
       ) : (
-        AppPagePlugin ?
-          <AppPagePlugin
-            dispatch={dispatch}
-            formatMessage={formatMessage}
-            baseInfo={{
-              colorPrimary: Global.getPublicColor('primary-color'),
-              currentLocale: cookie.get('language') === 'zh-CN' ? 'zh' : 'en',
-              cluster_info: this.props.cluster_info,
-              currentTeam: this.props.currentTeam,
-              namespace: this.props.currentTeam && this.props.currentTeam.namespace,
-              currentUser: this.props.currentUser,
-              token: cookie.get('token'),
-              pluginsList: this.props.pluginsList,
-              overviewInfo: this.props.overviewInfo,
-              appDetail: this.props.appDetail,
-              componentID,
-              component_id: componentID,
-              service_id: componentID,
-              service_alias: serviceAlias,
-              appID,
-              app_id: appID,
-              team_name: teamName,
-              // 插件所在 region（宿主加载该插件时使用的 region）。插件后端 API 路径
-              // /console/regions/{region_name}/backend/plugins/... 需要它，不能靠插件
-              // 自己从 URL 解析（插件路由 URL 未必含 region 段）。
-              region_name: regionName,
-            }}
-            globalUtile={Global}
-            jumpRouter={this.jumpRouter}
-          />
+        independentAgent ?
+          <AgentPluginMount app={app} page={agentPage} pluginName={plugins.name} legacyProps={pageProps} onRetry={this.props.retryPlugin} />
+          : AppPagePlugin ?
+          <AppPagePlugin {...pageProps} />
           :
           <Card style={{ marginTop: 20 }}>
             <Result
@@ -158,11 +169,11 @@ export default class index extends Component {
 
   }
   render() {
-    const { plugins } = this.props;    
+    const { plugins, error } = this.props;
     return (
       <>
         {
-          plugins?.plugin_type === 'JSInject'
+          error || plugins?.plugin_type === 'JSInject'
             ?
             (
               this.rbdPluginsRender()

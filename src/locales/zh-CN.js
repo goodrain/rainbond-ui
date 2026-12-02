@@ -1,4 +1,5 @@
 import agentExecution from './zh-CN/agentExecution';
+import agentPage from './zh-CN/agentPage';
 // 中文入口文件
 
 import globalHeader from './zh-CN/globalHeader';
@@ -27,6 +28,7 @@ import delivery from './zh-CN/delivery';
 import workflow from './zh-CN/workflow';
 import vmCreation from './zh-CN/vmCreation';
 export default {
+  ...agentPage,
   ...agentExecution,
   ...workflow,
   ...delivery,

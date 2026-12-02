@@ -4,7 +4,6 @@ import zhCN from 'antd/lib/locale-provider/zh_CN';
 import enUS from 'antd/lib/locale-provider/en_US';
 import moment from 'moment';
 import 'moment/locale/zh-cn';
-import AgentRootShell from '@/components/AgentHost/RootShell';
 import { initSentry } from './sentry';
 import { initPostHog } from './posthog';
 
@@ -41,7 +40,7 @@ export function rootContainer(container) {
 
   return (
     <LocaleProvider locale={antdLocale}>
-      <AgentRootShell>{container}</AgentRootShell>
+      {container}
     </LocaleProvider>
   );
 }

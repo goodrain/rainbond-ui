@@ -245,6 +245,7 @@ function headerHarness(layout) {
     cookie: { get: () => 'zh-CN' },
     globalUtil: { getCurrTeamName: () => '', getCurrRegionName: () => '', getCurrEnterpriseId: () => scope.enterpriseId },
     isPluginBaseId: (plugin, name) => plugin.name === name,
+    isIndependentAgentPlugin: require('./agentPagePolicy').isIndependentAgentPlugin,
     cacheCopilotPluginNameFromList: () => {},
     clearTimeout: timer => clearedTimers.push(timer)
   });
