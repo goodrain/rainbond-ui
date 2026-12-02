@@ -1,6 +1,8 @@
 const {
   normalizeCnbPolicyVersion,
-  resolveCnbPolicyVersion
+  resolveCnbPolicyVersion,
+  isCnbPolicyVersionSupported,
+  createCnbPolicyVersionValidator
 } = require('./cnbVersionPolicy');
 
 describe('CodeBuildConfig CNB version policy helpers', () => {
@@ -9,10 +11,10 @@ describe('CodeBuildConfig CNB version policy helpers', () => {
     expect(normalizeCnbPolicyVersion('java', '1.8')).toEqual('8');
   });
 
-  it('falls back to default php version when current value is retired', () => {
+  it('keeps a retired php selection for an explicit user decision', () => {
     expect(
       resolveCnbPolicyVersion('php', ['8.3', '8.4', '8.5'], '8.2', '8.4')
-    ).toEqual('8.4');
+    ).toEqual('8.2');
   });
 
   it('keeps normalized go version when the current patch release is still visible', () => {
@@ -21,9 +23,38 @@ describe('CodeBuildConfig CNB version policy helpers', () => {
     ).toEqual('1.24');
   });
 
-  it('falls back to default java version when current gradle version is retired', () => {
+  it('keeps a retired java major instead of selecting the new default', () => {
     expect(
       resolveCnbPolicyVersion('java', ['17', '21'], '11.0.25', '17')
-    ).toEqual('17');
+    ).toEqual('11');
+  });
+  it('defaults only an empty new selection', () => {
+    expect(resolveCnbPolicyVersion('java', ['17', '21'], '', '17')).toEqual('17');
+    expect(resolveCnbPolicyVersion('java', [], '13', '17')).toEqual('13');
+    expect(resolveCnbPolicyVersion('java', [], '', '17')).toEqual('');
+  });
+
+  it.each([
+    ['java', ['17', '21'], '13', '13'],
+    ['python', ['3.13', '3.14'], 'python-3.10.8', '3.10'],
+    ['golang', ['1.24', '1.25'], 'go1.23.9', '1.23'],
+    ['php', ['8.3', '8.4'], '8.2.5', '8.2'],
+    ['dotnet', ['8.0', '10.0'], '6.0.18', '6.0'],
+    ['nodejs', ['22.22.0', '24.13.0'], '18.20.8', '18.20.8']
+  ])('preserves retired %s versions and blocks saving', (language, versions, saved, expected) => {
+    const selected = resolveCnbPolicyVersion(language, versions, saved, versions[0]);
+    expect(selected).toEqual(expected);
+    expect(isCnbPolicyVersionSupported(language, versions, selected)).toBe(false);
+    const callback = jest.fn();
+    createCnbPolicyVersionValidator(language, versions, 'choose a supported version')({}, selected, callback);
+    expect(callback).toHaveBeenCalledWith('choose a supported version');
+    createCnbPolicyVersionValidator(language, versions, 'choose a supported version')({}, versions[0], callback);
+    expect(callback).toHaveBeenLastCalledWith(undefined);
+  });
+
+  it('blocks an empty selection when the environment has no available runtime', () => {
+    const callback = jest.fn();
+    createCnbPolicyVersionValidator('java', [], 'not available')({}, '', callback);
+    expect(callback).toHaveBeenCalledWith('not available');
   });
 });

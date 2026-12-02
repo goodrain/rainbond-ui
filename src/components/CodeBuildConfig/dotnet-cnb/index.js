@@ -1,7 +1,8 @@
 import { Form, Icon, Input, Radio, Switch, Tooltip } from 'antd';
 import React, { PureComponent } from 'react';
 import { formatMessage } from '@/utils/intl';
-import { resolveCnbPolicyVersion } from '../cnbVersionPolicy';
+import { createCnbPolicyVersionValidator, resolveCnbPolicyVersion } from '../cnbVersionPolicy';
+import CnbVersionSelector from '../CnbVersionSelector';
 import buildEnvHelpers from '../buildEnvHelpers';
 
 const { isBuildEnvTruthy } = buildEnvHelpers;
@@ -106,16 +107,13 @@ class DotnetCNBConfig extends PureComponent {
           )}
         >
           {getFieldDecorator('BP_DOTNET_FRAMEWORK_VERSION', {
+            rules: [{ validator: createCnbPolicyVersionValidator('dotnet', versions, formatMessage({ id: 'componentOverview.body.CNBVersion.select_supported' })) }],
             initialValue: getDotnetDefaultVersion(
               cnbVersionPolicy,
               firstNonEmptyEnv(envs, ['BP_DOTNET_FRAMEWORK_VERSION'])
             )
           })(
-            <RadioGroup>
-              {versions.map(item => (
-                <Radio key={item} value={item}>{item}</Radio>
-              ))}
-            </RadioGroup>
+            <CnbVersionSelector policyKey="dotnet" versions={versions} />
           )}
         </Form.Item>
 
