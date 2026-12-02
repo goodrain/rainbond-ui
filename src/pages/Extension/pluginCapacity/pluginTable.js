@@ -718,6 +718,14 @@ class Index extends PureComponent {
         const isCommercial = appLevel !== 'free';
         const levelText = isCommercial ? '商业' : '免费';
         const levelColor = isCommercial ? 'blue' : 'green';
+        const compatibility = item.platform_compatibility || {};
+        const versionBlocked = compatibility.compatible === false;
+        const minimum = compatibility.min_rainbond_version || item.min_rainbond_version;
+        const versionReason = formatMessage({ id: compatibility.reason === 'platform_version_requirement_invalid'
+            ? 'platformPlugin.minimumVersion.invalid' : compatibility.reason === 'platform_version_unknown'
+                ? 'platformPlugin.minimumVersion.unknown' : 'platformPlugin.minimumVersion.blocked' }, {
+            minimum: minimum || '-', current: compatibility.current_rainbond_version || '-', region: compatibility.region_rainbond_version || '-'
+        });
         return (
             <div className={styles.boxs} key={plugin_id}>
                 <Col span={2} className={styles.icons}>
@@ -732,6 +740,8 @@ class Index extends PureComponent {
                         <Tag color={levelColor} className={styles.commercialTag}>{levelText}</Tag>
                     </p>
                     <p className={styles.pluginDesc}>{description}</p>
+                    {minimum && <p className={styles.pluginDesc}>{formatMessage({ id: 'platformPlugin.minimumVersion.requirement' }, { minimum })}</p>}
+                    {versionBlocked && <p className={styles.pluginDesc}>{versionReason}</p>}
                 </Col>
                 <Col span={3} className={styles.versions}>{installed_version || latest_version || '-'}</Col>
                 <Col span={3}>
@@ -748,7 +758,9 @@ class Index extends PureComponent {
                     {installed ? (
                         <>
                             {item.upgradeable && (
-                                isServiceExpired ? (
+                                versionBlocked ? (
+                                    <Tooltip title={versionReason}><Button size="small" disabled className={styles.upgradeBtn}>升级</Button></Tooltip>
+                                ) : isServiceExpired ? (
                                     <Tooltip title="服务已过期，无法升级插件">
                                         <Button size="small" disabled className={styles.upgradeBtn}>升级</Button>
                                     </Tooltip>
@@ -763,7 +775,9 @@ class Index extends PureComponent {
                     ) : (
                         <>
                             {/* <Button size="small">文档</Button> */}
-                            {isServiceExpired ? (
+                            {versionBlocked ? (
+                                <Tooltip title={versionReason}><Button size="small" type="primary" disabled>安装</Button></Tooltip>
+                            ) : isServiceExpired ? (
                                 <Tooltip title="服务已过期，无法安装插件">
                                     <Button size="small" type="primary" disabled>安装</Button>
                                 </Tooltip>

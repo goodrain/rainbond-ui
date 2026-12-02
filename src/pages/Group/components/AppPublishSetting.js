@@ -441,6 +441,7 @@ class AppPublishSetting extends PureComponent {
     };
     if (values.is_platform_plugin) {
       appVersionInfo.plugin_id = values.plugin_id || '';
+      appVersionInfo.min_rainbond_version = String(values.min_rainbond_version || '').trim().replace(/^v/, '');
       appVersionInfo.plugin_name = values.plugin_name || '';
       appVersionInfo.plugin_type = values.plugin_type || '';
       appVersionInfo.frontend_component = values.frontend_component || '';
@@ -780,6 +781,19 @@ class AppPublishSetting extends PureComponent {
         </div>
         <div className={styles.publishCardBody}>
           <Row gutter={20}>
+            <Col xs={24} xl={12}>
+              <Form.Item {...verticalFormItemLayout}
+                label={formatMessage({ id: 'appPublish.btn.record.list.label.min_rainbond_version' })}
+                extra={formatMessage({ id: 'platformPlugin.minimumVersion.help' })}>
+                {getFieldDecorator('min_rainbond_version', {
+                  initialValue: (versionInfo && versionInfo.min_rainbond_version) || '',
+                  rules: [{ validator: (rule, value, callback) => {
+                    const { isValidMinimumRainbondVersion } = require('../../../utils/platformPluginCompatibility');
+                    callback(isValidMinimumRainbondVersion(value) ? undefined : formatMessage({ id: 'platformPlugin.minimumVersion.invalid' }));
+                  } }]
+                })(<Input placeholder="6.11.0" maxLength={128} />)}
+              </Form.Item>
+            </Col>
             <Col xs={24} xl={12}>
               <Form.Item
                 {...verticalFormItemLayout}

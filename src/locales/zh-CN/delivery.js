@@ -1,4 +1,5 @@
 export default {
+  'delivery.platformVersionInvalid': '请输入完整的最低 Rainbond 版本，例如 6.11.0 或 6.11.0-dev.1',
   'delivery.vmPreparing': '虚拟机镜像准备',
   'delivery.vmCaptureHelp': '包含虚拟机：请先关机。后台将制作当前系统盘镜像，完成后生成交付版本；准备期间保持关机，仅支持单个可写系统盘。',
   'delivery.vmQueued': '等待准备',

@@ -46,6 +46,8 @@ function validateVersionInfo(values, pluginEnabled, plugin = {}) {
   if (String(values.description || '').length > 20000) errors.description = 'descriptionLimit';
   if (!Array.isArray(values.service_ids) || !values.service_ids.length) errors.service_ids = 'componentsRequired';
   if (pluginEnabled) {
+    const { isValidMinimumRainbondVersion } = require('./platformPluginCompatibility');
+    if (!isValidMinimumRainbondVersion(plugin.min_rainbond_version)) errors.min_rainbond_version = 'platformVersionInvalid';
     ['plugin_id', 'plugin_name', 'plugin_type', 'entry_path'].forEach(key => {
       if (!String(plugin[key] || '').trim()) errors[key] = 'pluginRequired';
     });
@@ -90,6 +92,7 @@ function buildTemplatePayload(values, configs, options = {}) {
     ...(options.pluginEnabled ? { plugin: {
       plugin_id: plugin.plugin_id.trim(), plugin_name: plugin.plugin_name.trim(), plugin_type: plugin.plugin_type,
       frontend_component: plugin.frontend_component || '', entry_path: plugin.entry_path.trim(),
+      min_rainbond_version: String(plugin.min_rainbond_version || '').trim().replace(/^v/, ''),
       inject_position: plugin.inject_position.includes('NoInject') ? [] : plugin.inject_position.slice(),
       menu_title: plugin.menu_title || '', route_path: plugin.route_path ? `/plugins/${plugin.route_path.replace(/^\/+/, '').replace(/^plugins\//, '')}` : ''
     } } : {})
