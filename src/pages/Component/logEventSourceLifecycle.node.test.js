@@ -4,37 +4,11 @@ const path = require('path');
 
 const logSource = fs.readFileSync(path.join(__dirname, 'log.js'), 'utf8');
 
-const initializeBody = logSource.match(
-  /initializeEventSources\(pods, lines\) \{([\s\S]*?)\n  \}/
-);
-assert.ok(initializeBody, 'should expose the component log stream initializer');
-assert.ok(
-  /this\.closeAllEventSources\(\);[\s\S]*?pods\.forEach/.test(
-    initializeBody[1]
-  ),
-  'reinitializing component log streams should close all previous EventSources first'
-);
-assert.ok(
-  /const eventSource = new EventSource\([\s\S]*?this\.eventSources\[podName\] = eventSource/.test(
-    initializeBody[1]
-  ),
-  'each pod stream should keep a stable EventSource identity'
-);
-assert.ok(
-  /eventSource\.onopen = \(\) => \{[\s\S]*?this\.eventSources\[podName\] !== eventSource[\s\S]*?buildRuntimeLogReplayBudget\([\s\S]*?podName,[\s\S]*?lines/.test(
-    initializeBody[1]
-  ),
-  'opening or reconnecting a pod stream should rebuild its bounded replay budget'
-);
-assert.ok(
-  /eventSource\.onmessage = event => \{[\s\S]*?this\.eventSources\[podName\] !== eventSource[\s\S]*?shouldAppendRuntimeLogMessage\([\s\S]*?return;[\s\S]*?rememberRuntimeLogMessage\([\s\S]*?this\.messageBuffer\.push/.test(
-    initializeBody[1]
-  ),
-  'only current, non-replayed pod messages should be remembered and rendered'
-);
+// EventSource identity, heartbeat recovery, and replay reconciliation are
+// exercised through the actual component in runtimeLogConnection.node.test.js.
 
 const errorBody = logSource.match(
-  /\.onerror = \(error\) => \{([\s\S]*?)\n        \};/
+  /\.onerror = \(error\) => \{([\s\S]*?)\n    \};/
 );
 assert.ok(errorBody, 'component log EventSources should define an error handler');
 assert.ok(

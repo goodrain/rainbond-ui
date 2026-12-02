@@ -21,12 +21,17 @@ function createPage({ deferContainerLogs = false } = {}) {
   }).code;
   const sources = [];
   const timers = new Map();
+  const timerDelays = new Map();
+  let nextTimer = 1;
   const pending = [];
   const podRequests = [];
   let requests = 0;
   class EventSource {
     static CLOSED = 2;
-    constructor() { sources.push(this); }
+    constructor(url) { this.url = url; this.listeners = new Map(); sources.push(this); }
+    addEventListener(name, callback) { this.listeners.set(name, callback); }
+    removeEventListener(name, callback) { if (this.listeners.get(name) === callback) this.listeners.delete(name); }
+    heartbeat() { if (this.listeners.has('heartbeat')) this.listeners.get('heartbeat')({ data: 'alive' }); }
     close() { this.closed = true; }
   }
   const Status = ({ id }) => React.createElement('span', null, id);
@@ -49,7 +54,7 @@ function createPage({ deferContainerLogs = false } = {}) {
   const module = { exports: {} };
   new Function('module', 'exports', 'require', 'EventSource', 'setTimeout', 'clearTimeout', 'console', code)(
     module, module.exports, importModule, EventSource,
-    callback => { const id = timers.size + 1; timers.set(id, callback); return id; }, id => timers.delete(id),
+    (callback, delay) => { const id = nextTimer++; timers.set(id, callback); timerDelays.set(id, delay); return id; }, id => { timers.delete(id); timerDelays.delete(id); },
     { error() {} }
   );
   const page = new module.exports.default({
@@ -58,7 +63,7 @@ function createPage({ deferContainerLogs = false } = {}) {
   });
   page.setState = (next, callback) => { page.state = { ...page.state, ...(typeof next === 'function' ? next(page.state) : next) }; if (callback) callback(); };
   page.state.instances = [{ pod_name: 'pod-a' }, { pod_name: 'pod-b' }];
-  return { page, sources, timers, pending, podRequests, requests: () => requests,
+  return { page, sources, timers, timerDelays, pending, podRequests, requests: () => requests,
     header: () => renderToStaticMarkup(page.render().props.children[0]) };
 }
 
@@ -285,4 +290,61 @@ test('restarting while a batch is pending cannot append the buffered line twice'
   });
   f.page.processBatchMessages();
   assert.deepEqual(f.page.state.logs, [raw]);
+});
+
+test('stalled observable heartbeats recreate only the affected pod and retain replay history', () => {
+ const f=createPage();
+ const oldLine='2026-12-02T00:00:00.000000001Z previous output';
+ const newLine='2026-12-02T00:00:01.000000001Z recovered output';
+ f.page.initializeEventSources(f.page.state.instances,100);
+ f.sources.forEach(source=>{source.onopen();source.heartbeat();});
+ f.sources[0].onmessage({data:oldLine});f.page.processBatchMessages();
+ const timeoutId=[...f.timerDelays].filter(([,delay])=>delay===45000).at(-1)[0];
+ const stalledTimeout=f.timers.get(timeoutId);
+ stalledTimeout();
+ assert.equal(f.sources.length,3);
+ assert.ok(f.sources[0].closed);
+ assert.ok(!f.sources[1].closed);
+ assert.match(f.header(),/tab.log.reconnecting/);
+ f.sources[2].onopen();f.sources[2].heartbeat();
+ f.sources[2].onmessage({data:oldLine});f.sources[2].onmessage({data:newLine});
+ f.page.processBatchMessages();
+ assert.deepEqual(f.page.state.logs,[oldLine,newLine]);
+ assert.match(f.header(),/tab.log.streaming/);
+ f.page.componentWillUnmount();assert.equal(f.timers.size,0);
+});
+
+test('heartbeats and replayed logs renew liveness but cannot append heartbeat content', () => {
+ const f=createPage();f.page.state.instances=[{pod_name:'pod-a'}];
+ f.page.initializeEventSources(f.page.state.instances,100);const source=f.sources[0];source.onopen();
+ assert.match(source.url,/heartbeat=event/);
+ source.heartbeat();const oldTimeout=[...f.timers.values()][0];
+ source.heartbeat();oldTimeout();assert.equal(f.sources.length,1);
+ assert.deepEqual(f.page.state.logs,[]);
+ source.onmessage({data:'a log'});f.page.processBatchMessages();
+ const beforeReplay=[...f.timers.values()].find(callback=>callback!==oldTimeout);
+ source.onopen();source.onmessage({data:'a log'});beforeReplay();
+ assert.equal(f.sources.length,1);assert.deepEqual(f.page.state.logs,['a log']);
+ f.page.handleStop();assert.equal(f.timers.size,0);assert.equal(source.listeners.size,0);
+});
+
+test('legacy streams do not gain an idle reconnect loop and paused watchdogs cannot reopen', () => {
+ const f=createPage();f.page.initializeEventSources([{pod_name:'pod-a'}],100);const source=f.sources[0];source.onopen();
+ assert.equal(f.timers.size,0);
+ source.heartbeat();const watchdog=[...f.timers.values()][0];
+ f.page.handleStop();watchdog();assert.equal(f.sources.length,1);assert.equal(f.timers.size,0);
+});
+
+test('recovery keeps retrying while the console is unavailable and cleans up on unmount', () => {
+ const f=createPage();f.page.state.instances=[{pod_name:'pod-a'}];
+ f.page.initializeEventSources(f.page.state.instances,100);f.sources[0].onopen();f.sources[0].heartbeat();
+ const expire=()=>{const id=[...f.timerDelays].find(([,delay])=>delay===45000)[0];f.timers.get(id)();};
+ expire();f.sources[1].readyState=2;f.sources[1].onerror();
+ assert.match(f.header(),/tab.log.reconnecting/);
+ expire();assert.equal(f.sources.length,3);assert.ok(f.sources[1].closed);
+ f.sources[2].onopen();f.sources[2].heartbeat();
+ assert.match(f.header(),/tab.log.streaming/);
+ const queued=[...f.timers.values()][0];const lateHeartbeat=f.sources[2].listeners.get('heartbeat');
+ f.page.componentWillUnmount();queued();lateHeartbeat();
+ assert.equal(f.sources.length,3);assert.equal(f.timers.size,0);assert.equal(f.sources[2].listeners.size,0);
 });
