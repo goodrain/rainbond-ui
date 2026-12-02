@@ -2,8 +2,14 @@ function errorData(error) {
   return (error && error.data) || (error && error.response && error.response.data) || {};
 }
 
-function isMissingResourceError(error) {
+function isMissingResourceError(error, resourceType) {
   const data = errorData(error);
+  if (resourceType === 'app') {
+    // Other resources (including the region or an API route) can also return 404.
+    return Number(data.code) === 21000 || [data.msg_show, data.msg].some(value =>
+      /^(?:当前)?应用不存在[!！。]?$|^(?:app|application) (?:not found|does not exist)$|^group does not exist$/i
+        .test(String(value || '').trim()));
+  }
   const status = Number(
     (error && error.status) ||
     (error && error.response && error.response.status) ||

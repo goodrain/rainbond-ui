@@ -163,7 +163,7 @@ export default class Overview extends Component {
     const { teamName, regionName, appID } = this.props.match.params;
     if (!this._isMounted || teamName !== globalUtil.getCurrTeamName() ||
         regionName !== globalUtil.getCurrRegionName() || String(appID) !== String(globalUtil.getAppID())) return;
-    if (isMissingResourceError(error)) {
+    if (isMissingResourceError(error, 'app')) {
       const { dispatch } = this.props;
       dispatch(
         routerRedux.replace(

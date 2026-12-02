@@ -571,9 +571,9 @@ export default {
         callback(response);
       }
     },
-    *getRuntimeBuildInfo({ payload, callback }, { call }) {
-      const response = yield call(getRuntimeBuildInfo, payload);
-      if (response && callback) {
+    *getRuntimeBuildInfo({ payload, callback, handleError, shouldApply }, { call }) {
+      const response = yield call(getRuntimeBuildInfo, payload, handleError, shouldApply);
+      if (response && callback && (!shouldApply || shouldApply())) {
         callback(response);
       }
     },
@@ -625,11 +625,11 @@ export default {
         callback(response);
       }
     },
-    *editRuntimeBuildInfo({ payload, callback, handleError, complete }, { call }) {
+    *editRuntimeBuildInfo({ payload, callback, handleError, complete, shouldApply }, { call }) {
       let response;
       try {
-        response = yield call(editRuntimeBuildInfo, payload, handleError);
-        if (response && callback) {
+        response = yield call(editRuntimeBuildInfo, payload, handleError, shouldApply);
+        if (response && callback && (!shouldApply || shouldApply())) {
           callback(response);
         }
       } finally {

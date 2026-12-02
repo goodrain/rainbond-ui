@@ -101,7 +101,8 @@ async function withApplication(verify, options = {}) {
         isCompanyAdmin: () => false },
       '../utils/cookie': { set() {} },
       '../utils/pulginUtils': { isInstallPlugin: () => false },
-      '../utils/error': { notifyAPIWarning: value => warnings.push(value) },
+      '../utils/error': { __esModule: true, default: error => warnings.push(error),
+        notifyAPIWarning: value => warnings.push(value) },
       '../utils/missingResourceHelpers': require('../utils/missingResourceHelpers'),
       '../../utils/missingResourceHelpers': require('../utils/missingResourceHelpers'),
       '../utils/teamOverviewBootstrap': require('../utils/teamOverviewBootstrap'),
@@ -442,7 +443,7 @@ test('owned pending application detail does not initialize dependent reads befor
 }, { holdDetail: true }));
 
 test('owned missing application never initializes status operator or upgrades', () => withApplication(async h => {
-  h.fail(h.details()[0], { code: 404, status: 404 }); await h.flush();
+  h.fail(h.details()[0], { response: { status: 404, data: { code: 404, msg: 'app not found', msg_show: '应用不存在' } } }); await h.flush();
   await h.mountPage();
   assert.equal(h.details().length, 1);
   assert.equal(initializationReads(h).length, 0);
@@ -569,7 +570,7 @@ test('a failed initial read is shared without an automatic retry and force recov
 }, { holdDetail: true }));
 
 test('missing application reports and redirects once for all three consumers', () => withApplication(async h => {
-  h.fail(h.details()[0], { code: 404, status: 404 }); await h.flush();
+  h.fail(h.details()[0], { response: { status: 404, data: { code: 404, msg: 'app not found', msg_show: '应用不存在' } } }); await h.flush();
   await h.mountPage();
   assert.equal(h.details().length, 1);
   assert.equal(h.actions.filter(action => /router\/(push|replace)$/.test(action.type)).length, 1);
@@ -619,7 +620,7 @@ for (const change of ['user', 'permissions', 'app']) {
       const fresh = { ...h.responseFor(current), bean: { ...h.responseFor(current).bean, group_name: 'fresh-generation' } };
       h.complete(current, fresh); await h.flush();
       const offset = h.writes.length, actions = h.actions.length;
-      if (failure) h.fail(oldRead, { code: 404, status: 404 });
+      if (failure) h.fail(oldRead, { response: { status: 404, data: { code: 404, msg: 'app not found', msg_show: '应用不存在' } } });
       else h.complete(oldRead, { ...h.responseFor(oldRead), bean: { ...h.responseFor(oldRead).bean, group_name: 'stale-generation' } });
       await h.flush();
       assert.equal(h.writes.length, offset, 'stale work must not even attempt setState');
@@ -640,7 +641,7 @@ test('old error delivered before parent componentDidUpdate cannot clear UI, warn
     if (observed || layout.props.currentUser.user_id !== 'user-b') return;
     observed = true;
     const writeOffset = h.writes.length, actionOffset = h.actions.length;
-    h.fail(oldRead, { code: 404, status: 404 });
+    h.fail(oldRead, { response: { status: 404, data: { code: 404, msg: 'app not found', msg_show: '应用不存在' } } });
     assert.equal(h.writes.length, writeOffset, 'stale owner callback must guard current props before parent didUpdate');
     assert.equal(h.actions.slice(actionOffset).some(action => /router\//.test(action.type)), false);
     assert.equal(h.warnings.length, 0);
@@ -671,7 +672,7 @@ test('same Layout warns once again after valid -> missing -> valid -> missing ap
   h.complete(h.details()[0]); await h.flush(); await h.mountPage();
   const layout = h.latest('TeamLayout');
   await h.navigate({ app: '36' });
-  h.fail(h.details()[1], { code: 404, status: 404 }); await h.flush();
+  h.fail(h.details()[1], { response: { status: 404, data: { code: 404, msg: 'app not found', msg_show: '应用不存在' } } }); await h.flush();
   assert.equal(h.warnings.length, 1);
   assert.equal(h.actions.filter(action => /router\/(push|replace)$/.test(action.type)).length, 1);
   await h.navigate({ app: '35' });
@@ -679,7 +680,7 @@ test('same Layout warns once again after valid -> missing -> valid -> missing ap
   assert.equal(h.latest('TeamLayout'), layout, 'test must keep the original Layout instance');
   assert.equal(layout.missingResourceRedirected, false);
   await h.navigate({ app: '36' });
-  h.fail(h.details()[3], { code: 404, status: 404 }); await h.flush();
+  h.fail(h.details()[3], { response: { status: 404, data: { code: 404, msg: 'app not found', msg_show: '应用不存在' } } }); await h.flush();
   assert.equal(h.warnings.length, 2);
   assert.equal(h.actions.filter(action => /router\/(push|replace)$/.test(action.type)).length, 2);
   assert.equal(h.details().length, 4);
@@ -695,6 +696,78 @@ test('non-Overview initial path retains the independent Layout detail request an
   assert.equal(h.details().length, 3);
   assert.equal(h.latest('app').state.currApp.ID, '36');
 }, { route: 'version' }));
+
+for (const changes of [{ app: '36' }, { team: 'other-team' }, { region: 'other-region' }, { route: 'version' }]) {
+  for (const failure of [false, true]) {
+    test(`configuration page ignores old ${failure ? 'failure' : 'success'} after ${Object.keys(changes)[0]} navigation`, () => withApplication(async h => {
+      const oldRead = h.details()[0];
+      await h.navigate(changes);
+      assert.equal(h.details().length, 2, 'each new context must validate its own application');
+      const current = h.details()[1];
+      h.complete(current); await h.flush();
+      const offset = h.writes.length, actionOffset = h.actions.length;
+      if (failure) h.fail(oldRead, { response: { status: 404, data: { code: 404, msg_show: '应用不存在' } } });
+      else h.complete(oldRead);
+      await h.flush();
+      assert.equal(h.writes.length, offset, 'obsolete callbacks must not even attempt setState');
+      assert.equal(h.actions.slice(actionOffset).some(action => action.type === 'application/saveGroupDetail' || /router\//.test(action.type)), false);
+      assert.equal(h.warnings.length, 0);
+      assert.deepEqual(h.store.getState().application.groupDetail, h.responseFor(current).bean);
+      assert.deepEqual(h.latest('TeamLayout').state.currentApp, h.responseFor(current).bean);
+    }, { route: 'configgroups/details/add', holdDetail: true }));
+  }
+}
+
+for (const failure of [false, true]) {
+  test(`configuration detail ${failure ? 'failure' : 'success'} after Layout unmount has no effects`, () => withApplication(async h => {
+    const oldRead = h.details()[0];
+    h.unmount();
+    const offset = h.writes.length, actionOffset = h.actions.length;
+    if (failure) h.fail(oldRead, { response: { status: 404, data: { msg_show: '应用不存在' } } });
+    else h.complete(oldRead);
+    await h.flush();
+    assert.equal(h.writes.length, offset);
+    assert.equal(h.actions.slice(actionOffset).some(action => action.type === 'application/saveGroupDetail' || /router\//.test(action.type)), false);
+    assert.equal(h.warnings.length, 0);
+  }, { route: 'configgroups/details/add', holdDetail: true }));
+}
+
+test('configuration leave and return starts a new detail request and ignores the earlier visit', () => withApplication(async h => {
+  const oldRead = h.details()[0];
+  await h.navigate({ app: '36' });
+  await h.navigate({ app: '35' });
+  assert.equal(h.details().length, 3);
+  h.complete(h.details()[2]); await h.flush();
+  const offset = h.writes.length;
+  h.fail(oldRead, { response: { status: 404, data: { msg_show: '应用不存在' } } }); await h.flush();
+  assert.equal(h.writes.length, offset);
+  assert.equal(h.warnings.length, 0);
+  assert.equal(h.actions.some(action => /router\//.test(action.type)), false);
+}, { route: 'configgroups/details/add', holdDetail: true }));
+
+for (const route of ['overview', 'configgroups/details/add']) {
+  test(`${route} ignores an old error after the browser URL changes before Router props`, () => withApplication(async h => {
+    const offset = h.writes.length, actionOffset = h.actions.length;
+    h.changeGlobalURL('36');
+    h.fail(h.details()[0], { response: { status: 404, data: { msg_show: '应用不存在' } } }); await h.flush();
+    assert.equal(h.writes.length, offset);
+    assert.equal(h.warnings.length, 0);
+    assert.equal(h.actions.slice(actionOffset).some(action => /router\//.test(action.type)), false);
+  }, { route, holdDetail: true }));
+
+  test(`${route} preserves unrelated 404 messages without an application-missing redirect`, () => withApplication(async h => {
+    const error = { response: { status: 404, data: { code: 404, msg_show: '数据中心资源不存在' } } };
+    h.fail(h.details()[0], error); await h.flush();
+    assert.deepEqual(h.warnings, [error]);
+    assert.equal(h.actions.some(action => /router\//.test(action.type)), false);
+  }, { route, holdDetail: true }));
+}
+
+test('configuration page still reports a genuinely missing current application', () => withApplication(async h => {
+  h.fail(h.details()[0], { response: { status: 404, data: { code: 404, msg_show: '应用不存在' } } }); await h.flush();
+  assert.equal(h.warnings.length, 1);
+  assert.equal(h.actions.filter(action => /router\/replace$/.test(action.type)).length, 1);
+}, { route: 'configgroups/details/add', holdDetail: true }));
 
 test('changing raw empty/false refresh values invalidates once without altering their existing query semantics', () => withApplication(async h => {
   await h.mountPage();
@@ -720,7 +793,7 @@ for (const change of ['permissions', 'region']) {
       if (observed || !changed) return;
       observed = true;
       const writeOffset = h.writes.length, actionOffset = h.actions.length;
-      h.fail(oldRead, { code: 404, status: 404 });
+      h.fail(oldRead, { response: { status: 404, data: { code: 404, msg: 'app not found', msg_show: '应用不存在' } } });
       assert.equal(h.writes.length, writeOffset);
       assert.equal(h.actions.slice(actionOffset).some(action => /router\//.test(action.type)), false);
       assert.equal(h.warnings.length, 0);
@@ -785,10 +858,10 @@ test('old component-list 404 cannot redirect after Overview unmount while the mo
   const oldRead = h.actions.find(action => action.type === 'application/fetchApps');
   await h.navigate({ app: '36' });
   const currentRead = h.actions.filter(action => action.type === 'application/fetchApps').at(-1);
-  currentRead.handleError({ code: 404, status: 404 });
+  currentRead.handleError({ response: { status: 404, data: { code: 404, msg: 'app not found', msg_show: '应用不存在' } } });
   assert.equal(h.actions.filter(action => /router\/(push|replace)$/.test(action.type)).length, 1);
   const offset = h.actions.length, warningOffset = h.warnings.length;
-  oldRead.handleError({ code: 404, status: 404 }); await h.flush();
+  oldRead.handleError({ response: { status: 404, data: { code: 404, msg: 'app not found', msg_show: '应用不存在' } } }); await h.flush();
   assert.equal(h.actions.slice(offset).some(action => /router\/(push|replace)$/.test(action.type)), false,
     'stale list error must not redirect the replacement page');
   assert.equal(h.warnings.length, warningOffset);
@@ -808,7 +881,7 @@ test('component-list callbacks from an earlier scope cannot change the same moun
   await h.flush();
   const offset = h.writes.length, actionOffset = h.actions.length;
   oldRead.callback({ status_code: 200, list: [{ service_alias: 'old-principal-component' }] });
-  oldRead.handleError({ code: 404, status: 404 }); await h.flush();
+  oldRead.handleError({ response: { status: 404, data: { code: 404, msg: 'app not found', msg_show: '应用不存在' } } }); await h.flush();
   assert.equal(h.writes.slice(offset).some(write => write.instance === overview), false);
   assert.equal(h.actions.slice(actionOffset).some(action => /router\/(push|replace)$/.test(action.type)), false);
   assert.deepEqual(overview.state.apps, [{ service_alias: 'new-principal-component' }]);
@@ -844,7 +917,7 @@ test('an exiting mounted Overview with old props cannot apply old callbacks afte
   assert.equal(overview._isMounted, true);
   const writeOffset = h.writes.length, actionOffset = h.actions.length;
   oldRead.callback({ status_code: 200, list: [{ service_alias: 'exiting-35' }] });
-  oldRead.handleError({ code: 404, status: 404 }); await h.flush();
+  oldRead.handleError({ response: { status: 404, data: { code: 404, msg: 'app not found', msg_show: '应用不存在' } } }); await h.flush();
   assert.equal(h.writes.slice(writeOffset).some(write => write.instance === overview), false);
   assert.equal(h.actions.slice(actionOffset).some(action => /router\/(push|replace)$/.test(action.type)), false);
   assert.equal(h.warnings.length, 0);

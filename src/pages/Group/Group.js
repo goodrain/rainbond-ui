@@ -313,7 +313,7 @@ export default class Index extends PureComponent {
         if (!componentTimer) {
           return null;
         }
-        if (isMissingResourceError(res)) {
+        if (isMissingResourceError(res, 'app')) {
           dispatch(
             routerRedux.replace(
               `/team/${globalUtil.getCurrTeamName()}/region/${globalUtil.getCurrRegionName()}/index`
