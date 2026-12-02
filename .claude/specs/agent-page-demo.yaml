@@ -1,0 +1,49 @@
+meta:
+  name: agent-page-demo
+  version: '1.0'
+  branch: rainbond-agent-dev
+  design_doc: docs/plans/2026-12-02-agent-page-demo-design.md
+  workspace: original local checkouts only; user forbids worktrees
+contract:
+  export: agentApp
+  protocolVersion: 1
+  mount: 'mount(container, { context, bridge }) -> { update(nextOptions), unmount() }'
+  context: 'user, enterpriseId, teamName, regionName, appId, locale, theme.primaryColor, initialDraft'
+  bridge: 'actions.back(), actions.openSettings(), api.getCurrentUser() -> Promise<plain user>'
+  transport: existing installed plugin static main.js; no chat/SSE requests
+sprints:
+  - id: sprint-1
+    name: Independent Agent demo
+    commits:
+      - id: plugin
+        message: 'feat: add isolated React 18 agent chat demo to plugin bundle'
+        tasks: [plugin-demo]
+      - id: host
+        message: 'feat: open agent demo in a standalone plugin page'
+        tasks: [host-page]
+    tasks:
+      - id: plugin-demo
+        status: pending
+        repo: /Users/guox/Desktop/Project/rainbond-agent-ui
+        requirements:
+          - 'React 18.3.1, Ant Design X 2.10.0, compatible Antd 6, isolated child dependencies'
+          - 'Preserve plugin named export and installation metadata; add agentApp to the same AMD main.js'
+          - 'Separate package chat-demo with bundled React, scoped styles and popup containers'
+          - 'Sample-room layout, local conversations, immediate canned responses, no real chat network calls'
+          - 'Idempotent cleanup, repeated mount, context updates; build and packaging documentation'
+        acceptance:
+          - 'npm run build succeeds; old management exports and new agentApp exist'
+          - 'browser interaction and AMD lifecycle validation'
+      - id: host-page
+        status: pending
+        repo: /Users/guox/Desktop/Project/rainbond-ui
+        requirements:
+          - 'Authenticated /agent/:regionName route outside existing main/sidebar layout'
+          - 'Replace existing sidebar entry with navigation; disable default AgentRootShell'
+          - 'Use existing installation identity, access endpoint, enabled status and real plugin name'
+          - 'No model-key prerequisite for this local demo'
+          - 'Dedicated SystemJS lifecycle loader with exact amd metadata, version check, retry and stale-load prevention'
+          - 'Allowlisted context/bridge; handle unmount, changed region and user; Chinese/English text'
+        acceptance:
+          - 'yarn build succeeds; relevant behavior checks pass'
+          - 'missing/disabled/legacy/error/denied states remain useful; no backend chat or SSE calls'
