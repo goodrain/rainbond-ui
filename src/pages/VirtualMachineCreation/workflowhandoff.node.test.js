@@ -67,6 +67,7 @@ function workflowHarness(extra = {}) {
   vm.runInNewContext(code, {
     exports,
     require(name) {
+    if (name.endsWith('/vmCreationEntry')) return require('../Create/vmCreationEntry');
     if (name.endsWith('/vmCreationStorage')) return require('../../utils/vmCreationStorage');
     if (name.endsWith('/vmLoginCredentials')) return require('../../utils/vmLoginCredentials');
       if (name === 'react') return React;
@@ -105,6 +106,7 @@ function chooserFunction(name, dependencies) {
     normalizeVmOperatingSystem: quickStart.normalizeVmOperatingSystem,
     vmMountedRef: { current: true }, vmScopeMatches: () => true,
     vmSourceScopeRef: scopeRef, vmScopeForRender: scopeRef.current,
+    PluginUtils: { isInstallPlugin: () => true }, pluginsList: [{ name: 'rainbond-vm' }],
     vmWorkflowActive: true,
     clearVmWorkflow: () => {
       dependencies.vmFormRef?.current?.clearSshFields();

@@ -20,7 +20,6 @@ import ImageNameForm from '../ImageNameForm';
 import ImageComposeForm from '../ImageComposeForm';
 import ImageVirtualMachineForm from '../ImageVirtualMachineForm';
 import { VmCreateWorkflow } from '../../pages/VirtualMachineCreation/Workflow';
-import VmTargetApplication from '../../pages/Create/virtual-machine';
 import { normalizeVmTargetGroupId } from '../../pages/Create/vmCreationEntry';
 import { isLinuxQcow2QuickStart, normalizeVmOperatingSystem } from '../../utils/vmQuickStart';
 import { assertNoVmPasswordPayload, getVmLoginMethod } from '../../utils/vmLoginCredentials';
@@ -136,8 +135,7 @@ const LocalInstallFormWrapper = Form.create()(
 
 const GUIDE_EXAMPLE_IMAGE = 'registry.cn-hangzhou.aliyuncs.com/goodrain/nginx:1.26';
 
-const CreateComponentModal = ({ visible, onCancel, dispatch, currentEnterprise, rainbondInfo, currentUser, groups, pluginsList, agentVisible, currentView: initialView, initialVmForm = false, initialVmSource = 'url', initialMarketApp }) => {
-  const [vmTargetOpen, setVmTargetOpen] = useState(false);
+const CreateComponentModal = ({ visible, onCancel, dispatch, currentEnterprise, rainbondInfo, currentUser, groups, pluginsList, pluginsLoaded = true, agentVisible, currentView: initialView, initialVmForm = false, initialVmSource = 'url', initialMarketApp }) => {
   const [currentView, setCurrentView] = useState('main'); // 'main', 'market', 'image', 'code', 'yaml', 'form', 'imageRepo', 'marketStore', 'localMarket', 'marketInstall', 'localMarketInstall'
   const [exampleImagePresetActive, setExampleImagePresetActive] = useState(false);
   const [hasInitialized, setHasInitialized] = useState(false); // 标记是否已经初始化过
@@ -253,7 +251,7 @@ const CreateComponentModal = ({ visible, onCancel, dispatch, currentEnterprise, 
   const currentVmScope = () => ({
     team: globalUtil.getCurrTeamName(),
     region: globalUtil.getCurrRegionName(),
-    application: globalUtil.getAppID()
+    application: String(globalUtil.getAppID() || '')
   });
   const vmScopeMatches = () => {
     const current = currentVmScope();
@@ -261,8 +259,9 @@ const CreateComponentModal = ({ visible, onCancel, dispatch, currentEnterprise, 
     return !!captured && ['team', 'region', 'application'].every(key => current[key] === captured[key]);
   };
   const openVmForm = () => {
-    if (!normalizeVmTargetGroupId(globalUtil.getAppID())) {
-      setVmTargetOpen(true);
+    const application = globalUtil.getAppID();
+    if (application && !normalizeVmTargetGroupId(application)) {
+      message.warning(formatMessage({ id: 'vmCreation.targetApplicationInvalid' }));
       return;
     }
     vmSourceScopeRef.current = currentVmScope();
@@ -271,7 +270,6 @@ const CreateComponentModal = ({ visible, onCancel, dispatch, currentEnterprise, 
   };
   const clearVmWorkflow = () => {
     vmFormRef.current?.clearSshFields();
-    setVmTargetOpen(false);
     vmSourceScopeRef.current = null;
     setVmHardwareOpen(false);
     setVmSourceSummary(null);
@@ -1895,7 +1893,8 @@ const CreateComponentModal = ({ visible, onCancel, dispatch, currentEnterprise, 
       // 只在首次打开弹窗时处理 initialView
       if (!hasInitialized) {
         if (initialVmForm) {
-          openVmForm();
+          if (!pluginsLoaded) return;
+          handleVmEntryClick();
         } else if (initialView) {
           // 根据 initialView 设置对应的视图
           setCurrentView(initialView);
@@ -1983,7 +1982,7 @@ const CreateComponentModal = ({ visible, onCancel, dispatch, currentEnterprise, 
       setHasInitialized(false); // 重置初始化标志
       resetLlmSelectorState();
     }
-  }, [visible, initialView, hasInitialized]);
+  }, [visible, initialView, initialVmForm, pluginsLoaded, hasInitialized]);
 
   const handleDatabaseEntryClick = () => {
     const hasDatabasePlugin = PluginUtils.isInstallPlugin(pluginsList, 'rainbond-databases');
@@ -2120,6 +2119,13 @@ const CreateComponentModal = ({ visible, onCancel, dispatch, currentEnterprise, 
   const collectVmSourcePayload = callback => {
     const captured = vmSourceScopeRef.current;
     if (!vmMountedRef.current || !vmScopeMatches() || !vmFormRef.current) {
+      callback(null);
+      return;
+    }
+    if (!PluginUtils.isInstallPlugin(pluginsList, 'rainbond-vm')) {
+      vmFormRef.current.clearSshFields();
+      setVmHardwareOpen(false);
+      message.warning(formatMessage({ id: 'componentOverview.body.CreateComponentModal.vm_contact_admin_title' }));
       callback(null);
       return;
     }
@@ -3066,7 +3072,7 @@ const CreateComponentModal = ({ visible, onCancel, dispatch, currentEnterprise, 
             {getTitle()}
           </div>
         }
-        visible={visible && !vmTargetOpen && !vmHardwareOpen && (!vmSourceScopeRef.current || vmScopeMatches())}
+        visible={visible && !vmHardwareOpen && (!vmSourceScopeRef.current || vmScopeMatches())}
         onCancel={handleClose}
         footer={getModalFooter()}
         width={
@@ -3390,12 +3396,6 @@ const CreateComponentModal = ({ visible, onCancel, dispatch, currentEnterprise, 
           </>
         )}
       </Modal>
-      {visible && vmTargetOpen && <VmTargetApplication currentEnterprise={currentEnterprise} sourceType={initialVmSource}
-        onCancel={() => setVmTargetOpen(false)}
-        onSelectTarget={destination => {
-          handleClose();
-          dispatch(routerRedux.push(destination));
-        }} />}
       {visible && vmScopeMatches() && vmSourceSummary && (
         <Modal title={vmText('createTitle')} visible={vmHardwareOpen} width={960} footer={null}
           onCancel={handleClose} maskClosable={false}>
@@ -3638,6 +3638,7 @@ const CreateComponentModal = ({ visible, onCancel, dispatch, currentEnterprise, 
 export default connect(({ global, teamControl, user, enterprise, agent }) => ({
   groups: global.groups,
   pluginsList: teamControl.pluginsList,
+  pluginsLoaded: teamControl.pluginsLoaded,
   rainbondInfo: global.rainbondInfo,
   currentEnterprise: enterprise.currentEnterprise || global.enterprise,
   currentUser: user.currentUser,

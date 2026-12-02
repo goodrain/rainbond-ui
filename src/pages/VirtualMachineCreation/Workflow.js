@@ -3,6 +3,8 @@ import { Alert, Button, Descriptions, Empty, Select, Spin, Steps, message } from
 import { connect } from 'dva';
 import { routerRedux } from 'dva/router';
 import globalUtil from '@/utils/global';
+import roleUtil from '@/utils/newRole';
+import { normalizeVmTargetGroupId, vmCreationEntryPermissions } from '../Create/vmCreationEntry';
 import { isLinuxQcow2QuickStart } from '@/utils/vmQuickStart';
 import { assertNoVmPasswordPayload, resolveVmPasswordReaderOptions } from '@/utils/vmLoginCredentials';
 import { normalizeStorageChoice } from '../../utils/vmCreationStorage';
@@ -14,11 +16,11 @@ function identity(props) {
   return {
     team: props.teamName || globalUtil.getCurrTeamName(),
     region: props.regionName || globalUtil.getCurrRegionName(),
-    application: props.groupId || globalUtil.getAppID()
+    application: String(props.groupId || globalUtil.getAppID() || '')
   };
 }
 
-@connect()
+@connect(({ teamControl }) => ({ currentTeamPermissionsInfo: teamControl.currentTeamPermissionsInfo }))
 export class VmCreateWorkflow extends PureComponent {
   state = { quickStart: null, quickStartSubmitting: false, selectedStorage: '', creationStorage: { status: 'loading', options: [] } };
   mounted = false;
@@ -26,6 +28,8 @@ export class VmCreateWorkflow extends PureComponent {
   sourceCollectionInFlight = false;
   credentialsCleared = false;
   storageReadGeneration = 0;
+  creationAttempt = null;
+  createdApplication = null;
 
   componentDidMount() {
     this.mounted = true;
@@ -38,18 +42,31 @@ export class VmCreateWorkflow extends PureComponent {
   componentWillUnmount() {
     this.mounted = false;
     this.storageReadGeneration += 1;
+    this.creationAttempt = null;
+    this.sourceCollectionInFlight = false;
+    this.createdApplication = null;
     if (this.props.clearSourceCredentials) this.props.clearSourceCredentials();
   }
+
+  isCurrentContext = context => {
+    const current = identity(this.props);
+    return this.mounted && (!this.props.isSourceScopeCurrent || this.props.isSourceScopeCurrent()) &&
+      context.team === current.team && context.region === current.region && context.application === current.application &&
+      context.team === globalUtil.getCurrTeamName() && context.region === globalUtil.getCurrRegionName() &&
+      context.application === String(globalUtil.getAppID() || '');
+  };
+
+  canCreateApplication = () => vmCreationEntryPermissions(
+    roleUtil, this.props.currentTeamPermissionsInfo?.team, ''
+  ).canCreateApplication;
 
   loadCreationStorage = (refreshCapability = false) => {
     if (this.state.quickStartSubmitting || this.state.quickStart?.serviceAlias) return;
     const context = identity(this.props);
     const source = this.props.sourceSummary;
     const generation = ++this.storageReadGeneration;
-    const isActive = () => this.mounted && generation === this.storageReadGeneration && source === this.props.sourceSummary &&
-      (!this.props.isSourceScopeCurrent || this.props.isSourceScopeCurrent()) &&
-      context.team === globalUtil.getCurrTeamName() && context.region === globalUtil.getCurrRegionName() &&
-      String(context.application) === String(globalUtil.getAppID());
+    const isActive = () => generation === this.storageReadGeneration && source === this.props.sourceSummary &&
+      this.isCurrentContext(context);
     const preserve = refreshCapability === true && this.state.creationStorage.status === 'ready';
     this.setState({ creationStorage: preserve
       ? { ...this.state.creationStorage, capabilityRefreshing: true }
@@ -83,59 +100,116 @@ export class VmCreateWorkflow extends PureComponent {
 
   refreshSnapshotCapability = () => this.loadCreationStorage(true);
 
+  creationStorageError = values => {
+    if (!this.props.sourceSummary) return '';
+    const storage = this.state.creationStorage;
+    if (storage.status === 'ready') return storage.options.some(option => option.value === values.disk_volume_type)
+      ? '' : 'storageRequired';
+    return storage.status === 'deferred' ? '' : 'creationStorageFailed';
+  };
+
   create = values => {
     if (this.quickStartInFlight || this.sourceCollectionInFlight) return;
-    if (this.props.sourceSummary) {
-      const storage = this.state.creationStorage;
-      if ((storage.status === 'ready' && !storage.options.some(option => option.value === values.disk_volume_type)) ||
-        !['ready', 'deferred'].includes(storage.status)) {
-        message.warning(t(storage.status === 'ready' ? 'storageRequired' : 'creationStorageFailed'));
-        return;
-      }
-    }
+    const context = identity(this.props);
+    if (!this.isCurrentContext(context)) return;
+    const storageError = this.creationStorageError(values);
+    if (storageError) { message.warning(t(storageError)); return; }
     if (!this.props.collectSourcePayload) {
       message.warning(t('nativeSourceRequired'));
       return;
     }
+    const attempt = { context, source: this.props.sourceSummary, collected: false };
+    this.creationAttempt = attempt;
     this.sourceCollectionInFlight = true;
     this.setState({ quickStartSubmitting: true });
-    this.props.collectSourcePayload((source, requestOptions = {}) => {
+    const current = () => this.creationAttempt === attempt && this.isCurrentContext(context) &&
+      attempt.source === this.props.sourceSummary;
+    const finish = error => {
+      if (this.creationAttempt !== attempt) return;
+      this.creationAttempt = null;
       this.sourceCollectionInFlight = false;
-      if (!this.mounted) return;
-      if (!source) {
+      if (this.isCurrentContext(context) && attempt.source === this.props.sourceSummary) {
         this.setState({ quickStartSubmitting: false });
+        if (error) message.warning(t(error));
+      }
+    };
+    const collect = (source, requestOptions = {}) => {
+      if (!current()) { finish(); return; }
+      if (attempt.collected) return;
+      attempt.collected = true;
+      if (!source) { finish(); return; }
+      const storageError = this.creationStorageError(values);
+      if (storageError) { finish(storageError); return; }
+      try { assertNoVmPasswordPayload(source); } catch (_) { finish('loginPasswordUnavailable'); return; }
+      const fixedGroup = normalizeVmTargetGroupId(context.application);
+      const sourceGroup = normalizeVmTargetGroupId(source.group_id);
+      const hasSourceGroup = source.group_id !== undefined && source.group_id !== null && source.group_id !== '';
+      if ((context.application && !fixedGroup) ||
+          (hasSourceGroup && (!fixedGroup || sourceGroup !== fixedGroup))) {
+        finish('targetApplicationInvalid');
         return;
       }
-      const context = identity(this.props);
-      let boundOptions;
+      const start = groupId => {
+        if (!current()) { finish(); return; }
+        const storageError = this.creationStorageError(values);
+        if (storageError) { finish(storageError); return; }
+        let boundOptions;
+        try { boundOptions = resolveVmPasswordReaderOptions(requestOptions, groupId); }
+        catch (_) { finish('loginPasswordUnavailable'); return; }
+        this.creationAttempt = null;
+        this.sourceCollectionInFlight = false;
+        this.runQuickStart({
+          ...source, team_name: context.team, group_id: groupId,
+          resources: { cpu: values.cpu, memory: values.memory, disk: values.disk },
+          ...(values.disk_volume_type ? { disk_volume_type: values.disk_volume_type } : {})
+        }, undefined, boundOptions);
+      };
+      if (fixedGroup) { start(fixedGroup); return; }
+      if (!this.canCreateApplication()) { finish('quickStartInvalidRequest'); return; }
+      const groupName = String(source.group_name || source.service_cname || '').trim();
+      const k8sApp = typeof source.k8s_app === 'string' ? source.k8s_app.trim() : '';
+      if (!groupName || !/^[a-z]([-a-z0-9]*[a-z0-9])?$/.test(k8sApp)) {
+        finish('quickStartInvalidRequest');
+        return;
+      }
+      const previous = this.createdApplication;
+      if (previous && previous.context.team === context.team && previous.context.region === context.region &&
+          previous.context.application === context.application && previous.groupName === groupName && previous.k8sApp === k8sApp) {
+        start(previous.groupId);
+        return;
+      }
       try {
-        assertNoVmPasswordPayload(source);
-        boundOptions = resolveVmPasswordReaderOptions(requestOptions, source.group_id || context.application);
-      } catch (_) {
-        this.setState({ quickStartSubmitting: false });
-        message.warning(t('loginPasswordUnavailable'));
-        return;
-      }
-      this.runQuickStart({
-        ...source,
-        team_name: context.team,
-        group_id: source.group_id || context.application,
-        resources: { cpu: values.cpu, memory: values.memory, disk: values.disk },
-        ...(values.disk_volume_type ? { disk_volume_type: values.disk_volume_type } : {})
-      }, undefined, boundOptions);
-    });
+        const request = this.props.dispatch({
+          type: 'application/addGroup',
+          payload: { team_name: context.team, region_name: context.region,
+            group_name: groupName, k8s_app: k8sApp, note: '' },
+          callback: group => {
+            if (!current()) { finish(); return; }
+            if (!this.canCreateApplication()) { finish('quickStartInvalidRequest'); return; }
+            const groupId = normalizeVmTargetGroupId(group?.group_id);
+            if (!groupId) { finish('quickStartCreateFailed'); return; }
+            // Retain only the confirmed application identity, never source data or credentials.
+            this.createdApplication = { context, groupName, k8sApp, groupId };
+            start(groupId);
+          },
+          handleError: () => finish('quickStartCreateFailed')
+        });
+        if (request && request.then) request.then(() => {
+          if (current()) finish('quickStartCreateFailed');
+        }, () => finish('quickStartCreateFailed'));
+      } catch (_) { finish('quickStartCreateFailed'); }
+    };
+    try { this.props.collectSourcePayload(collect); }
+    catch (_) { finish('quickStartInvalidRequest'); }
   };
 
   runQuickStart = (payload, resume, requestOptions = {}) => {
     if (this.quickStartInFlight) return;
     try { assertNoVmPasswordPayload(payload); } catch (_) { return; }
-    this.quickStartInFlight = true;
     const context = identity(this.props);
-    const isActive = () => this.mounted &&
-      (!this.props.isSourceScopeCurrent || this.props.isSourceScopeCurrent()) &&
-      context.team === globalUtil.getCurrTeamName() &&
-      context.region === globalUtil.getCurrRegionName() &&
-      String(context.application) === String(globalUtil.getAppID());
+    if (!this.isCurrentContext(context)) return;
+    this.quickStartInFlight = true;
+    const isActive = () => this.isCurrentContext(context);
     this.setState({
       quickStartSubmitting: true,
       ...(payload.disk_volume_type ? { selectedStorage: payload.disk_volume_type } : {}),
@@ -182,7 +256,11 @@ export class VmCreateWorkflow extends PureComponent {
 
   retryQuickStart = () => {
     const { quickStart, selectedStorage } = this.state;
-    if (!quickStart?.serviceAlias) return;
+    if (!quickStart || this.state.quickStartSubmitting) return;
+    if (!quickStart.serviceAlias) {
+      this.create({ ...quickStart.resources, ...(selectedStorage ? { disk_volume_type: selectedStorage } : {}) });
+      return;
+    }
     this.runQuickStart({
       team_name: identity(this.props).team,
       group_id: quickStart.groupId,
@@ -231,7 +309,7 @@ export class VmCreateWorkflow extends PureComponent {
       <div className={`${styles.actions} ${styles.spaced}`}>
         <Button disabled={loading} onClick={this.props.onCancel}>{t('backToApplication')}</Button>
         {result.serviceAlias && <Button disabled={loading} onClick={this.openQuickStartComponent}>{t('quickStartOpenComponent')}</Button>}
-        {!loading && result.serviceAlias && result.status !== 'submitted' && <Button type="primary"
+        {!loading && result.status !== 'submitted' && <Button type="primary"
           disabled={storageRequired && !selectedStorage} onClick={this.retryQuickStart}>
           {t(storageRequired ? 'quickStartContinue' : 'quickStartRetry')}
         </Button>}
