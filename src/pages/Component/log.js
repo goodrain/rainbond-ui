@@ -21,6 +21,7 @@ import PulginUtiles from '../../utils/pulginUtils'
 
 
 const { Option } = Select;
+const LOG_HEARTBEAT_TIMEOUT = 45000;
 
 @connect(
   ({ user, teamControl, kubeblocks }) => ({
@@ -56,6 +57,8 @@ export default class Index extends PureComponent {
     };
     this.eventSources = {};
     this.streamStates = {};
+    this.heartbeatTimers = {};
+    this.heartbeatListeners = {};
     this.runtimeLogReplayBudgets = {};
     this.recentRuntimeLogMessages = [];
     this.messageBuffer = [];
@@ -129,60 +132,93 @@ export default class Index extends PureComponent {
 
   initializeEventSources(pods, lines) {
     this.closeAllEventSources();
-    const { appAlias, regionName, teamName } = this.props;
     pods.forEach(pod => {
-      if (pod.pod_name) {
-        const podName = pod.pod_name;
-        const url = `/console/sse/v2/tenants/${teamName}/services/${appAlias}/pods/${podName}/logs?region_name=${regionName}&lines=${lines}`;
-        const eventSource = new EventSource(url, { withCredentials: true });
-        this.eventSources[podName] = eventSource;
-        this.streamStates[podName] = 'connecting';
-        eventSource.onopen = () => {
-          if (this.eventSources[podName] !== eventSource) {
-            return;
-          }
-          this.streamStates[podName] = 'streaming';
-          this.updateStreamStatus();
-          this.runtimeLogReplayBudgets[podName] = buildRuntimeLogReplayBudget(
-            this.recentRuntimeLogMessages,
-            podName,
-            lines
-          );
-        };
-        eventSource.onmessage = event => {
-          if (this.eventSources[podName] !== eventSource) {
-            return;
-          }
-          const newMessage = event.data;
-          if (
-            !shouldAppendRuntimeLogMessage(
-              newMessage,
-              this.runtimeLogReplayBudgets[podName]
-            )
-          ) {
-            return;
-          }
-          rememberRuntimeLogMessage(
-            this.recentRuntimeLogMessages,
-            podName,
-            newMessage,
-            this.MAX_LOGS
-          );
-          this.messageBuffer.push(newMessage);
-          this.debouncedBatchUpdate();
-        };
-        eventSource.onerror = (error) => {
-          if (this.eventSources[podName] !== eventSource) {
-            return;
-          }
-          this.streamStates[podName] = eventSource.readyState === EventSource.CLOSED
-            ? 'disconnected' : 'reconnecting';
-          this.updateStreamStatus();
-          console.error(`${podName} EventSource failed:`, error);
-        };
-      }
+      if (pod.pod_name) this.openPodLogStream(pod.pod_name, lines);
     });
     this.updateStreamStatus();
+  }
+
+  openPodLogStream(podName, lines, expectHeartbeat = false) {
+    if (this.unmounted || !this.state.started || this.state.pod_name) return;
+    const { appAlias, regionName, teamName } = this.props;
+    const url = `/console/sse/v2/tenants/${teamName}/services/${appAlias}/pods/${podName}/logs?region_name=${regionName}&lines=${lines}&heartbeat=event`;
+    const eventSource = new EventSource(url, { withCredentials: true });
+    this.eventSources[podName] = eventSource;
+    this.streamStates[podName] = expectHeartbeat ? 'reconnecting' : 'connecting';
+    let heartbeatEnabled = expectHeartbeat;
+    eventSource.onopen = () => {
+      if (this.eventSources[podName] !== eventSource) {
+        return;
+      }
+      if (heartbeatEnabled) this.armHeartbeatTimeout(podName, eventSource, lines);
+      this.streamStates[podName] = 'streaming';
+      this.updateStreamStatus();
+      this.runtimeLogReplayBudgets[podName] = buildRuntimeLogReplayBudget(
+        this.recentRuntimeLogMessages,
+        podName,
+        lines
+      );
+    };
+    eventSource.onmessage = event => {
+      if (this.eventSources[podName] !== eventSource) {
+        return;
+      }
+      if (heartbeatEnabled) this.armHeartbeatTimeout(podName, eventSource, lines);
+      const newMessage = event.data;
+      if (
+        !shouldAppendRuntimeLogMessage(
+          newMessage,
+          this.runtimeLogReplayBudgets[podName]
+        )
+      ) {
+        return;
+      }
+      rememberRuntimeLogMessage(
+        this.recentRuntimeLogMessages,
+        podName,
+        newMessage,
+        this.MAX_LOGS
+      );
+      this.messageBuffer.push(newMessage);
+      this.debouncedBatchUpdate();
+    };
+    eventSource.onerror = (error) => {
+      if (this.eventSources[podName] !== eventSource) {
+        return;
+      }
+      const retrying = heartbeatEnabled || eventSource.readyState !== EventSource.CLOSED;
+      if (!retrying) this.clearHeartbeatTimeout(podName);
+      this.streamStates[podName] = retrying ? 'reconnecting' : 'disconnected';
+      this.updateStreamStatus();
+      console.error(`${podName} EventSource failed:`, error);
+    };
+    const onHeartbeat = () => {
+      if (this.unmounted || this.eventSources[podName] !== eventSource) return;
+      heartbeatEnabled = true;
+      this.armHeartbeatTimeout(podName, eventSource, lines);
+    };
+    this.heartbeatListeners[podName] = onHeartbeat;
+    eventSource.addEventListener('heartbeat', onHeartbeat);
+    if (heartbeatEnabled) this.armHeartbeatTimeout(podName, eventSource, lines);
+    this.updateStreamStatus();
+  }
+
+  clearHeartbeatTimeout(podName) {
+    if (this.heartbeatTimers[podName]) {
+      clearTimeout(this.heartbeatTimers[podName]);
+      delete this.heartbeatTimers[podName];
+    }
+  }
+
+  armHeartbeatTimeout(podName, eventSource, lines) {
+    this.clearHeartbeatTimeout(podName);
+    const timer = setTimeout(() => {
+      if (this.unmounted || this.heartbeatTimers[podName] !== timer ||
+          this.eventSources[podName] !== eventSource || !this.state.started || this.state.pod_name) return;
+      this.closeEventSource(podName);
+      this.openPodLogStream(podName, lines, true);
+    }, LOG_HEARTBEAT_TIMEOUT);
+    this.heartbeatTimers[podName] = timer;
   }
 
   updateStreamStatus() {
@@ -199,14 +235,18 @@ export default class Index extends PureComponent {
   }
 
   closeEventSource(podsName) {
+    this.clearHeartbeatTimeout(podsName);
     const eventSource = this.eventSources[podsName];
     if (eventSource) {
+      const listener = this.heartbeatListeners[podsName];
+      if (listener) eventSource.removeEventListener('heartbeat', listener);
       eventSource.onopen = null;
       eventSource.onmessage = null;
       eventSource.onerror = null;
       eventSource.close();
       delete this.eventSources[podsName];
     }
+    delete this.heartbeatListeners[podsName];
     delete this.streamStates[podsName];
     delete this.runtimeLogReplayBudgets[podsName];
   }
