@@ -664,7 +664,7 @@ export default class Index extends PureComponent {
             fieldsValue.group_name || fieldsValue.service_cname;
           fieldsValue.k8s_app =
             fieldsValue.k8s_app ||
-            this.generateEnglishName(fieldsValue.group_name || fieldsValue.service_cname);
+            this.getDefaultApplicationEnglishName(fieldsValue);
         }
 
         let requestOptions;
@@ -1302,6 +1302,18 @@ export default class Index extends PureComponent {
         }
       }
     });
+  };
+
+  getDefaultApplicationEnglishName = values => {
+    const { group_name: groupName, service_cname: componentName, k8s_component_name: componentEnglish } = values;
+    const usesComponentName = !groupName || groupName === componentName;
+    if (usesComponentName && typeof componentEnglish === 'string' && componentEnglish.length <= 16 &&
+        /^[a-z]([-a-z0-9]*[a-z0-9])?$/.test(componentEnglish)) return componentEnglish;
+    const seed = usesComponentName ? componentName || componentEnglish : groupName;
+    let generated = pinyin(seed || 'app', { toneType: 'none' }).toLowerCase()
+      .replace(/[^a-z0-9-]+/g, '-').replace(/-+/g, '-').replace(/^-+|-+$/g, '');
+    if (!/^[a-z]/.test(generated)) generated = `app-${generated}`;
+    return generated.slice(0, 16).replace(/-+$/g, '') || 'app';
   };
 
   generateEnglishName = name => {
@@ -2027,11 +2039,11 @@ export default class Index extends PureComponent {
                 </Form.Item>
                 <Form.Item label={formatMessage({ id: 'teamAdd.create.form.k8s_app_name' })}>
                   {getFieldDecorator('k8s_app', {
-                    initialValue: this.generateEnglishName(
-                      form.getFieldValue('group_name') ||
-                        form.getFieldValue('service_cname') ||
-                        ''
-                    ),
+                    initialValue: this.getDefaultApplicationEnglishName({
+                      group_name: form.getFieldValue('group_name'),
+                      service_cname: form.getFieldValue('service_cname'),
+                      k8s_component_name: form.getFieldValue('k8s_component_name')
+                    }),
                     rules: [{ required: true, validator: this.handleValidateK8sName }]
                   })(<Input placeholder={formatMessage({ id: 'placeholder.appEngName' })} />)}
                 </Form.Item>
