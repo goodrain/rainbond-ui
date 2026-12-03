@@ -1,5 +1,6 @@
 /* eslint-disable no-unused-vars */
 /* eslint-disable no-unused-expressions */
+import { fileManagerRequest } from '../services/fileManager';
 import {
   addInnerEnvs,
   addInstanceList,
@@ -1448,6 +1449,14 @@ export default {
       const response = yield call(getListFiles, payload, handleError);
       if (response && callback) {
         callback(response);
+      }
+    },
+    *fileManager({ payload, callback, onError }, { call }) {
+      try {
+        const response = yield call(fileManagerRequest, payload);
+        if (callback) callback(response);
+      } catch (error) {
+        if (onError) onError(error);
       }
     },
     *getKubernetes({ payload, callback }, { call }) {

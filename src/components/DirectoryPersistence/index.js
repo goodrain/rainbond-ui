@@ -1,921 +1,291 @@
 import React, { Component } from 'react';
 import { connect } from 'dva';
-import {
-    Modal,
-    Button,
-    Tree,
-    Row,
-    Col,
-    Empty,
-    Tooltip,
-    Icon,
-    Upload,
-    Popconfirm,
-    Select,
-    Spin,
-    notification,
-    Menu,
-    Dropdown,
-    Input
-} from 'antd';
+import { Alert, Breadcrumb, Button, Checkbox, Icon, Input, Modal, Select, Table, Tooltip, notification } from 'antd';
 import { formatMessage } from '@/utils/intl';
-import globalUtil from '../../utils/global'
-import download from '@/utils/download';
-import apiconfig from '../../../config/api.config';
-import axios from 'axios';
-import SVG from './svg';
+import globalUtil from '../../utils/global';
 import styles from './index.less';
-import cookie from '@/utils/cookie';
 
-const { TreeNode, DirectoryTree } = Tree;
-@connect(
-    ({ appControl }) => ({
-        appDetail: appControl.appDetail,
-    })
-)
+const text = (key, values) => formatMessage({ id: `fileManager.${key}` }, values);
+const childPath = (root, relative) => `${root.replace(/\/+$/, '')}${relative ? `/${relative}` : ''}`;
+const sizeText = value => {
+  if (!value) return '0 B';
+  const units = ['B', 'KB', 'MB', 'GB'];
+  const index = Math.min(Math.floor(Math.log(value) / Math.log(1024)), 3);
+  return `${(value / (1024 ** index)).toFixed(index ? 1 : 0)} ${units[index]}`;
+};
 
-class Index extends Component {
-    constructor(props) {
-        super(props);
-        this.fileUploadRef = React.createRef();
-        this.state = {
-            treeData: [],
-            selectedKeys: [],
-            expandedKeys: [],
-            pathArr: [],
-            keyArr: [],
-            dowloadArr: [],
-            path: '',
-            podsList: [],
-            selectDefaultValue: '',
-            hostPath: this.props && this.props.hostPath,
-            selectLoading: false,
-            treeDataLoading: false,
-            loadedKeys: [],
-            userName: '',
-            showDataLoading: false,
-            nameSpace: '',
-            containerName: '',
-            uploading: false,
-            createFolderVisible: false,
-            folderName: '',
-            createFolderLoading: false
-        }
-    }
-    componentDidMount() {
-        this.fetchInstanceInfo()
-        this.fetchUserInfo()
-    }
-    // 获取用户信息
-    fetchUserInfo = () => {
-        this.props.dispatch({
-            type: 'user/fetchCurrent',
-            payload: {
-                team_name: globalUtil.getCurrTeamName()
-            },
-            callback: res => {
-                if (res) {
-                    this.setState({
-                        userName: res.bean.user_name
-                    })
-                }
-            },
-        });
-    }
-    // 获取podname
-    fetchInstanceInfo = () => {
-        const { dispatch } = this.props;
-        dispatch({
-            type: 'appControl/fetchPods',
-            payload: {
-                team_name: globalUtil.getCurrTeamName(),
-                app_alias: this.props.appAlias,
-            },
-            callback: res => {
-                if (res && res.list) {
-                    this.setState({
-                        podsList: res.list.new_pods,
-                        selectDefaultValue: res.list.new_pods && res.list.new_pods[0] && res.list.new_pods[0].pod_name,
-                        containerName: res.list.new_pods && res.list.new_pods[0] && res.list.new_pods[0].container[0] && res.list.new_pods[0].container[0].container_name,
-                        selectLoading: true
-                    }, () => {
-                        this.getListFiles()
-                    })
-                }
-            }
-        });
-    };
-    // 获取文件列表
-    getListFiles = (bool = false) => {
-        this.props.dispatch({
-            type: 'appControl/getListFiles',
-            payload: {
-                team_name: globalUtil.getCurrTeamName(),
-                group_id: this.props.appAlias,
-                region_name: globalUtil.getCurrRegionName(),
-                pod_name: this.state.selectDefaultValue,
-                host_path: this.state.hostPath,
-                container_name: this.state.containerName,
-                extend_method: this.props.appDetail && this.props.appDetail.service && this.props.appDetail.service.extend_method
-            },
-            callback: res => {
-                if (res && res.bean) {
-                    this.setState({
-                        nameSpace: res.bean.namespace
-                    })
-                }
-                if (res && res.list) {
-                    res.list.map((item, index) => {
-                        item.key = index,
-                            item.isLeaf = item.is_leaf
-                    })
-                    const downOruploadPath = `${window.location.protocol}${res.bean && res.bean.ws_url && res.bean.ws_url.substring(res.bean.ws_url.indexOf("/"))}`
-                    this.setState({
-                        treeData: res.list,
-                        showData: this.sortShowData(res.list),
-                        treeDataLoading: true,
-                        downOrUploadPath: downOruploadPath,
-                        showDataLoading: true
-                    })
-                }
-            },
-            handleError: res => {
-                if (res) {
-                    notification.error({ message: formatMessage({ id: 'componentOverview.body.DirectoryPersistence.error' }) });
-                    this.setState({
-                        showData: [],
-                        treeData: [],
-                        showDataLoading: true
-                    })
-                }
-            }
-        });
-    }
-    // 加载树图
-    onLoadData = treeNode =>
-        new Promise(resolve => {
-            if (treeNode.props.children) {
-                resolve();
-                return;
-            }
-            this.setState({
-                showDataLoading: false
-            })
-            setTimeout(() => {
-                this.props.dispatch({
-                    type: 'appControl/getListFiles',
-                    payload: {
-                        team_name: globalUtil.getCurrTeamName(),
-                        group_id: this.props.appAlias,
-                        region_name: globalUtil.getCurrRegionName(),
-                        pod_name: this.state.selectDefaultValue,
-                        container_name: this.state.containerName,
-                        host_path: `${this.state.hostPath}/${this.state.path}`,
-                        extend_method: this.props.appDetail && this.props.appDetail.service && this.props.appDetail.service.extend_method
-                    },
-                    callback: res => {
-                        if (res) {
-                            if (res.list && res.list.length == 0) {
-                                this.setState({
-                                    treeData: [...this.state.treeData],
-                                    showData: this.sortShowData(res.list),
-                                    showDataLoading: true
-                                });
-                                treeNode.props.dataRef.children = []
-                                resolve();
-                            } else {
-                                const arr = res.list
-                                arr.map((item, index) => {
-                                    item.key = `${treeNode.props.eventKey}-${index}`
-                                    item.isLeaf = item.is_leaf
-                                })
-                                treeNode.props.dataRef.children = arr
-                                this.setState({
-                                    treeData: [...this.state.treeData],
-                                    showData: this.sortShowData(res.list),
-                                    showDataLoading: true
-                                });
-                                resolve();
-                            }
-                        }
-                    }
-                });
-            }, 100)
-        });
-    // 渲染函数
-    renderTreeNodes = data =>
-        data && data.map((item, index) => {
-            if (item.isLeaf) {
-                return (
-                    <TreeNode title={item.title} key={item.key} dataRef={item} >
-                        {this.renderTreeNodes(item.children)}
-                    </TreeNode>
-                );
-            }
-            return null;
-        });
-    //选择树节点 
-    onSelect = (selectedKeys, info) => {
-        // 选择为空时直接return
-        if (selectedKeys && selectedKeys.length == 0) {
-            return null
-        }
-        if (info) {
-            const { selectedNodes } = info
-            const { props } = selectedNodes[0]
-            const { dataRef } = props
-            this.setState({
-                selectedKeys: selectedKeys,
-                expandedKeys: this.state.expandedKeys.includes(selectedKeys[0]) ? [...this.state.expandedKeys] : [...this.state.expandedKeys, ...selectedKeys],
-                showData: this.sortShowData(dataRef.children) || this.sortShowData(this.state.showData),
-                dowloadArr: [],
-                pathArr: [],
-                path: ''
-            }, () => {
-                this.getPath()
-            })
-        } else {
-            this.setState({
-                selectedKeys: selectedKeys,
-                expandedKeys: this.state.expandedKeys.includes(selectedKeys[0]) ? [...this.state.expandedKeys] : [...this.state.expandedKeys, ...selectedKeys],
-                dowloadArr: [],
-                pathArr: [],
-                path: ''
-            }, () => {
-                this.getPath()
-            })
-        }
-    }
-    onLoad = (loadedKeys) => {
-        this.setState({
-            loadedKeys: loadedKeys
-        })
-    }
-    // 展开树图
-    onExpand = (expandedKeys, info) => {
-        let newLoadKeys = this.state.loadedKeys
-        if (this.state.expandedKeys.length > expandedKeys.length) {
-            //  当是收起的时候，把这个收起的节点从loadedKeys中移除
-            newLoadKeys = this.state.loadedKeys.filter((i) => expandedKeys.includes(i))
-        }
-        this.setState({
-            expandedKeys: expandedKeys,
-            selectedKeys: [`${info.node.props.dataRef.key}`],
-            showData: this.sortShowData(info.node.props.dataRef.children),
-            loadedKeys: newLoadKeys
-        }, () => {
-            this.getPath()
-        })
-    };
-    // 获取后缀名
-    getSvgIcon = (name) => {
-        if (name) {
-            const str = name.substr(name.lastIndexOf('.') + 1)
-            return `${str}`
-        }
-    }
-    // 鼠标点击
-    folderClick = (data) => {        
-        if (data && data.children && data.children.length > 0) {
-            this.setState({
-                expandedKeys: [...this.state.expandedKeys, ...[`${data.key}`]],
-                selectedKeys: [`${data.key}`],
-                showData: this.sortShowData(data.children),
-                dowloadArr: []
-            }, () => {
-                this.getPath()
-            })
-        } else {
-            this.setState({
-                expandedKeys: [...this.state.expandedKeys, ...[`${data.key}`]],
-                selectedKeys: [`${data.key}`],
-                showData: [],
-                dowloadArr: []
-            }, () => {
-                this.getPath()
-            })
-        }
-    }
-    //递归获取Showdata数据 
-    getShowData = (datas) => {
-        const { selectedKeys } = this.state
-        datas.map(item => {
-            const { key, children } = item
-            if (key == selectedKeys[0]) {
-                this.setState({
-                    showData: this.sortShowData(datas)
-                })
-            }
-            if (children && children.length > 0) {
-                this.getShowData(children)
-            }
-        })
-    }
-    // 获取key值的path数据
-    getPathData = (data) => {
-        const { treeData, keyArr } = this.state
-        data.map(item => {
-            const { title, children } = item
-            if (keyArr.indexOf(`${item.key}`) != -1) {
-                const arr = this.state.pathArr
-                arr.push(title)
-                this.setState({
-                    pathArr: arr
-                })
-            }
-            if (children && children.length > 0) {
-                this.getPathData(children)
-            }
-        })
-    }
-    //递归获取path数据 
-    getPath = () => {
-        const { selectedKeys, treeData, pathArr } = this.state
-        if (selectedKeys.length == 0) {
-            this.setState({
-                path: ''
-            })
-            return
-        }
-        if (selectedKeys && selectedKeys[0]) {
-            const str = selectedKeys[0]
-            const arr = str.split("-")
-            const keyArr = []
-            for (let index = 0; index < arr.length + 1; index++) {
-                const newarr = arr.slice(0, index)
-                const newstr = newarr.join("-")
-                keyArr.push(newstr)
-            }
-            keyArr.shift();
-            this.setState({
-                keyArr: keyArr,
-                pathArr: []
-            }, () => {
-                this.getPathData(treeData)
-            })
-            setTimeout(() => {
-                const path = this.state.pathArr.join("/")
-                this.setState({
-                    path: path
-                })
-            }, 100)
-        }
-    }
-    // 返回上一级
-    goBack = () => {
-        const { selectedKeys } = this.state
-        // 如果选择为空，则展示所有数据
-        if (selectedKeys[0] == undefined) {
-            return
-        }
-        // 如果选择有值且值不大于1
-        if ((selectedKeys[0]).indexOf("-") == -1) {
-            this.setState({
-                selectedKeys: [],
-                showData: this.sortShowData(this.state.treeData),
-                dowloadArr: []
-            }, () => {
-                this.getPath()
-            })
-            // 如果选择有值且值大于1
-        } else {
-            this.getShowData(this.state.treeData)
-            this.setState({
-                selectedKeys: [`${selectedKeys[0].substring(0, (selectedKeys[0]).lastIndexOf("-"))}`],
-                dowloadArr: []
-            }, () => {
-                this.getPath()
-            })
-        }
-    }
-    // 下载
-    dowloadTitle = (val) => {
-        const { dowloadArr } = this.state
-        setTimeout(() => {
-            if (dowloadArr.includes(val)) {
-                const arr = []
-                dowloadArr.map(item => {
-                    if (item != val) {
-                        arr.push(item)
-                    }
-                })
-                this.setState({
-                    dowloadArr: [...arr]
-                })
-            } else {
-                const arr = []
-                arr.push(val)
-                this.setState({
-                    dowloadArr: [...this.state.dowloadArr, ...arr]
-                })
-            }
-        }, 10)
-    }
-    // 下拉框选择
-    selectChange = (val) => {
-        this.setState({
-            selectDefaultValue: val
-        }, () => {
-            this.getListFiles()
-        })
-    }
-    fileDownload = () => {
-        const { dowloadArr } = this.state
-        if (dowloadArr.length == 0) {
-            notification.info({ message: formatMessage({ id: 'componentOverview.body.DirectoryPersistence.download' }) });
-        } else {
-            notification.info({ message: '开始下载，请稍候...' });
-            dowloadArr.map(item => {
-                this.fileDownloadApi(item)
-            })
-        }
-        setTimeout(() => {
-            this.setState({
-                dowloadArr: []
-            })
-        }, 100)
-    }
-    // 下载接口
-    fileDownloadApi = (title) => {
-        const { downOrUploadPath, nameSpace, containerName } = this.state
-        const dowloadPath = this.state.path ? `${this.state.hostPath}/${encodeURIComponent(this.state.path)}` : `${this.state.hostPath}`;
-        var dowloadString = dowloadPath.replace(/\/+$/, "");
-        const path = `${downOrUploadPath}/v2/file-operate/download/${encodeURIComponent(title)}?path=${dowloadString}&pod_name=${this.state.selectDefaultValue}&namespace=${nameSpace}&fileName=${encodeURIComponent(title)}&container_name=${containerName}`
-        download(`${path}`, title, {}, true)
-    }
-    uploadChange = info => {
-        const { path, selectedKeys } = this.state
-        this.setState({
-            uploading: true
-        })
-        if (info && info.file && info.file.status === 'done') {
-            this.setState({
-                uploading: false
-            })
-            notification.success({ message: formatMessage({ id: 'notification.success.upload' }) });
-            if (selectedKeys[0] == undefined) {
-                this.getListFiles()
-            } else {
-                this.updateTree()
-            }
-        } else if (info && info.file && info.file.status === 'error') {
-            this.setState({
-                uploading: false
-            })
-            notification.error({ message: formatMessage({ id: 'notification.error.update' }) });
-            if (selectedKeys[0] == undefined) {
-                this.getListFiles()
-            } else {
-                this.updateTree()
-            }
-        }
-    };
-    updateTree = () => {
-        const { selectedKeys, expandedKeys, loadedKeys, treeData } = this.state
-        // 获取新的expandedKeys数组，不包含该节点及子节点
-        const newExpandedKeys = expandedKeys.filter(item => {
-            return item.indexOf(selectedKeys[0]) == -1
-        })
-        // 获取新的loadedKeys数组，不包含该节点及子节点
-        const newLoadedKeys = loadedKeys.filter(item => {
-            return item.indexOf(selectedKeys[0]) == -1
-        })
-        const newTreedata = treeData
-        this.setState({
-            expandedKeys: [...newExpandedKeys, ...[`${selectedKeys[0]}`]],
-            loadedKeys: [...newLoadedKeys],
-            treeData: this.removeShowData(newTreedata),
-            selectedKeys: [`${selectedKeys[0]}`],
-        })
-    }
-    // 获取新的treeData数据
-    removeShowData = (datas) => {
-        const { selectedKeys } = this.state
-        const newData = datas;
-        function setGrayNode(data) {
-            for (var i = 0; i < data.length; i++) {
-                if (data[i].key == selectedKeys[0]) {
-                    delete data[i].children
-                    continue;
-                } else {
-                    if (data[i].children) {
-                        setGrayNode(data[i].children);
-                    }
-                }
-            }
-        }
-        setGrayNode(newData)
-        return newData;
-    }
-    sortShowData = (array) => {
-        const isFile = (array && array.length > 0) ? array.filter(item => { return item.title.indexOf('.') == -1 }) : []
-        const notFile = (array && array.length > 0) ? array.filter(item => { return item.title.indexOf('.') != -1 }) : []
-        const folder = []
-        isFile.map((item, index) => {
-            if (item.isLeaf == true) {
-                folder.unshift(item)
-            } else {
-                folder.push(item)
-            }
-        })
-        // 对文件进行归类
-        const groups = notFile.reduce((accumulator, currentValue) => {
-            const title = (currentValue.title).substring(currentValue.title.lastIndexOf("."));
-            if (!accumulator[title]) {
-                accumulator[title] = [];
-            }
-            accumulator[title].push(currentValue);
-            return accumulator;
-        }, {});
-        function sortObjectProps(obj) {
-            const propArr = [];
-            for (let prop in obj) {
-                propArr.push([prop, obj[prop]]);
-            }
-            propArr.sort((a, b) => b[1].length - a[1].length);
-            return propArr.reduce((arr, prop) => arr.concat(prop[1]), []);
-        }
-        const valuesArray = sortObjectProps(groups)
-        const showDataArr = [...folder, ...valuesArray]
-        return showDataArr
-    }
-    uploadFolder = async () => {
-        const { downOrUploadPath, selectDefaultValue, containerName, nameSpace, userName, hostPath, path } = this.state;
-        const upLoadPath = path ? `${hostPath}/${path}` : hostPath;
-        const uploadString = upLoadPath.replace(/\/+$/, "");
+@connect(({ appControl }) => ({ appDetail: appControl.appDetail }))
+class DirectoryPersistence extends Component {
+  state = {
+    pods: [], pod: '', container: '', namespace: '', directory: '', entries: [], selected: [],
+    loading: true, busy: false, readOnly: true, error: '', search: '', showHidden: false,
+    folderVisible: false, folderName: '',
+  };
 
-        try {
-            const input = document.createElement('input');
-            input.type = 'file';
-            input.webkitdirectory = true;
-            input.directory = true;
+  generation = 0;
+  mounted = false;
+  pending = false;
+  fileInput = React.createRef();
+  folderInput = React.createRef();
 
-            input.onchange = async () => {
-                const files = Array.from(input.files);
-                if (!files.length) return;
-                const formData = new FormData();
-                files.map(file => {
-                    const relativePath = file.webkitRelativePath;
-                    // 创建新的 File 对象，使用相对路径作为名称
-                    const newFile = new File([file], relativePath);
-                    formData.append('files', newFile);
-                })
-                formData.append('path', uploadString);
-                formData.append('container_name', containerName);
-                formData.append('pod_name', selectDefaultValue);
-                formData.append('namespace', nameSpace);
-                formData.append('user_name', userName);
-                formData.append('tenant_id', this.props.appDetail?.service?.tenant_id);
-                formData.append('service_id', this.props.appDetail?.service?.service_id);
-                formData.append('volume_name', this.props.volumeName);
+  componentDidMount() {
+    this.mounted = true;
+    this.fetchPods();
+  }
 
-                this.setState({ uploading: true });
+  componentWillUnmount() {
+    this.mounted = false;
+    this.generation += 1;
+  }
 
-                try {
-                    const response = await fetch(`${downOrUploadPath}/v2/file-operate/upload`, {
-                        method: 'POST',
-                        body: formData,
-                        headers: {
-                            'Authorization': `GRJWT ${cookie.get('token')}`,
-                        },
-                        credentials: 'include',
-                    });
-
-                    if (!response.ok) {
-                        const errorData = await response.json().catch(() => ({}));
-                        throw new Error(errorData.message || '上传失败');
-                    }
-
-                    notification.success({ message: formatMessage({ id: 'notification.success.upload' }) });
-                    this.setState({ uploading: false });
-                    const { selectedKeys } = this.state;
-                    if (selectedKeys[0] == undefined) {
-                        this.getListFiles();
-                    } else {
-                        this.updateTree();
-                    }
-
-                } catch (error) {
-                    console.error('Upload error:', error);
-                    notification.error({
-                        message: formatMessage({ id: 'notification.error.update' }),
-                        description: error.message || '网络请求失败，请检查网络连接'
-                    });
-                }
-            };
-
-            input.click();
-
-        } catch (error) {
-            console.error('General error:', error);
-            notification.error({
-                message: formatMessage({ id: 'notification.error.update' }),
-                description: error.message || '操作失败'
-            });
-        } finally {
-            this.setState({ uploading: false });
+  fetchPods = () => {
+    this.setState({ loading: true, error: '' });
+    this.props.dispatch({
+      type: 'appControl/fetchPods',
+      payload: { team_name: globalUtil.getCurrTeamName(), app_alias: this.props.appAlias },
+      shouldApply: () => this.mounted,
+      callback: response => {
+        const pods = (response.list && response.list.new_pods) || [];
+        const pod = pods[0];
+        const container = pod && pod.container && pod.container[0];
+        if (!pod || !container) {
+          this.setState({ pods, loading: false, error: text('noInstances') });
+          return;
         }
-    };
-    // 添加上传菜单点击处理函数
-    handleUploadMenuClick = ({ key }) => {
-        if (key === 'file') {
-            // 触发文件上传input点击
-            this.fileUploadRef.current.click();
-        } else if (key === 'folder') {
-            this.uploadFolder();
+        this.setState({ pods }, () => this.changeTarget(pod.pod_name, container.container_name));
+      },
+      handleError: () => {
+        if (this.mounted) this.setState({ loading: false, error: text('loadFailed') });
+      },
+    });
+  };
+
+  changeTarget = (pod, container) => {
+    if (this.state.busy) return;
+    const generation = ++this.generation;
+    this.setState({ pod, container, directory: '', namespace: '', entries: [], selected: [], readOnly: true, loading: true, error: '' });
+    // Preserve the existing Console namespace resolution for custom namespaces.
+    this.props.dispatch({
+      type: 'appControl/getListFiles',
+      payload: {
+        team_name: globalUtil.getCurrTeamName(), group_id: this.props.appAlias,
+        region_name: globalUtil.getCurrRegionName(), pod_name: pod, container_name: container,
+        host_path: this.props.hostPath, metadata_only: 'true',
+      },
+      callback: response => {
+        if (!this.mounted || generation !== this.generation) return;
+        const namespace = response.bean && response.bean.namespace;
+        if (!namespace) {
+          this.setState({ loading: false, error: text('loadFailed') });
+          return;
         }
-    };
-    showCreateFolder = () => {
-        this.setState({
-            createFolderVisible: true
-        });
-    }
-    handleCreateFolderCancel = () => {
-        this.setState({
-            createFolderVisible: false,
-            folderName: ''
-        });
-    }
-    handleFolderNameChange = (e) => {
-        // 限制不能输入/和空格
-        if (e.target.value.includes('/') || e.target.value.includes(' ')) {
-            notification.warning({ message: '文件夹名称不能包含“/”符号和空格' });
-            return;
-        }
-        this.setState({
-            folderName: e.target.value
-        });
-    }
-    handleCreateFolder = async() => {
-        const { folderName, downOrUploadPath, selectDefaultValue, containerName, nameSpace, userName, hostPath, path } = this.state;
-        if (!folderName.trim()) {
-            notification.warning({ message: '请输入文件夹名称' });
-            return;
-        }
+        this.setState({ namespace }, () => this.loadDirectory(''));
+      },
+      handleError: () => {
+        if (this.mounted && generation === this.generation) this.setState({ loading: false, error: text('loadFailed') });
+      },
+    });
+  };
 
-        this.setState({ createFolderLoading: true });
+  request = (operation, extra = {}, files) => new Promise((resolve, reject) => {
+    this.props.dispatch({
+      type: 'appControl/fileManager',
+      payload: {
+        operation, files, teamName: globalUtil.getCurrTeamName(), regionName: globalUtil.getCurrRegionName(), appAlias: this.props.appAlias,
+        params: {
+          pod_name: this.state.pod, container_name: this.state.container, namespace: this.state.namespace,
+          volume_name: this.props.volumeName, path: childPath(this.props.hostPath, this.state.directory), ...extra,
+        },
+      },
+      callback: resolve,
+      onError: reject,
+    });
+  });
 
-        const createPath = path ? `${hostPath}/${path}/${folderName}` : `${hostPath}/${folderName}`;
-        const finalPath = createPath.replace(/\/+/g, '/');
-        const formData = new FormData();
-        formData.append('path', finalPath);
-        formData.append('container_name', containerName);
-        formData.append('pod_name', selectDefaultValue);
-        formData.append('namespace', nameSpace);
-        formData.append('user_name', userName);
-        formData.append('tenant_id', this.props.appDetail?.service?.tenant_id);
-        formData.append('service_id', this.props.appDetail?.service?.service_id);
-        formData.append('volume_name', this.props.volumeName);
-
-        try {
-            const response = await fetch(`${downOrUploadPath}/v2/file-operate/mkdir`, {
-                method: 'POST',
-                body: formData,
-                headers: {
-                    'Authorization': `GRJWT ${cookie.get('token')}`,
-                },
-                credentials: 'include',
-            });
-            if (!response.ok) {
-                const errorData = await response.json().catch(() => ({}));
-                throw new Error(errorData.message || '创建文件夹失败');
-            }
-
-            notification.success({ message: '创建文件夹成功' });
-            this.setState({ createFolderLoading: false, createFolderVisible: false, folderName: '' });
-            const { selectedKeys } = this.state;
-            if (selectedKeys[0] == undefined) {
-                this.getListFiles();
-            } else {
-                this.updateTree();
-            }
-        } catch (error) {
-            notification.error({
-                message: '创建文件夹失败',
-                description: error.message || '网络请求失败，请检查网络连接'
-            });
-        }
+  loadDirectory = async (directory = this.state.directory) => {
+    if (!this.mounted) return;
+    const generation = ++this.generation;
+    this.setState({ loading: true, error: '', selected: [] });
+    try {
+      const response = await this.request('list', { path: childPath(this.props.hostPath, directory) });
+      if (!this.mounted || generation !== this.generation) return;
+      const bean = response.bean;
+      if (!bean || !bean.scope || !Array.isArray(bean.entries)) throw new Error(text('loadFailed'));
+      this.setState({ directory, entries: bean.entries, readOnly: bean.scope.read_only, loading: false });
+    } catch (error) {
+      if (this.mounted && generation === this.generation) this.setState({ entries: [], loading: false, error: error.message || text('loadFailed') });
     }
-    createFolder = () => {
-        this.showCreateFolder();
-    }
-    render() {
-        const {
-            selectedKeys,
-            expandedKeys,
-            showData,
-            path,
-            dowloadArr,
-            podsList,
-            selectDefaultValue,
-            selectLoading,
-            treeDataLoading,
-            hostPath,
-            loadedKeys,
-            downOrUploadPath,
-            userName,
-            showDataLoading,
-            containerName,
-            nameSpace,
-            uploading,
-            createFolderVisible,
-            folderName,
-            createFolderLoading
-        } = this.state
-        const { volumeName } = this.props
-        const upLoadPath = this.state.path ? `${this.state.hostPath}/${this.state.path}` : `${this.state.hostPath}`;
-        var uploadString = upLoadPath.replace(/\/+$/, "");
-        const upload = `${downOrUploadPath}/v2/file-operate/upload`
-        const props = {
-            action: upload,
-            data: {
-                path: uploadString,
-                container_name: containerName,
-                pod_name: selectDefaultValue,
-                namespace: nameSpace,
-                user_name: userName,
-                tenant_id: this.props.appDetail && this.props.appDetail.service && this.props.appDetail.service.tenant_id,
-                service_id: this.props.appDetail && this.props.appDetail.service && this.props.appDetail.service.service_id,
-                volume_name: volumeName
-            },
-            method: "post",
-            name: 'file',
-        };
-        // 上传按钮的下拉菜单
-        const uploadMenu = (
-            <Menu onClick={this.handleUploadMenuClick}>
-                <Menu.Item key="file">
-                    <Icon type="file" /> {formatMessage({ id: 'componentOverview.body.DirectoryPersistence.uploadFile' })}
-                </Menu.Item>
-                <Menu.Item key="folder">
-                    <Icon type="folder" /> {formatMessage({ id: 'componentOverview.body.DirectoryPersistence.uploadFolder' })}
-                </Menu.Item>
-            </Menu>
-        );
-        return (
-            <div>
-                <Modal
-                    className={styles.ModalStyle}
-                    title={<>
-                        {formatMessage({ id: 'componentOverview.body.DirectoryPersistence.example' })}
-                        <Select
-                            value={selectDefaultValue}
-                            style={{ maxWidth: 184, marginLeft: 5 }}
-                            onChange={this.selectChange}
-                            loading={!selectLoading}
-                        >
-                            {podsList && podsList.length > 0 &&
-                                podsList.map(item => {
-                                    return <Select.Option value={item.pod_name}>{item.pod_name}</Select.Option>
-                                })
-                            }
-                        </Select>
-                    </>}
-                    visible={true}
-                    width={1000}
-                    closable={false}
-                    footer={
-                        <div className={styles.footerBtnGroup}>
-                            <div className={styles.leftBtns}>
-                                <Button type="primary" onClick={this.createFolder}>
-                                    <Icon type="folder-add" /> {formatMessage({ id: 'componentOverview.body.DirectoryPersistence.createFolder' })}
-                                </Button>
-                            </div>
-                            <div className={styles.rightBtns}>
-                                <Upload
-                                    {...props}
-                                    showUploadList={false}
-                                    multiple
-                                    onChange={this.uploadChange}
-                                    style={{ display: 'none' }}
-                                >
-                                    <input ref={this.fileUploadRef} style={{ display: 'none' }} />
-                                </Upload>
-                                <Dropdown overlay={uploadMenu} placement="topCenter" disabled={this.state.uploading}>
-                                    <Button type="primary" loading={this.state.uploading}>
-                                        <Icon type="upload" /> {formatMessage({ id: 'componentOverview.body.DirectoryPersistence.upload' })} {!this.state.uploading && <Icon type="down" />}
-                                    </Button>
-                                </Dropdown>
-                                <Button type="primary" onClick={this.fileDownload}>
-                                    <Icon type="download" /> {formatMessage({ id: 'button.download' })}
-                                </Button>
-                                <Button onClick={this.props.isShow}>
-                                    {formatMessage({ id: 'popover.cancel' })}
-                                </Button>
-                            </div>
-                        </div>
-                    }
-                >
-                    {treeDataLoading ? (
-                        <Row>
-                            <Col span={0}>
-                                <Tree
-                                    loadData={this.onLoadData}
-                                    onSelect={this.onSelect}
-                                    selectedKeys={selectedKeys}
-                                    onExpand={this.onExpand}
-                                    expandedKeys={expandedKeys}
-                                    switcherIcon={<Icon type="down" />}
-                                    onLoad={this.onLoad}
-                                    loadedKeys={loadedKeys}
-                                >
-                                    {this.renderTreeNodes(this.state.treeData)}
-                                </Tree>
-                            </Col>
-                            <Col span={24} style={{ position: 'relative' }}>
-                                <div className={styles.goBack}>
-                                    <Row>
-                                        <Col span={20}>
-                                            <div className={styles.path}>
-                                                {formatMessage({ id: 'componentOverview.body.DirectoryPersistence.path' })}{upLoadPath}
-                                            </div>
-                                        </Col>
-                                        <Col span={4} style={{textAlign:'right'}}>
-                                            <Button type='link' onClick={this.goBack}>
-                                                {SVG.getSvg("goBack", 12, globalUtil.getPublicColor())}
-                                                {formatMessage({ id: 'componentOverview.body.DirectoryPersistence.return' })}
-                                                </Button>
-                                        </Col>
-                                    </Row>
-                                </div>
-                                {showDataLoading ? (
-                                    <div className={styles.iconShow}>
-                                        {showData && showData.length > 0 ? (
-                                            showData.map((item, index) => {
-                                                const { title, isLeaf } = item
-                                                if (isLeaf) {
-                                                    return <div className={styles.outerLayer} style={{ cursor: "pointer" }} onDoubleClick={() => this.folderClick(item)}>
-                                                        <div>
-                                                            {SVG.getSvg('file', 70)}
-                                                        </div>
-                                                        <div>
-                                                            <Tooltip placement="top" title={item.title}>
-                                                                {item.title}
-                                                            </Tooltip>
-                                                        </div>
-                                                    </div>
-                                                } else {
-                                                    return <div className={styles.outerLayer} onClick={() => this.dowloadTitle(item.title)} style={{ background: dowloadArr.includes(item.title) ? "#e6f7ff" : '#fff' }}>
-                                                        <div>
-                                                            {SVG.getSvg(this.getSvgIcon(title), 70)}
-                                                        </div>
-                                                        <div>
-                                                            <Tooltip placement="top" title={item.title}>
-                                                                {item.title}
-                                                            </Tooltip>
-                                                        </div>
-                                                    </div>
-                                                }
-                                            })
-                                        ) : (
-                                            <Empty className={styles.emptyStyle} />
-                                        )}
-                                    </div>
-                                ) : (
-                                    <Spin size="large" style={{
-                                        width: '100%',
-                                        height: 400,
-                                        display: 'flex',
-                                        alignItems: 'center',
-                                        justifyContent: 'center',
-                                    }} />
-                                )}
-                            </Col>
-                        </Row>
-                    ) : (
-                        <Spin size="large" style={{
-                            width: '100%',
-                            height: 400,
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                        }} />
-                    )}
+  };
 
-                </Modal>
-                <Modal
-                    title={formatMessage({ id: 'componentOverview.body.DirectoryPersistence.createFolder' })}
-                    visible={createFolderVisible}
-                    onOk={this.handleCreateFolder}
-                    onCancel={this.handleCreateFolderCancel}
-                    confirmLoading={createFolderLoading}
-                >
-                    <div style={{ marginBottom: 16 }}>
-                        <div style={{ marginBottom: 8 }}>{formatMessage({ id: 'componentOverview.body.DirectoryPersistence.createFolderPath' })}</div>
-                        <div style={{ background: '#f5f5f5', padding: 8, wordBreak: 'break-all' }}>
-                            {this.state.path ? `${this.state.hostPath}/${this.state.path}` : this.state.hostPath}
-                        </div>
-                    </div>
-                    <Input
-                        placeholder={formatMessage({ id: 'componentOverview.body.DirectoryPersistence.inputFolderName' })}
-                        value={folderName}
-                        onChange={this.handleFolderNameChange}
-                    />
-                </Modal>
-            </div>
-        );
+  run = async action => {
+    if (this.pending || this.state.busy || this.state.loading || this.state.error) return;
+    this.pending = true;
+    this.setState({ busy: true });
+    try {
+      await action();
+    } catch (error) {
+      if (this.mounted) notification.error({ message: text('operationFailed'), description: error.message });
+    } finally {
+      this.pending = false;
+      if (this.mounted) this.setState({ busy: false });
     }
+  };
+
+  showResults = results => {
+    if (!this.mounted) return;
+    if (!Array.isArray(results) || results.length === 0) throw new Error(text('operationFailed'));
+    const failures = results.filter(item => !item.success);
+    if (failures.length) {
+      Modal.warning({
+        title: text('partialResult', { success: results.length - failures.length, failed: failures.length }),
+        content: <div className={styles.resultList}>{failures.slice(0, 20).map(item => <p key={item.name}>{item.name}: {item.error}</p>)}</div>,
+      });
+    } else {
+      notification.success({ message: text('success', { count: results.length }) });
+    }
+  };
+
+  download = entries => this.run(async () => {
+    if (!entries.length || entries.length > 100) throw new Error(text('selectionLimit'));
+    const single = entries.length === 1 && entries[0].type === 'file';
+    const blob = await this.request(single ? 'download' : 'archive', single ? { name: entries[0].name } : { names: entries.map(entry => entry.name) });
+    if (!this.mounted) return;
+    if (!(blob instanceof Blob)) throw new Error(text('operationFailed'));
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = single ? entries[0].name : 'files.zip';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
+  });
+
+  confirmDelete = entries => {
+    if (this.state.readOnly || this.state.busy || this.state.loading || !entries.length) return;
+    const hasDirectory = entries.some(entry => entry.type === 'directory');
+    Modal.confirm({
+      title: text('deleteTitle', { count: entries.length }),
+      okText: text('delete'), cancelText: text('cancel'), okType: 'danger',
+      content: <div>
+        <p>{text('deleteWarning')}</p>
+        {hasDirectory && <Alert type="warning" showIcon message={text('recursiveWarning')} />}
+        <p className={styles.confirmPath}>{this.state.pod} / {this.state.container}<br />{childPath(this.props.hostPath, this.state.directory)}</p>
+        <ul className={styles.resultList}>{entries.map(entry => <li key={entry.name}>{entry.name}</li>)}</ul>
+      </div>,
+      onOk: () => this.run(async () => {
+        const response = await this.request('delete', { names: entries.map(entry => entry.name), confirm: 'true' });
+        this.showResults(response.list);
+        await this.loadDirectory();
+      }),
+    });
+  };
+
+  createFolder = () => this.run(async () => {
+    const name = this.state.folderName;
+    if (!name || name === '.' || name === '..' || name.includes('/') || name.includes('\0')) throw new Error(text('invalidName'));
+    await this.request('mkdir', { name });
+    if (this.mounted) this.setState({ folderVisible: false, folderName: '' });
+    await this.loadDirectory();
+  });
+
+  upload = async event => {
+    const files = Array.from(event.target.files || []);
+    event.target.value = '';
+    if (!files.length) return;
+    await this.run(async () => {
+      if (files.length > 10000 || files.reduce((sum, file) => sum + file.size, 0) > 256 * 1024 * 1024) throw new Error(text('transferLimit'));
+      const response = await this.request('upload', {}, files);
+      this.showResults(response.list);
+      await this.loadDirectory();
+    });
+  };
+
+  render() {
+    const { pods, pod, container, directory, entries, selected, loading, busy, error, readOnly, search, showHidden, folderVisible, folderName } = this.state;
+    const currentPod = pods.find(item => item.pod_name === pod);
+    const containers = (currentPod && currentPod.container) || [];
+    const selectedEntries = entries.filter(entry => selected.includes(entry.name));
+    const visibleEntries = entries.filter(entry => (showHidden || !entry.name.startsWith('.')) && entry.name.toLowerCase().includes(search.toLowerCase()));
+    const disabled = busy || loading || Boolean(error);
+    const canDownload = selectedEntries.length > 0 && selectedEntries.every(entry => ['file', 'directory'].includes(entry.type));
+    const columns = [
+      {
+        title: text('name'), dataIndex: 'name', sorter: (a, b) => a.name.localeCompare(b.name),
+        render: (name, entry) => <span className={styles.filename}>
+          <Icon type={entry.type === 'directory' ? 'folder' : entry.type === 'symlink' ? 'link' : 'file'} />
+          {entry.type === 'directory' ? <Button type="link" disabled={disabled} onClick={() => this.loadDirectory(directory ? `${directory}/${name}` : name)}>{name}</Button> : <span>{name}</span>}
+        </span>,
+      },
+      { title: text('type'), dataIndex: 'type', width: 100, render: value => text(value) },
+      { title: text('size'), dataIndex: 'size', width: 105, sorter: (a, b) => a.size - b.size, render: (value, entry) => entry.type === 'file' ? sizeText(value) : '—' },
+      { title: text('modified'), dataIndex: 'modified', width: 170, sorter: (a, b) => a.modified - b.modified, render: value => value ? new Date(value * 1000).toLocaleString() : '—' },
+      {
+        title: text('actions'), key: 'actions', width: 140,
+        render: (_, entry) => <span className={styles.actions}>
+          {['file', 'directory'].includes(entry.type) && <Button type="link" disabled={disabled} onClick={() => this.download([entry])}>{text('download')}</Button>}
+          <Button type="link" disabled={disabled || readOnly} onClick={() => this.confirmDelete([entry])}>{text('delete')}</Button>
+        </span>,
+      },
+    ];
+    return <Modal visible title={text('title')} width={1100} maskClosable={false} closable={!busy} onCancel={this.props.isShow}
+      footer={<Button disabled={busy} onClick={this.props.isShow}>{text('close')}</Button>}>
+      <div className={styles.context}>
+        <Select value={pod || undefined} disabled={busy} placeholder={text('instance')} onChange={value => {
+          const next = pods.find(item => item.pod_name === value);
+          const first = next && next.container && next.container[0];
+          if (first) this.changeTarget(value, first.container_name);
+        }}>{pods.map(item => <Select.Option key={item.pod_name} value={item.pod_name}>{item.pod_name}</Select.Option>)}</Select>
+        <Select value={container || undefined} disabled={busy} placeholder={text('container')} onChange={value => this.changeTarget(pod, value)}>
+          {containers.map(item => <Select.Option key={item.container_name} value={item.container_name}>{item.container_name}</Select.Option>)}
+        </Select>
+        <Button icon="reload" disabled={busy || loading} onClick={() => this.state.namespace ? this.loadDirectory() : this.fetchPods()}>{text('refresh')}</Button>
+      </div>
+      {readOnly && !loading && !error && <Alert type="info" showIcon message={text('readOnly')} />}
+      <Breadcrumb className={styles.breadcrumb}>
+        <Breadcrumb.Item><Button type="link" disabled={disabled} onClick={() => this.loadDirectory('')}>{this.props.hostPath}</Button></Breadcrumb.Item>
+        {directory.split('/').filter(Boolean).map((part, index, parts) => <Breadcrumb.Item key={parts.slice(0, index + 1).join('/')}>
+          <Button type="link" disabled={disabled} onClick={() => this.loadDirectory(parts.slice(0, index + 1).join('/'))}>{part}</Button>
+        </Breadcrumb.Item>)}
+      </Breadcrumb>
+      <div className={styles.toolbar}>
+        <div className={styles.buttons}>
+          <Button icon="folder-add" disabled={disabled || readOnly} onClick={() => this.setState({ folderVisible: true, folderName: '' })}>{text('newFolder')}</Button>
+          <Tooltip title={text('overwriteHint')}><Button icon="upload" disabled={disabled || readOnly} onClick={() => this.fileInput.current.click()}>{text('uploadFiles')}</Button></Tooltip>
+          <Tooltip title={text('overwriteHint')}><Button disabled={disabled || readOnly} onClick={() => this.folderInput.current.click()}>{text('uploadFolder')}</Button></Tooltip>
+          <Button icon="download" disabled={disabled || !canDownload} onClick={() => this.download(selectedEntries)}>{text('batchDownload')}</Button>
+          <Button type="danger" icon="delete" disabled={disabled || readOnly || !selected.length} onClick={() => this.confirmDelete(selectedEntries)}>{text('batchDelete')}</Button>
+        </div>
+        <Input.Search value={search} placeholder={text('search')} disabled={busy} onChange={event => this.setState({ search: event.target.value, selected: [] })} />
+      </div>
+      <div className={styles.summary}>
+        <span>{text('selection', { count: selected.length })}
+          <Button type="link" disabled={disabled || !visibleEntries.length} onClick={() => {
+            const names = visibleEntries.filter(entry => entry.type !== 'other').map(entry => entry.name);
+            if (names.length > 100) notification.warning({ message: text('selectionLimit') });
+            else this.setState({ selected: names });
+          }}>{text('selectAll')}</Button>
+          <Button type="link" disabled={busy || !selected.length} onClick={() => this.setState({ selected: [] })}>{text('clearSelection')}</Button>
+        </span>
+        <Checkbox checked={showHidden} disabled={busy} onChange={event => this.setState({ showHidden: event.target.checked, selected: [] })}>{text('showHidden')}</Checkbox>
+      </div>
+      {error ? <Alert type="error" showIcon message={text('loadFailed')} description={error} /> : <Table rowKey="name" size="small" loading={loading || busy} columns={columns} dataSource={visibleEntries}
+        rowSelection={{
+          selectedRowKeys: selected,
+          onChange: keys => keys.length <= 100 ? this.setState({ selected: keys }) : notification.warning({ message: text('selectionLimit') }),
+          getCheckboxProps: entry => ({ disabled: disabled || entry.type === 'other' }),
+        }}
+        pagination={{ pageSize: 20, showTotal: total => text('total', { count: total }) }} />}
+      <p className={styles.limitHint}>{text('limits')}</p>
+      <input ref={this.fileInput} type="file" multiple hidden onChange={this.upload} />
+      <input ref={this.folderInput} type="file" multiple webkitdirectory="" directory="" hidden onChange={this.upload} />
+      <Modal visible={folderVisible} title={text('newFolder')} maskClosable={false} confirmLoading={busy} onOk={this.createFolder}
+        onCancel={() => !busy && this.setState({ folderVisible: false })} okText={text('create')} cancelText={text('cancel')}>
+        <p>{childPath(this.props.hostPath, directory)}</p>
+        <Input value={folderName} maxLength={255} placeholder={text('folderName')} disabled={busy} onChange={event => this.setState({ folderName: event.target.value })} onPressEnter={this.createFolder} />
+      </Modal>
+    </Modal>;
+  }
 }
 
-export default Index;
-
+export default DirectoryPersistence;
