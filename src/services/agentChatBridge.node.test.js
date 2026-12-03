@@ -2,6 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
+const { createServer } = require('node:http');
 const source = fs.readFileSync(require.resolve('./agentChatBridge'), 'utf8')
   .replace(/^import .+;\r?\n/gm, '').replace(/export /g, '');
 function make(overrides = {}) {
@@ -19,7 +20,7 @@ function make(overrides = {}) {
   const create = vm.runInNewContext(`${source}\ncreateAgentChatBridge`, context);
   const bridge = create({ regionName: 'region-a', pluginName: 'rainbond-agent-AMD64', readUser: () => user,
     isActive: () => active,
-    fetchImpl: async (url, options) => { calls.push({ url, options }); return { ok: true, status: 200, json: async () => ({ data: [] }) }; },
+    fetchImpl: overrides.fetchImpl || (async (url, options) => { calls.push({ url, options }); return { ok: true, status: 200, json: async () => ({ data: [] }) }; }),
   });
   return { bridge, calls, dispose() { active = false; }, changeUser() { user = { user_id: 8, enterprise_id: 'e' }; } };
 }
@@ -27,8 +28,8 @@ test('Agent requests bind the installed name and explicit resource scope', async
   const { bridge, calls } = make();
   await bridge.listSessions({ scope: { team_name: 'selected-team', region_name: 'region-a', app_id: '12' } });
   assert.match(calls[0].url, /regions\/region-a\/backend\/plugins\/rainbond-agent-AMD64\/api\/v1\/copilot\/sessions/);
-  assert.equal(calls[0].options.headers.X_TEAM_NAME, 'selected-team');
-  assert.equal(calls[0].options.headers.X_REGION_NAME, 'region-a');
+  assert.equal(calls[0].options.headers['X-Team-Name'], 'selected-team');
+  assert.equal(calls[0].options.headers['X-Region-Name'], 'region-a');
   assert.equal(calls[0].options.credentials, 'include');
 });
 test('application search carries its scope into the existing host service', async () => {
@@ -37,6 +38,27 @@ test('application search carries its scope into the existing host service', asyn
   assert.equal(calls[0].agent_scope.teamName, 'chosen');
   assert.equal(calls[0].agent_scope.regionName, 'region-a');
   assert.equal(calls[0].query, 'orders');
+});
+test('pinning, creating sessions and sending retain team scope through proxies that discard underscore headers', async () => {
+  const received = [];
+  const server = createServer((request, response) => {
+    const headers = Object.fromEntries(Object.entries(request.headers).filter(([name]) => !name.includes('_')));
+    received.push(headers);
+    const missing = headers['x-team-name'] !== 'selected-team' || headers['x-region-name'] !== 'region-a';
+    request.resume();
+    response.writeHead(missing ? 400 : 200, { 'Content-Type': 'application/json' });
+    response.end(JSON.stringify(missing ? { error: { message: 'Team is required' } } : { data: {} }));
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  const origin = `http://127.0.0.1:${server.address().port}`;
+  const { bridge } = make({ fetchImpl: (url, options) => fetch(origin + url, options) });
+  const scope = { enterprise_id: 'e', team_id: 't', team_name: 'selected-team', region_name: 'region-a', app_id: '12' };
+  try {
+    await bridge.pinApplication({ scope });
+    await bridge.createSession({ scope, requestId: 'new-chat' });
+    await bridge.submitMessage({ scope, sessionId: 's', message: 'Inspect', clientMessageId: 'm' });
+    assert.equal(received.length, 3);
+  } finally { server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); }
 });
 test('disposed, changed-user or mismatched-region capabilities cannot issue requests', async () => {
   const first = make();

@@ -62,8 +62,8 @@ export function createAgentChatBridge({
     return {
       Accept: stream ? 'text/event-stream' : 'application/json',
       'Content-Type': 'application/json',
-      X_REGION_NAME: regionName,
-      ...(scope.teamName ? { X_TEAM_NAME: scope.teamName } : {}),
+      'X-Region-Name': regionName,
+      ...(scope.teamName ? { 'X-Team-Name': scope.teamName } : {}),
       ...(token ? { Authorization: `GRJWT ${token}` } : {})
     };
   };
