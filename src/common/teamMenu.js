@@ -88,12 +88,7 @@ function menuData(teamName, regionName, permissionsInfo, pluginList, enterpriseS
       isTeamRegistryAuth
     } = results();
 
-    const adminItems = [{
-      name: formatMessage({ id: 'componentRecycle.title' }),
-      icon: getMenuSvg.getSvg('backup'),
-      path: `team/${teamName}/region/${regionName}/recycle-bin`,
-      authority: ['admin', 'user']
-    }];
+    const adminItems = [];
 
     // 流水线
     if (setTeamMenu(pluginList, 'pipeline')) {

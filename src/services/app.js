@@ -2711,9 +2711,7 @@ export async function editAppCreateInfo(
 }
 
 /*
-  删除应用
-  is_force:	true直接删除，false进入回收站
-  未创建成功的直接删除、 已经创建的进入回收站
+  删除组件及其存储，使用常规删除接口
 */
 export async function deleteApp(body = {}, handleError) {
   return request(
