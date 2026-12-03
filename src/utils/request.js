@@ -323,8 +323,9 @@ export default function request(url, options) {
     interfaceRegionName = newOptions.data.region_name;
     interfaceTeamName = newOptions.data.team_name;
   }
-  const REGION_NAME = interfaceRegionName || currRegionName || regionName;
-  const TEAM_NAME = interfaceTeamName || currTeamName || teamName;
+  const explicitScope = newOptions.resourceScope || {};
+  const REGION_NAME = explicitScope.regionName || interfaceRegionName || currRegionName || regionName;
+  const TEAM_NAME = explicitScope.teamName || interfaceTeamName || currTeamName || teamName;
   newOptions.headers.X_REGION_NAME = REGION_NAME;
   newOptions.headers.X_TEAM_NAME = TEAM_NAME;
 

@@ -25,6 +25,7 @@ function harness(overrides = {}) {
     module: { exports: {} }, React, Component: React.Component, URLSearchParams, ...policy, isRainbondInfoAgentEnabled,
     document: { createElement: () => ({ style: {}, remove() { this.removed = true; } }) },
     cookie: { get: () => '' }, globalUtil: { getPublicColor: () => '#155aef' },
+    createAgentChatBridge: () => ({}),
     createAgentUserReader: readUser => async () => policy.publicAgentUser(readUser()),
     getAgentPageAccess: async () => { calls.access++; return { can_open_agent: true }; },
     getInstalledAgentPagePlugins: async () => { calls.plugins++; return [plugin]; },

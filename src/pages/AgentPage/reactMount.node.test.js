@@ -30,6 +30,7 @@ test('real React 16 mount reaches ready while React owns the reserved context pr
       document: dom.window.document, ...policy, isRainbondInfoAgentEnabled,
       cookie: { get: () => '' }, globalUtil: { getPublicColor: () => '#155aef' },
       text: key => key, styles: {}, Button: box, Icon: box, Spin: box,
+      createAgentChatBridge: () => ({}),
       createAgentUserReader: read => async () => policy.publicAgentUser(read()),
       getAgentPageAccess: async () => ({ can_open_agent: true }),
       getInstalledAgentPagePlugins: async () => [{ name: 'rainbond-agent', plugin_type: 'JSInject', enable_status: 'true' }],

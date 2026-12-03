@@ -1,3 +1,4 @@
+import { createAgentChatBridge } from '../../services/agentChatBridge';
 import React, { Component } from 'react';
 import { Button, Icon, Spin } from 'antd';
 import { connect } from 'dva';
@@ -5,20 +6,29 @@ import { routerRedux } from 'dva/router';
 import { formatMessage } from '@/utils/intl';
 import { SystemJS } from '../../utils/importPlugins';
 import { createAgentAppLoader } from '../../utils/agentAppLoader';
-import { selectAgentPlugin, isEnabledAgentPlugin, publicAgentUser, safeAgentReturnPath } from '../../utils/agentPagePolicy';
+import {
+  selectAgentPlugin,
+  isEnabledAgentPlugin,
+  publicAgentUser,
+  safeAgentReturnPath
+} from '../../utils/agentPagePolicy';
 import { isRainbondInfoAgentEnabled } from '../../utils/agentVisibility';
-import { getAgentPageAccess, getInstalledAgentPagePlugins, createAgentUserReader } from '../../services/agentPage';
+import {
+  getAgentPageAccess,
+  getInstalledAgentPagePlugins,
+  createAgentUserReader
+} from '../../services/agentPage';
 import globalUtil from '../../utils/global';
 import cookie from '../../utils/cookie';
 import styles from './index.less';
 
 const loadAgentApp = createAgentAppLoader(SystemJS);
-const text = key => formatMessage({ id: `agentPage.${key}` });
+const text = (key) => formatMessage({ id: `agentPage.${key}` });
 
 @connect(({ user, global, agent }) => ({
   currentUser: user.currentUser,
   rainbondInfo: global.rainbondInfo,
-  initialDraft: agent && agent.draft,
+  initialDraft: agent && agent.draft
 }))
 export default class AgentPage extends Component {
   state = { status: 'loading', plugin: null };
@@ -32,7 +42,10 @@ export default class AgentPage extends Component {
 
   componentDidUpdate(prevProps) {
     if (this.scopeKey(prevProps) !== this.scopeKey(this.props)) {
-      if ((prevProps.currentUser || {}).user_id !== (this.props.currentUser || {}).user_id) {
+      if (
+        (prevProps.currentUser || {}).user_id !==
+        (this.props.currentUser || {}).user_id
+      ) {
         this.initialDraft = '';
       }
       this.load();
@@ -52,21 +65,30 @@ export default class AgentPage extends Component {
     this.disposeInstance();
   }
 
-  query = (props = this.props) => new URLSearchParams((props.location && props.location.search) || '');
+  query = (props = this.props) =>
+    new URLSearchParams((props.location && props.location.search) || '');
 
   regionName = (props = this.props) => {
     const user = props.currentUser || {};
-    return (props.match && props.match.params && props.match.params.regionName) ||
+    return (
+      (props.match && props.match.params && props.match.params.regionName) ||
       cookie.get('region_name') ||
-      (user.teams && user.teams[0] && user.teams[0].region && user.teams[0].region[0] && user.teams[0].region[0].team_region_name) || '';
+      (user.teams &&
+        user.teams[0] &&
+        user.teams[0].region &&
+        user.teams[0].region[0] &&
+        user.teams[0].region[0].team_region_name) ||
+      ''
+    );
   };
 
-  scopeKey = props => JSON.stringify([
-    props.currentUser && props.currentUser.user_id,
-    props.currentUser && props.currentUser.enterprise_id,
-    this.regionName(props),
-    isRainbondInfoAgentEnabled(props.rainbondInfo),
-  ]);
+  scopeKey = (props) =>
+    JSON.stringify([
+      props.currentUser && props.currentUser.user_id,
+      props.currentUser && props.currentUser.enterprise_id,
+      this.regionName(props),
+      isRainbondInfoAgentEnabled(props.rainbondInfo)
+    ]);
 
   buildContext = () => {
     const user = publicAgentUser(this.props.currentUser);
@@ -77,39 +99,96 @@ export default class AgentPage extends Component {
       regionName: this.regionName(),
       teamName: query.get('teamName') || '',
       appId: query.get('appId') || '',
+      sessionId: query.get('sessionId') || '',
       locale: cookie.get('language') || 'zh-CN',
       theme: { primaryColor: globalUtil.getPublicColor('primary-color') },
-      initialDraft: this.initialDraft || '',
+      initialDraft: this.initialDraft || ''
     };
   };
 
   options = () => {
     const scope = this.scopeKey(this.props);
     const generation = this.generation;
+    if (!this.chatBridge || this.chatBridgeGeneration !== generation) {
+      this.chatBridgeGeneration = generation;
+      const plugin = this.agentInstallation || this.state.plugin;
+      this.chatBridge =
+        plugin &&
+        createAgentChatBridge({
+          regionName: this.regionName(),
+          pluginName: plugin.name,
+          readUser: () => this.props.currentUser,
+          isActive: () =>
+            this.active &&
+            this.generation === generation &&
+            scope === this.scopeKey(this.props),
+          onSelect: (value) => {
+            const query = this.query();
+            ['teamName', 'appId', 'sessionId'].forEach((key) => {
+              if (value[key]) query.set(key, value[key]);
+              else query.delete(key);
+            });
+            this.props.dispatch(
+              routerRedux.replace(
+                `/agent/${encodeURIComponent(
+                  this.regionName()
+                )}?${query.toString()}`
+              )
+            );
+          }
+        });
+    }
     return {
       page: 'other',
       context: this.buildContext(),
       bridge: {
         actions: {
           back: this.back,
-          ...(this.props.currentUser && this.props.currentUser.is_enterprise_admin && this.state.plugin && this.state.plugin.name
-            ? { openSettings: this.openSettings } : {}),
+          ...(this.props.currentUser &&
+          this.props.currentUser.is_enterprise_admin &&
+          this.state.plugin &&
+          this.state.plugin.name
+            ? { openSettings: this.openSettings }
+            : {})
         },
-        api: { getCurrentUser: createAgentUserReader(
-          () => this.props.currentUser,
-          () => this.active && this.generation === generation && scope === this.scopeKey(this.props)
-        ) },
-      },
+        capabilities: { agentChat: 2 },
+        api: {
+          ...(this.chatBridge || {}),
+          getCurrentUser: createAgentUserReader(
+            () => this.props.currentUser,
+            () =>
+              this.active &&
+              this.generation === generation &&
+              scope === this.scopeKey(this.props)
+          )
+        }
+      }
     };
   };
 
-  navigate = path => this.props.dispatch(routerRedux.push(path));
+  navigate = (path) => this.props.dispatch(routerRedux.push(path));
   back = () => this.navigate(safeAgentReturnPath(this.query().get('returnTo')));
-  openExtension = () => this.navigate(`/enterprise/${encodeURIComponent(this.buildContext().enterpriseId)}/extension`);
+  openExtension = () =>
+    this.navigate(
+      `/enterprise/${encodeURIComponent(
+        this.buildContext().enterpriseId
+      )}/extension`
+    );
   openSettings = () => {
-    if (!this.props.currentUser || !this.props.currentUser.is_enterprise_admin || !this.state.plugin) return;
+    if (
+      !this.props.currentUser ||
+      !this.props.currentUser.is_enterprise_admin ||
+      !this.state.plugin
+    )
+      return;
     const { enterpriseId, regionName } = this.buildContext();
-    this.navigate(`/enterprise/${encodeURIComponent(enterpriseId)}/plugins/${encodeURIComponent(regionName)}/${encodeURIComponent(this.state.plugin.name)}?regionName=${encodeURIComponent(regionName)}`);
+    this.navigate(
+      `/enterprise/${encodeURIComponent(
+        enterpriseId
+      )}/plugins/${encodeURIComponent(regionName)}/${encodeURIComponent(
+        this.state.plugin.name
+      )}?regionName=${encodeURIComponent(regionName)}`
+    );
   };
 
   disposeInstance = () => {
@@ -128,7 +207,10 @@ export default class AgentPage extends Component {
     const generation = (this.generation || 0) + 1;
     this.generation = generation;
     const scope = this.scopeKey(this.props);
-    const isCurrent = () => this.active && this.generation === generation && scope === this.scopeKey(this.props);
+    const isCurrent = () =>
+      this.active &&
+      this.generation === generation &&
+      scope === this.scopeKey(this.props);
     this.disposeInstance();
     this.setState({ status: 'loading', plugin: null });
     try {
@@ -147,13 +229,17 @@ export default class AgentPage extends Component {
         this.setState({ status: 'denied' });
         return;
       }
-      const plugins = await getInstalledAgentPagePlugins(enterpriseId, regionName);
+      const plugins = await getInstalledAgentPagePlugins(
+        enterpriseId,
+        regionName
+      );
       if (!isCurrent()) return;
       const plugin = selectAgentPlugin(plugins);
       if (!plugin) {
         this.setState({ status: 'missing' });
         return;
       }
+      this.agentInstallation = plugin;
       this.setState({ plugin });
       if (!isEnabledAgentPlugin(plugin)) {
         this.setState({ status: 'disabled' });
@@ -163,14 +249,21 @@ export default class AgentPage extends Component {
         this.setState({ status: 'upgrade' });
         return;
       }
-      const app = await loadAgentApp(plugin, regionName, { reload: reload ? Date.now() : undefined });
+      const app = await loadAgentApp(plugin, regionName, {
+        reload: reload ? Date.now() : undefined
+      });
       if (!isCurrent()) return;
       const container = document.createElement('div');
       container.style.height = '100%';
       this.slot.appendChild(container);
       const instance = await app.mount(container, this.options());
-      if (!instance || typeof instance.update !== 'function' || typeof instance.unmount !== 'function') {
-        if (instance && typeof instance.unmount === 'function') instance.unmount();
+      if (
+        !instance ||
+        typeof instance.update !== 'function' ||
+        typeof instance.unmount !== 'function'
+      ) {
+        if (instance && typeof instance.unmount === 'function')
+          instance.unmount();
         const error = new Error('Invalid application lifecycle');
         error.code = 'AGENT_APP_UPGRADE_REQUIRED';
         throw error;
@@ -186,27 +279,56 @@ export default class AgentPage extends Component {
     } catch (error) {
       if (!isCurrent()) return;
       this.disposeInstance();
-      this.setState({ status: error && error.code === 'AGENT_APP_UPGRADE_REQUIRED' ? 'upgrade' : 'failed' });
+      this.setState({
+        status:
+          error && error.code === 'AGENT_APP_UPGRADE_REQUIRED'
+            ? 'upgrade'
+            : 'failed'
+      });
     }
   };
 
   render() {
     const { status } = this.state;
-    const admin = this.props.currentUser && this.props.currentUser.is_enterprise_admin;
-    const installationState = ['missing', 'disabled', 'upgrade'].includes(status);
+    const admin =
+      this.props.currentUser && this.props.currentUser.is_enterprise_admin;
+    const installationState = ['missing', 'disabled', 'upgrade'].includes(
+      status
+    );
     return (
       <main className={styles.page} aria-label={text('title')}>
-        <div className={styles.slot} ref={node => { this.slot = node; }} aria-hidden={status !== 'ready'} />
+        <div
+          className={styles.slot}
+          ref={(node) => {
+            this.slot = node;
+          }}
+          aria-hidden={status !== 'ready'}
+        />
         {status !== 'ready' && (
           <section className={styles.status} role="status" aria-live="polite">
-            {status === 'loading' ? <Spin size="large" /> : <Icon className={styles.statusIcon} type={installationState ? 'appstore' : 'info-circle'} />}
+            {status === 'loading' ? (
+              <Spin size="large" />
+            ) : (
+              <Icon
+                className={styles.statusIcon}
+                type={installationState ? 'appstore' : 'info-circle'}
+              />
+            )}
             <h1>{text(`${status}.title`)}</h1>
             <p>{text(`${status}.description`)}</p>
             {installationState && !admin && <p>{text('contactAdmin')}</p>}
             <div className={styles.actions}>
               <Button onClick={this.back}>{text('back')}</Button>
-              {installationState && admin && <Button type="primary" onClick={this.openExtension}>{text('extension')}</Button>}
-              {['failed', 'upgrade', 'missing', 'disabled'].includes(status) && <Button onClick={() => this.load(true)}>{text('retry')}</Button>}
+              {installationState && admin && (
+                <Button type="primary" onClick={this.openExtension}>
+                  {text('extension')}
+                </Button>
+              )}
+              {['failed', 'upgrade', 'missing', 'disabled'].includes(
+                status
+              ) && (
+                <Button onClick={() => this.load(true)}>{text('retry')}</Button>
+              )}
             </div>
           </section>
         )}

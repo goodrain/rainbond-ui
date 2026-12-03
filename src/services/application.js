@@ -244,6 +244,8 @@ export async function getGroupDetail(body = {}, handleError, { skipDedup = false
     return request(
       `${apiconfig.baseUrl}/console/teams/${body.team_name}/groups/${body.group_id}`,
       {
+        resourceScope: body.agent_scope,
+        shouldApply: body.agent_should_apply,
         params: { region_name: body.region_name },
         ...(handleError ? { handleError } : {})
       }
@@ -294,6 +296,8 @@ export async function getGroupDetail(body = {}, handleError, { skipDedup = false
   const pendingRequest = request(
     `${apiconfig.baseUrl}/console/teams/${body.team_name}/groups/${body.group_id}`,
     {
+      resourceScope: body.agent_scope,
+      shouldApply: body.agent_should_apply,
       params: {
         region_name: body.region_name
       },
@@ -483,6 +487,7 @@ export async function addGroup(body = {}, handleError) {
     `${apiconfig.baseUrl}/console/teams/${body.team_name}/groups`,
     {
       method: 'post',
+      shouldApply: body.agent_should_apply,
       params: {
         region_name: body.region_name
       },

@@ -1,0 +1,394 @@
+import cookie from '../utils/cookie';
+import { fetchMyTeams, getTeamAppList } from './api';
+import { addGroup, getGroupDetail } from './application';
+import { subscribeToRunEvents } from './agentStream';
+
+function bridgeError(message, status, code) {
+  const error = new Error(message);
+  error.status = status;
+  error.code = code || 'agent_request_failed';
+  return error;
+}
+
+function serviceData(response) {
+  if (
+    !response ||
+    response.code >= 400 ||
+    response.business_code >= 400 ||
+    response.status_code >= 400
+  ) {
+    throw bridgeError(
+      (response && response.msg_show) || 'Could not load Rainbond resources'
+    );
+  }
+  return response;
+}
+
+export function createAgentChatBridge({
+  regionName,
+  pluginName,
+  readUser,
+  isActive,
+  onSelect,
+  fetchImpl = fetch
+}) {
+  const base = `/console/regions/${encodeURIComponent(
+    regionName
+  )}/backend/plugins/${encodeURIComponent(pluginName)}/api/v1/copilot`;
+  const owner = () => {
+    const user = readUser() || {};
+    return JSON.stringify([user.user_id, user.enterprise_id]);
+  };
+  const identity = owner();
+  const valid = () => isActive() && owner() === identity;
+  const check = () => {
+    if (!valid())
+      throw bridgeError(
+        'The current Agent context has changed',
+        401,
+        'context_changed'
+      );
+  };
+  const scoped = (value) => {
+    check();
+    const scope = (value && (value.scope || value)) || {};
+    if (scope.region_name && scope.region_name !== regionName)
+      throw bridgeError('Region mismatch', 409, 'scope_mismatch');
+    return { teamName: scope.team_name || scope.teamName || '', regionName };
+  };
+  const headers = (value, stream = false) => {
+    const scope = scoped(value);
+    const token = cookie.get('token');
+    return {
+      Accept: stream ? 'text/event-stream' : 'application/json',
+      'Content-Type': 'application/json',
+      X_REGION_NAME: regionName,
+      ...(scope.teamName ? { X_TEAM_NAME: scope.teamName } : {}),
+      ...(token ? { Authorization: `GRJWT ${token}` } : {})
+    };
+  };
+  const read = async (operation) => {
+    check();
+    let response;
+    try {
+      response = serviceData(await operation());
+    } catch (error) {
+      throw bridgeError(
+        (error && error.msg_show) || 'Could not load Rainbond resources'
+      );
+    }
+    check();
+    return response;
+  };
+  const performRequest = async (method, path, value, body) => {
+    check();
+    let response;
+    try {
+      response = await fetchImpl(base + path, {
+        method,
+        credentials: 'include',
+        headers: headers(value),
+        ...(body === undefined ? {} : { body: JSON.stringify(body) })
+      });
+    } catch {
+      throw bridgeError('Could not connect to the Agent', 0, 'network_error');
+    }
+    const result =
+      response.status === 204 ? {} : await response.json().catch(() => ({}));
+    check();
+    if (!response.ok) {
+      const detail = result.error || {};
+      const error = bridgeError(
+        response.status >= 500
+          ? 'The Agent is temporarily unavailable'
+          : detail.message || result.message || 'Agent request failed',
+        response.status,
+        detail.code || result.error
+      );
+      if (result.current_run) error.currentRun = result.current_run;
+      throw error;
+    }
+    return result.data === undefined ? result : result.data;
+  };
+  const pendingReads = new Map();
+  const dedup = async (key, operation) => {
+    check();
+    if (pendingReads.has(key)) return pendingReads.get(key);
+    const pending = Promise.resolve().then(operation);
+    pendingReads.set(key, pending);
+    pending
+      .finally(() => {
+        if (pendingReads.get(key) === pending) pendingReads.delete(key);
+      })
+      .catch(() => {});
+    return pending;
+  };
+  const request = (method, path, value, body) =>
+    method === 'GET'
+      ? dedup(JSON.stringify([path, value]), () =>
+          performRequest(method, path, value, body)
+        )
+      : performRequest(method, path, value, body);
+  const sessionPath = (value) =>
+    `/sessions/${encodeURIComponent(value.sessionId)}`;
+  const application = (item, team) => ({
+    enterprise_id: String((readUser() || {}).enterprise_id || ''),
+    team_id: String(item.tenant_id || item.team_id || team.team_id),
+    team_name: team.team_name,
+    region_name: regionName,
+    app_id: String(item.app_id || item.group_id || item.ID),
+    app_name:
+      item.app_name ||
+      item.group_name ||
+      String(item.app_id || item.group_id || item.ID)
+  });
+
+  const capabilities = {
+    getCapabilities: () => request('GET', '/capabilities'),
+    async listTeams({ query = '' } = {}) {
+      const response = await read(() =>
+        fetchMyTeams({
+          enterprise_id: (readUser() || {}).enterprise_id,
+          name: query,
+          agent_should_apply: valid
+        })
+      );
+      return (response.list || [])
+        .filter((team) => {
+          const regions = team.region_list || team.region || [];
+          return (Array.isArray(regions) ? regions : [regions]).some(
+            (region) =>
+              (typeof region === 'string'
+                ? region
+                : region.region_name || region.team_region_name) === regionName
+          );
+        })
+        .map((team) => ({
+          team_id: String(team.team_id || team.tenant_id),
+          team_name: team.team_name || team.tenant_name,
+          team_alias: team.team_alias || team.tenant_alias || team.team_name
+        }));
+    },
+    async listApplications({ team, query = '', page = 1, pageSize = 20 }) {
+      const resourceScope = scoped({ teamName: team.team_name });
+      const response = await read(() =>
+        getTeamAppList({
+          team_name: team.team_name,
+          page,
+          page_size: pageSize,
+          query,
+          agent_scope: resourceScope,
+          agent_should_apply: valid
+        })
+      );
+      return {
+        items: (response.list || []).map((item) => application(item, team)),
+        total: Number((response.bean || {}).total || 0)
+      };
+    },
+    async getApplication({ scope }) {
+      const response = await read(() =>
+        getGroupDetail(
+          {
+            team_name: scope.team_name,
+            region_name: regionName,
+            group_id: scope.app_id,
+            agent_scope: scoped(scope),
+            agent_should_apply: valid
+          },
+          undefined,
+          { skipDedup: true }
+        )
+      );
+      return application(response.bean || {}, scope);
+    },
+    async createApplication({ team, name, englishName, note = '' }) {
+      const response = await read(() =>
+        addGroup({
+          team_name: team.team_name,
+          region_name: regionName,
+          group_name: name,
+          k8s_app: englishName,
+          note,
+          agent_should_apply: valid,
+          agent_scope: scoped({ teamName: team.team_name })
+        })
+      );
+      return application(response.bean || {}, team);
+    },
+    listPinnedApplications: (value) => request('GET', '/sidebar-apps', value),
+    pinApplication: (value) =>
+      request(
+        'PUT',
+        `/sidebar-apps/${encodeURIComponent(value.scope.app_id)}`,
+        value,
+        { resource_scope: value.scope }
+      ),
+    unpinApplication: (value) =>
+      request(
+        'DELETE',
+        `/sidebar-apps/${encodeURIComponent(value.scope.app_id)}`,
+        value
+      ),
+    listSessions: (value) =>
+      request(
+        'GET',
+        `/sessions?kind=app&app_id=${encodeURIComponent(
+          value.scope.app_id
+        )}&archived=${!!value.archived}&limit=${value.limit || 30}&offset=${
+          value.offset || 0
+        }`,
+        value
+      ),
+    listLegacySessions: () => request('GET', '/sessions'),
+    createSession: (value) =>
+      request('POST', '/sessions', value, {
+        resource_scope: value.scope,
+        client_request_id: value.requestId
+      }),
+    getSession: (value) => request('GET', sessionPath(value), value),
+    getMessageReceipt: value => request('GET', `${sessionPath(value)}/message-receipts/${encodeURIComponent(value.clientMessageId)}`, value),
+    getMessages: (value) =>
+      request(
+        'GET',
+        `${sessionPath(value)}/messages?include_execution_history=true`,
+        value
+      ),
+    updateSession: (value) =>
+      request('PUT', sessionPath(value), value, value.patch),
+    deleteSession: (value) => request('DELETE', sessionPath(value), value),
+    submitMessage: (value) =>
+      request('POST', `${sessionPath(value)}/messages`, value, {
+        message: value.message,
+        client_message_id: value.clientMessageId,
+        stream: true,
+        context: value.context,
+        selected_action_id: value.selectedActionId,
+        selected_action_key: value.selectedActionKey
+      }),
+    cancelRun: (value) =>
+      request(
+        'POST',
+        `${sessionPath(value)}/runs/${encodeURIComponent(value.runId)}/abort`,
+        value,
+        {}
+      ),
+    forceCancelRun: (value) =>
+      request(
+        'POST',
+        `${sessionPath(value)}/runs/${encodeURIComponent(
+          value.runId
+        )}/force-cancel`,
+        value,
+        {}
+      ),
+    cancelPending: (value) =>
+      request('POST', `${sessionPath(value)}/cancel-pending`, value, {}),
+    decideApproval: (value) =>
+      request(
+        'POST',
+        `/approvals/${encodeURIComponent(value.approvalId)}/decisions`,
+        value,
+        {
+          decision: value.decision,
+          comment: value.comment,
+          remember_policy: value.rememberPolicy
+            ? { kind: 'session_target_operation' }
+            : undefined
+        }
+      ),
+    getApplicationOperation: (value) =>
+      request('GET', `${sessionPath(value)}/application-operation`, value),
+    reconcileApplicationOperation: (value) =>
+      request(
+        'POST',
+        `${sessionPath(value)}/application-operation/reconcile`,
+        value,
+        { acknowledge_unknown: value.acknowledgeUnknown === true }
+      ),
+    getViewPreferences: () => request('GET', '/view-preferences'),
+    saveViewPreferences: (value) =>
+      request('PUT', '/view-preferences', value, value.preferences),
+    selectResource(value) {
+      check();
+      if (onSelect) onSelect(value);
+    },
+    subscribeRunEvents(value) {
+      check();
+      const abort = new AbortController();
+      const scopeHeaders = headers(value, true);
+      const run = async () => {
+        let cursor = value.afterSequence || 0;
+        for (
+          let attempt = 0;
+          attempt < 3 && !abort.signal.aborted;
+          attempt += 1
+        ) {
+          let terminal = false;
+          try {
+            await subscribeToRunEvents({
+              url: `${base}${sessionPath(value)}/runs/${encodeURIComponent(
+                value.runId
+              )}/events`,
+              fetchImpl,
+              headers: scopeHeaders,
+              signal: abort.signal,
+              afterSequence: cursor,
+              onEvent(event) {
+                if (!valid() || abort.signal.aborted) return;
+                cursor = Math.max(cursor, event.sequence || 0);
+                if (
+                  event.type === 'run.status' &&
+                  [
+                    'done',
+                    'completed',
+                    'failed',
+                    'error',
+                    'cancelled',
+                    'waiting_approval'
+                  ].includes((event.data || {}).status)
+                )
+                  terminal = true;
+                if (value.onEvent) value.onEvent(event);
+              }
+            });
+            if (terminal) {
+              if (value.onComplete) value.onComplete();
+              return;
+            }
+          } catch (error) {
+            if (abort.signal.aborted || !valid()) return;
+            if (attempt === 2) throw error;
+          }
+        }
+        if (!abort.signal.aborted)
+          throw bridgeError(
+            'Event stream disconnected; reconnect to resume',
+            0,
+            'stream_disconnected'
+          );
+      };
+      run().catch(() => {
+        if (valid() && !abort.signal.aborted && value.onError)
+          value.onError(
+            bridgeError(
+              'Event stream disconnected; reconnect to resume',
+              0,
+              'stream_disconnected'
+            )
+          );
+      });
+      return {
+        unsubscribe() {
+          abort.abort();
+        }
+      };
+    }
+  };
+  ['listTeams', 'listApplications', 'getApplication'].forEach((name) => {
+    const operation = capabilities[name];
+    capabilities[name] = (value) =>
+      dedup(JSON.stringify([name, value]), () => operation(value));
+  });
+  return capabilities;
+}

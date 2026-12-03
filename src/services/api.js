@@ -234,6 +234,8 @@ export async function getRegionSource(body = {}) {
 export async function getTeamAppList(body = {}, handleError) {
   return request(`${apiconfig.baseUrl}/console/teams/${body.team_name}/apps`, {
     method: 'get',
+    shouldApply: body.agent_should_apply,
+    resourceScope: body.agent_scope,
     handleError,
     params: {
       page: body.page,
@@ -1049,6 +1051,7 @@ export async function fetchMyTeams(param) {
     `${apiconfig.baseUrl}/console/enterprise/${param.enterprise_id}/myteams`,
     {
       method: 'get',
+      shouldApply: param.agent_should_apply,
       params: {
         page: param.page,
         page_size: param.page_size,

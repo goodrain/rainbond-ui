@@ -70,6 +70,7 @@ test('management mount forwards legacy props, updates and disposes the independe
   const legacyProps = { dispatch() {}, baseInfo: { currentUser: { user_id: 'u' }, region_name: 'r' } };
   const Mount = component('./index', 'AgentPluginMount', {
     publicAgentUser, document: { createElement: () => ({ style: {}, remove() {} }) },
+    createAgentChatBridge: () => ({}),
     createAgentUserReader: readUser => async () => publicAgentUser(readUser()),
   });
   const instance = new Mount({ page: 'root', legacyProps, app: { protocolVersion: 1,
