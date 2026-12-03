@@ -97,7 +97,35 @@ test('team submission without expanded advanced fields defaults application name
   const payload = fixture.submissions[0].payload;
   assert.equal(payload.group_id, undefined);
   assert.equal(payload.group_name, '迁移测试');
-  assert.equal(payload.k8s_app, 'qianyiceshi');
+  assert.equal(payload.k8s_app, 'migration-vm');
+});
+
+test('default team application uses the legal component English name when the display name is longer than16', () => {
+  const fixture = formHarness({ groupId: undefined, routeApplication: '', url: 'https://example.invalid/cirros.qcow2' });
+  Object.assign(fixture.fields, { service_cname: 'vmfull1203-default', k8s_component_name: 'vf1203-default' });
+  fixture.instance.handleSubmit({ preventDefault() {} });
+  assert.equal(fixture.submissions.length, 1);
+  const payload = fixture.submissions[0].payload;
+  assert.equal(payload.group_name, 'vmfull1203-default');
+  assert.equal(payload.k8s_app, 'vf1203-default');
+  let invalid;
+  fixture.instance.handleValidateK8sName(null, payload.k8s_app, error => { invalid = error; });
+  assert.equal(invalid, undefined);
+});
+
+test('generated application fallback is bounded and valid while manual English input keeps its validator', () => {
+  const fixture = formHarness({ groupId: undefined, routeApplication: '' });
+  for (const name of ['迁移测试环境应用名称很长', 'a-very-long-application-name-', '123 example !', '', '---']) {
+    const value = fixture.instance.getDefaultApplicationEnglishName({ service_cname: name });
+    assert.ok(value.length <=16 && /^[a-z]([-a-z0-9]*[a-z0-9])?$/.test(value), value);
+  }
+  Object.assign(fixture.fields, { service_cname: 'vmfull1203-default', k8s_component_name: 'vf1203-default', group_name: '自定应用', k8s_app: 'my-explicit-app' });
+  fixture.instance.handleSubmit({ preventDefault() {} });
+  assert.equal(fixture.submissions[0].payload.group_name, '自定应用');
+  assert.equal(fixture.submissions[0].payload.k8s_app, 'my-explicit-app');
+  let invalid;
+  fixture.instance.handleValidateK8sName(null, 'my-manual-name-too-long', error => { invalid = error; });
+  assert.equal(invalid.message, 'placeholder.max16');
 });
 
 test('team submission preserves application names entered in the advanced fields', () => {
