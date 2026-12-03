@@ -1381,6 +1381,9 @@ const componentOverview = {
     'componentOverview.body.JavaMavenConfig.input': '请输入启动命令',
     // tabs栏>Resource>JavaCNBConfig
     'componentOverview.body.JavaCNBConfig.disable_cache_tip': '控制本次构建是否禁用缓存',
+    'componentOverview.body.CNBVersion.unsupported_architecture': '当前 PHP 构建环境支持的架构为 {supported}，当前组件架构为 {architecture}，不支持源码构建。请更换组件架构或使用支持此架构的构建环境。',
+    'componentOverview.body.CNBVersion.unknown_architecture': '未知',
+    'componentOverview.body.CNBVersion.no_supported_architectures': '无',
     'componentOverview.body.CNBVersion.unavailable': '不可用',
     'componentOverview.body.CNBVersion.retired': '当前构建环境不支持已保存的版本 {version}。请选择可用版本后保存，系统不会自动升级语言版本。',
     'componentOverview.body.CNBVersion.no_versions': '当前构建环境未提供可用版本，暂时无法保存此构建配置。',

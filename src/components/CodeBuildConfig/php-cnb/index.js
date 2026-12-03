@@ -1,7 +1,7 @@
 import React, { PureComponent } from 'react';
-import { Form, Icon, Input, Radio, Switch, Tooltip } from 'antd';
+import { Alert, Form, Icon, Input, Radio, Switch, Tooltip } from 'antd';
 import { formatMessage } from '@/utils/intl';
-import { createCnbPolicyVersionValidator, resolveCnbPolicyVersion } from '../cnbVersionPolicy';
+import { createCnbArchitectureValidator, createCnbPolicyVersionValidator, getCnbArchitectureState, resolveCnbPolicyVersion } from '../cnbVersionPolicy';
 import CnbVersionSelector from '../CnbVersionSelector';
 import buildEnvHelpers from '../buildEnvHelpers';
 
@@ -82,10 +82,17 @@ class PHPCNBConfig extends PureComponent {
     const { envs = {}, form, cnbVersionPolicy } = this.props;
     const { getFieldDecorator } = form;
     const versions = getPHPVersions(cnbVersionPolicy);
+    const runtimePolicy = cnbVersionPolicy?.php?.php || {};
+    const architectureState = getCnbArchitectureState(runtimePolicy, this.props.architecture);
+    const architectureMessage = formatMessage({ id: 'componentOverview.body.CNBVersion.unsupported_architecture' }, {
+      architecture: architectureState.targetArchitecture || formatMessage({ id: 'componentOverview.body.CNBVersion.unknown_architecture' }),
+      supported: architectureState.supportedArchitectures.join(', ') || formatMessage({ id: 'componentOverview.body.CNBVersion.no_supported_architectures' })
+    });
     const { startMode } = this.state;
 
     return (
       <div>
+        {architectureState.unsupported && <Alert type="error" showIcon message={architectureMessage} />}
         <Form.Item
           {...formItemLayout}
           label={renderLabelWithTip(
@@ -107,13 +114,16 @@ class PHPCNBConfig extends PureComponent {
           )}
         >
           {getFieldDecorator('BP_PHP_VERSION', {
-            rules: [{ validator: createCnbPolicyVersionValidator('php', versions, formatMessage({ id: 'componentOverview.body.CNBVersion.select_supported' })) }],
+            rules: [
+              { validator: createCnbArchitectureValidator(runtimePolicy, this.props.architecture, architectureMessage) },
+              { validator: createCnbPolicyVersionValidator('php', versions, formatMessage({ id: 'componentOverview.body.CNBVersion.select_supported' })) }
+            ],
             initialValue: getPHPDefaultVersion(
               cnbVersionPolicy,
               firstNonEmptyEnv(envs, ['BP_PHP_VERSION', 'BUILD_RUNTIMES', 'RUNTIMES'])
             )
           })(
-            <CnbVersionSelector policyKey="php" versions={versions} />
+            <CnbVersionSelector policyKey="php" versions={versions} disabled={architectureState.unsupported} />
           )}
         </Form.Item>
 

@@ -53,6 +53,29 @@ const isCnbPolicyVersionSupported = (policyKey, versions = [], value = '') => {
   return Boolean(normalized && Array.isArray(versions) && versions.includes(normalized));
 };
 
+const normalizeCnbArchitecture = value => {
+  const architecture = String(value || '').trim().toLowerCase();
+  return { x86_64: 'amd64', x64: 'amd64', aarch64: 'arm64' }[architecture] || architecture;
+};
+
+const getCnbArchitectureState = (runtimePolicy = {}, architecture = '') => {
+  const known = Object.prototype.hasOwnProperty.call(runtimePolicy, 'supported_architectures');
+  const supportedArchitectures = Array.isArray(runtimePolicy.supported_architectures)
+    ? runtimePolicy.supported_architectures.map(normalizeCnbArchitecture).filter(value => value === 'amd64' || value === 'arm64')
+    : [];
+  const targetArchitecture = normalizeCnbArchitecture(architecture || runtimePolicy.target_architecture);
+  return {
+    supportedArchitectures,
+    targetArchitecture,
+    known,
+    unsupported: known && (!supportedArchitectures.length || Boolean(targetArchitecture) && !supportedArchitectures.includes(targetArchitecture))
+  };
+};
+
+const createCnbArchitectureValidator = (runtimePolicy, architecture, message) => (rule, value, callback) => {
+  callback(getCnbArchitectureState(runtimePolicy, architecture).unsupported ? message : undefined);
+};
+
 const createCnbPolicyVersionValidator = (policyKey, versions, message) => (rule, value, callback) => {
   callback(isCnbPolicyVersionSupported(policyKey, versions, value) ? undefined : message);
 };
@@ -61,5 +84,7 @@ module.exports = {
   normalizeCnbPolicyVersion,
   resolveCnbPolicyVersion,
   isCnbPolicyVersionSupported,
-  createCnbPolicyVersionValidator
+  createCnbPolicyVersionValidator,
+  getCnbArchitectureState,
+  createCnbArchitectureValidator
 };

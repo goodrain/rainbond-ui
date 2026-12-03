@@ -2,7 +2,9 @@ const {
   normalizeCnbPolicyVersion,
   resolveCnbPolicyVersion,
   isCnbPolicyVersionSupported,
-  createCnbPolicyVersionValidator
+  createCnbPolicyVersionValidator,
+  getCnbArchitectureState,
+  createCnbArchitectureValidator
 } = require('./cnbVersionPolicy');
 
 describe('CodeBuildConfig CNB version policy helpers', () => {
@@ -56,5 +58,36 @@ describe('CodeBuildConfig CNB version policy helpers', () => {
     const callback = jest.fn();
     createCnbPolicyVersionValidator('java', [], 'not available')({}, '', callback);
     expect(callback).toHaveBeenCalledWith('not available');
+  });
+});
+
+
+describe('CNB architecture capability', () => {
+  it('rejects ARM PHP while preserving the supported version list', () => {
+    const runtimePolicy = { supported_architectures: ['amd64'], target_architecture: 'arm64' };
+    expect(getCnbArchitectureState(runtimePolicy).unsupported).toBe(true);
+    const callback = jest.fn();
+    createCnbArchitectureValidator(runtimePolicy, '', 'architecture unsupported')({}, '8.3', callback);
+    expect(callback).toHaveBeenCalledWith('architecture unsupported');
+  });
+
+  it('allows AMD PHP and normalizes architecture aliases', () => {
+    const runtimePolicy = { supported_architectures: ['x86_64'], target_architecture: 'amd64' };
+    expect(getCnbArchitectureState(runtimePolicy).unsupported).toBe(false);
+    expect(getCnbArchitectureState(runtimePolicy, 'aarch64').unsupported).toBe(true);
+    const callback = jest.fn();
+    createCnbArchitectureValidator(runtimePolicy, 'amd64', 'unsupported')({}, '8.3', callback);
+    expect(callback).toHaveBeenCalledWith(undefined);
+  });
+
+  it('keeps old Region responses compatible without claiming known support', () => {
+    const state = getCnbArchitectureState({}, 'arm64');
+    expect(state.known).toBe(false);
+    expect(state.unsupported).toBe(false);
+    expect(state.supportedArchitectures).toEqual([]);
+  });
+
+  it.each([[], null, 'amd64', ['armv7']])('fails closed for declared invalid capability %p', supported => {
+    expect(getCnbArchitectureState({ supported_architectures: supported }, 'arm64').unsupported).toBe(true);
   });
 });
