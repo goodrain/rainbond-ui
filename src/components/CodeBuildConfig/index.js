@@ -365,6 +365,7 @@ class CodeBuildConfig extends PureComponent {
         )}
         {isCNB && !isNodeJSLanguage(languageType) && (languageType === 'php' || languageType === 'PHP') && (
           <PHPCNBConfig
+            architecture={this.props.appDetail?.service?.arch || ''}
             envs={runtimeInfo}
             form={this.props.form}
             buildSourceArr={buildSourceArr}

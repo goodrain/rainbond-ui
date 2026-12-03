@@ -5,12 +5,12 @@ import { isCnbPolicyVersionSupported, normalizeCnbPolicyVersion } from './cnbVer
 
 class CnbVersionSelector extends PureComponent {
   render() {
-    const { policyKey, versions = [], value, onChange } = this.props;
+    const { policyKey, versions = [], value, onChange, disabled = false } = this.props;
     const selected = normalizeCnbPolicyVersion(policyKey, value);
     const unsupported = selected && !isCnbPolicyVersionSupported(policyKey, versions, selected);
     return (
       <div>
-        <Radio.Group value={selected} onChange={onChange}>
+        <Radio.Group value={selected} onChange={onChange} disabled={disabled}>
           {unsupported && (
             <Radio value={selected} disabled>
               {selected} ({formatMessage({ id: 'componentOverview.body.CNBVersion.unavailable' })})
