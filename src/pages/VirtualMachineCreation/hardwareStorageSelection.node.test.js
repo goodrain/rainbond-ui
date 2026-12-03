@@ -69,9 +69,9 @@ async function mounted(storage) {
   const submissions = [], retries = [], backs = [], abandons = [];
   const source = { name: 'native-name', sourceType: 'url', sourceName: 'installer.iso', os: 'Windows Server 2025', isIso: true };
   let instance;
-  const render = (creationStorage, sourceSummary = source) => {
+  const render = (creationStorage, sourceSummary = source, scopeKey = 'owned-route-scope') => {
     act(() => { ReactDOM.render(React.createElement(CreateVm, {
-      sourceSummary, creationStorage, onRetryStorage: () => retries.push(true),
+      key: scopeKey, sourceSummary, creationStorage, onRetryStorage: () => retries.push(true),
       onBackToSource: () => backs.push(true), onCancel: () => abandons.push(true),
       onCreate: values => submissions.push(values),
       wrappedComponentRef: value => { instance = value; }
@@ -124,17 +124,73 @@ test('ready storage requires a real offered value, confirms its label and submit
   assert.equal(fixture.submissions[0].disk_volume_type, 'ceph-rbd');
 });
 
-test('new storage options and a changed native source discard the old selection', async () => {
+test('only a fresh authoritative storage list can discard a no-longer-offered selection', async () => {
   const fixture = await mounted(ready);
-  act(() => fixture.instance.props.form.setFieldsValue({ disk_volume_type: 'ceph-rbd' }));
-  fixture.render({ status: 'ready', options: [{ value: 'local-ssd', label: 'Local SSD' }] });
-  await flush();
-  assert.equal(fixture.instance.props.form.getFieldValue('disk_volume_type'), undefined);
   act(() => fixture.instance.props.form.setFieldsValue({ disk_volume_type: 'local-ssd' }));
-  fixture.render(ready, { ...fixture.source, sourceName: 'other.iso' });
+  for (const status of ['loading', 'failed']) {
+    fixture.render({ status, options: [] });
+    await flush();
+    assert.equal(fixture.instance.props.form.getFieldValue('disk_volume_type'), 'local-ssd');
+    assert.equal(button(fixture.root, 'next').disabled, true);
+  }
+  fixture.render({ status: 'ready', options: [{ value: 'ceph-rbd', label: 'Ceph block storage' },
+    { value: 'archive-pool', label: 'Archive pool' }] });
   await flush();
   assert.equal(fixture.instance.props.form.getFieldValue('disk_volume_type'), undefined);
   assert.equal(fixture.instance.state.step, 0);
+  assert.equal(fixture.submissions.length, 0);
+  fixture.render(ready);
+  act(() => fixture.instance.props.form.setFieldsValue({ disk_volume_type: 'local-ssd' }));
+  fixture.render({ status: 'empty', options: [] });
+  await flush();
+  assert.equal(fixture.instance.props.form.getFieldValue('disk_volume_type'), undefined);
+  assert.equal(button(fixture.root, 'next').disabled, true);
+});
+
+test('returning through the same source keeps the second storage choice and custom resources during loading and fresh reads', async () => {
+  const fixture = await mounted(ready);
+  const instance = fixture.instance;
+  const selected = { cpu: 6, memory: 12, disk: 100, disk_volume_type: 'local-ssd' };
+  act(() => fixture.instance.selectResourcePreset({ target: { value: 'custom' } }));
+  act(() => fixture.instance.props.form.setFieldsValue(selected));
+  act(() => fixture.instance.next());
+  await flush();
+  assert.equal(fixture.instance.state.step, 1);
+  act(() => Simulate.click(button(fixture.root, 'previous')));
+  act(() => Simulate.click(button(fixture.root, 'previous')));
+  assert.equal(fixture.backs.length, 1);
+  const sameSourceRecollected = { ...fixture.source };
+  fixture.render({ status: 'loading', options: [] }, sameSourceRecollected);
+  await flush();
+  assert.equal(fixture.instance, instance);
+  assert.equal(fixture.instance.state.step, 0);
+  for (const [field, value] of Object.entries(selected))
+    assert.equal(fixture.instance.props.form.getFieldValue(field), value);
+  assert.equal(button(fixture.root, 'next').disabled, true);
+  fixture.render({ status: 'ready', options: ready.options.map(option => ({ ...option })) }, sameSourceRecollected);
+  await flush();
+  assert.equal(fixture.instance.props.form.getFieldValue('disk_volume_type'), 'local-ssd');
+  act(() => fixture.instance.next());
+  await flush();
+  assert.equal(fixture.instance.state.step, 1);
+  assert.ok(fixture.root.querySelector('[data-description=systemDisk]').textContent.includes('Local SSD'));
+  act(() => fixture.instance.submit());
+  await flush();
+  assert.deepEqual(JSON.parse(JSON.stringify(fixture.submissions)), [selected]);
+});
+
+test('a new keyed route scope gets a fresh native form instead of the old storage and resource draft', async () => {
+  const fixture = await mounted(ready);
+  const oldInstance = fixture.instance;
+  act(() => fixture.instance.props.form.setFieldsValue({ cpu: 6, memory: 12, disk: 100, disk_volume_type: 'local-ssd' }));
+  fixture.render(ready, fixture.source, 'different-team-region-application');
+  await flush();
+  assert.notEqual(fixture.instance, oldInstance);
+  assert.equal(fixture.instance.props.form.getFieldValue('disk_volume_type'), undefined);
+  assert.equal(fixture.instance.props.form.getFieldValue('cpu'), 4);
+  assert.equal(fixture.instance.props.form.getFieldValue('memory'), 8);
+  assert.equal(fixture.instance.props.form.getFieldValue('disk'), 80);
+  assert.equal(fixture.submissions.length, 0);
 });
 
 test('legacy deferred storage stays visibly unconfirmed, allows Next and submits no invented type', async () => {

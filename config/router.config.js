@@ -668,6 +668,12 @@ export default [
           },
 
           {
+            path: '/team/:teamName/region/:regionName/apps/:appID/create/vm',
+            component: './Create/vm',
+            name: 'applicationVmCreate',
+            authority: ['admin', 'user']
+          },
+          {
             path:
               '/team/:teamName/region/:regionName/create/vm/:type?/:image?',
             component: './Create/vm',
