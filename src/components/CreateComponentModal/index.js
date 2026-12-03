@@ -48,6 +48,11 @@ import mysql from '../../../public/images/mysql.svg';
 import postgresql from '../../../public/images/postgresql.svg';
 import rabbitmq from '../../../public/images/rabbitmq.svg';
 import redis from '../../../public/images/redis.svg';
+import mongodb from '../../../public/images/mongodb.svg';
+import kafka from '../../../public/images/kafka.svg';
+import elasticsearch from '../../../public/images/elasticsearch.svg';
+import minio from '../../../public/images/minio.svg';
+import clickhouse from '../../../public/images/clickhouse.svg';
 import {
   CodeIcon,
   DatabaseIcon,
@@ -85,7 +90,12 @@ const DATABASE_ICON_MAP = {
   mysql: mysql,
   postgresql: postgresql,
   rabbitmq: rabbitmq,
-  redis: redis
+  redis: redis,
+  mongodb: mongodb,
+  kafka: kafka,
+  elasticsearch: elasticsearch,
+  minio: minio,
+  clickhouse: clickhouse
 };
 
 const LLM_STATUS_META = {
