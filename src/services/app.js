@@ -3604,7 +3604,8 @@ export async function getListFiles(body = {},handleError) {
         region_name: body.region_name,
         pod_name: body.pod_name,
         container_name: body.container_name,
-        extend_method: body.extend_method
+        extend_method: body.extend_method,
+        metadata_only: body.metadata_only
       },
       handleError
     }
