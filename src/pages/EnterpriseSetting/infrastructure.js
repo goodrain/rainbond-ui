@@ -14,6 +14,7 @@ import styles from './index.less';
 import { FormattedMessage } from 'umi';
 import { formatMessage } from '@/utils/intl';
 import OauthTable from './oauthTable';
+import DeliveryReviewPolicy from './deliveryReviewPolicy';
 
 @connect(({ loading, global }) => ({
   rainbondInfo: global.rainbondInfo,
@@ -575,6 +576,7 @@ class Infrastructure extends PureComponent {
     );
     return (
       <Fragment>
+        <DeliveryReviewPolicy key={eid} enterpriseId={eid} />
         {openSmsConfig && (
           <SmsConfigForm
             eid={eid}

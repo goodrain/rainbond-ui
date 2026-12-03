@@ -51,7 +51,8 @@ async function sourceComponents(scope) {
 }
 
 
-export async function loadDeliveryCenter({ user, kind, groupId, scope, component, components, page = 1 }) {
+export async function loadDeliveryCenter({ user, kind, groupId, scope, component, components, enterpriseId, page = 1 }) {
+  if (kind === 'reviewPolicy') return request(`${url(enterpriseId)}/review-policy`, { method: 'get', showMessage: false, handleError: () => {} });
   if (kind === 'source') {
     const response = await loadDeliverySource(scope, { showMessage: false, handleError: () => {} });
     if (!response || !response.bean || !Array.isArray(response.bean.apps)) throw new Error('workflow.sourceUnavailable');
@@ -140,5 +141,11 @@ export async function retryDeliveryTask(taskId) {
 export async function loadDeliveryUpgrade(taskId) {
   return request(`${apiconfig.baseUrl}/console/delivery-tasks/${encodeURIComponent(taskId)}/upgrade`, {
     method: 'get', showMessage: false, timeout: 15000
+  });
+}
+
+export async function saveDeliveryReviewPolicy({ enterpriseId, enabled }) {
+  return request(`${url(enterpriseId)}/review-policy`, {
+    method: 'put', data: { local_market_review_enabled: enabled }, showMessage: false, handleError: () => {}
   });
 }

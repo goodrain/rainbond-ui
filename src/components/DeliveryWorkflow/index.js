@@ -6,7 +6,7 @@ import { formatMessage } from '@/utils/intl';
 import ComponentConfig from '../../pages/Group/Delivery/ComponentConfig';
 import DeliveryUpgradeAction from './DeliveryUpgradeAction';
 import workflowStyles from './version.less';
-const { listingRequiresReview, versionPublications } = require('../../utils/deliveryWorkflow');
+const { isLocalListing, versionPublications } = require('../../utils/deliveryWorkflow');
 export const w = (key, values) => formatMessage({ id: `workflow.${key}` }, values);
 export const deliveryRecordsLabel = (items, normal = 'deliveryRecordsTab') => w(items.some(item => item.kind === 'test') ?
   items.every(item => item.kind === 'test') ? 'testRecordsTab' : 'deliveryAndTestRecords' : normal);
@@ -16,8 +16,8 @@ export const taskStatusLabel = row => row.kind === 'offline' ? <Badge status={ro
   text={w(row.status === 'succeeded' ? 'packageReady' : row.status === 'failed' ? 'packageFailed' : 'packaging')} /> : statusLabel(row.status);
 
 const onlineStatusLabel = status => ({ not_started: 'onlineSyncNotStarted', publishing: 'onlineSyncing', published: 'onlineSynced', failed: 'onlineSyncFailed' }[status] || status);
-export const listingStatusLabel = (item, retry = true) => ['unlisted', 'cancelled'].includes(item.publication_status) ? statusLabel(item.publication_status) : !listingRequiresReview(item) ? <span>{statusLabel(item.publication_status || 'not_started', onlineStatusLabel(item.publication_status || 'not_started'))}
-  {retry && item.publication_status === 'failed' && item.publication_task_id && <TaskRetryButton taskId={item.publication_task_id} owner={item.applicant_id} />}</span> : <span>{statusLabel(item.status)}{item.status === 'approved' &&
+export const listingStatusLabel = (item, retry = true) => ['unlisted', 'cancelled'].includes(item.publication_status) ? statusLabel(item.publication_status) : !isLocalListing(item) ? <span>{statusLabel(item.publication_status || 'not_started', onlineStatusLabel(item.publication_status || 'not_started'))}
+  {retry && item.publication_status === 'failed' && item.publication_task_id && <TaskRetryButton taskId={item.publication_task_id} owner={item.applicant_id} />}</span> : <span>{statusLabel(item.status, item.auto_approved ? 'autoApproved' : item.status)}{item.status === 'approved' &&
   <span style={{ marginLeft: 8 }}>{statusLabel(item.publication_status || 'not_started')}
     {retry && item.publication_status === 'failed' && item.publication_task_id && <TaskRetryButton adminOnly taskId={item.publication_task_id} />}</span>}</span>;
 
@@ -26,10 +26,10 @@ export class PublicationStatuses extends PureComponent {
     const { item, compact = false, retry = true } = this.props;
     return <span className={`${workflowStyles.publicationStatuses} ${compact ? workflowStyles.compactPublications : ''}`}>
       {versionPublications(item).map(row => {
-        const local = listingRequiresReview(row), status = ['unlisted', 'cancelled'].includes(row.publication_status) ? row.publication_status : local ? row.status : row.publication_status || 'not_started';
+        const local = isLocalListing(row), status = ['unlisted', 'cancelled'].includes(row.publication_status) ? row.publication_status : local ? row.status : row.publication_status || 'not_started';
         return <span className={workflowStyles.publicationStatus} key={row.id}>
           <span className={workflowStyles.publicationChannel}>{w(local ? 'localCatalog' : 'onlineMarket')}：</span>
-          {compact ? statusLabel(status, local ? status : onlineStatusLabel(status)) : listingStatusLabel(row, retry)}
+          {compact ? statusLabel(status, local ? row.auto_approved && status === 'approved' ? 'autoApproved' : status : onlineStatusLabel(status)) : listingStatusLabel(row, retry)}
         </span>;
       })}
     </span>;
@@ -58,6 +58,8 @@ export class ListingModal extends PureComponent {
   render() {
     const { template, busy, onCancel, onSubmit } = this.props;
     const online = this.state.destination === 'market';
+    const policyKnown = typeof this.props.reviewEnabled === 'boolean';
+    const reviewRequired = !online && this.props.reviewEnabled === true;
     const duplicate = (this.props.existingRequests || []).some(row => {
       const destination = row.destination || {type:'local'};
       if ((destination.type || 'local') !== this.state.destination || online && destination.market_id !== this.state.marketId) return false;
@@ -67,9 +69,9 @@ export class ListingModal extends PureComponent {
         !(online && row.status === 'pending' && !row.publication_task_id));
     });
     return <Modal visible title={w('publishVersion')} onCancel={busy ? undefined : onCancel} confirmLoading={busy} closable={!busy} maskClosable={false}
-      okText={w(online ? 'startMarketSync' : 'submit')} okButtonProps={{disabled:duplicate || online && (this.state.marketsLoading || this.state.marketFailed || !this.state.marketId)}} cancelText={w('cancel')} onOk={() => {
-        if (duplicate) return;
-        if (!online && !this.state.reason.trim() || online && !this.state.marketId) { this.setState({ error: true }); return; }
+      okText={w(online ? 'startMarketSync' : reviewRequired ? 'submit' : 'listAction')} okButtonProps={{disabled:duplicate || !online && !policyKnown || online && (this.state.marketsLoading || this.state.marketFailed || !this.state.marketId)}} cancelText={w('cancel')} onOk={() => {
+        if (duplicate || !online && !policyKnown) return;
+        if (reviewRequired && !this.state.reason.trim() || online && !this.state.marketId) { this.setState({ error: true }); return; }
         onSubmit(online ? '' : this.state.reason.trim(), { type: this.state.destination, ...(this.state.destination === 'market' ? { market_id: this.state.marketId } : {}) });
       }}>
       <p>{template.template_name} · {template.version}</p>
@@ -85,9 +87,9 @@ export class ListingModal extends PureComponent {
             {this.state.markets.map(market => <Select.Option key={market.id} value={market.id}>{market.name}</Select.Option>)}
           </Select>{this.state.marketFailed && <span>{w('marketsUnavailable')}</span>}
         </Form.Item>}
-        {!online && <Form.Item label={w('reason')} required validateStatus={this.state.error ? 'error' : undefined} help={this.state.error ? w('reasonRequired') : undefined}>
+        {!online && <Form.Item label={w('reason')} required={reviewRequired} validateStatus={this.state.error ? 'error' : undefined} help={this.state.error ? w('reasonRequired') : undefined}>
         <Input.TextArea rows={4} maxLength={500} value={this.state.reason} onChange={event => this.setState({ reason: event.target.value, error: false })} />
-      </Form.Item>}</Form><p>{w(duplicate ? 'alreadySubmitted' : online ? 'onlineListingHelp' : 'listingHelp')}</p>
+      </Form.Item>}</Form><p>{w(duplicate ? 'alreadySubmitted' : online ? 'onlineListingHelp' : !policyKnown ? 'reviewPolicyUnavailable' : reviewRequired ? 'listingHelp' : 'automaticListingHelp')}</p>
     </Modal>;
   }
 }

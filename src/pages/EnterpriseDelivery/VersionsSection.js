@@ -8,7 +8,7 @@ import styles from './asset.less';
 import VersionConfiguration from './VersionConfiguration';
 import VersionChanges from './VersionChanges';
 const { defaultComparison, orderedVersions, localMarketTemplatePath } = require('../../utils/deliveryAsset');
-const { listingRequiresReview, listingDeployable, versionPublications, successfulDeliveryEnvironments } = require('../../utils/deliveryWorkflow');
+const { isLocalListing, listingDeployable, versionPublications, successfulDeliveryEnvironments } = require('../../utils/deliveryWorkflow');
 
 export default class VersionsSection extends PureComponent {
   state = { tabs: {}, expandedNotes: {} };
@@ -17,7 +17,7 @@ export default class VersionsSection extends PureComponent {
     const versions = orderedVersions(group.versions), profile = group.profile || { name: group.template_name,
       logo: versions[0] && versions[0].template.logo, description: versions[0] && versions[0].template.template_description };
     const template = item && item.template, history = template ? deployments.filter(row => row.template_id === template.id) : [];
-    const publications = versionPublications(item), local = publications.find(listingRequiresReview);
+    const publications = versionPublications(item), local = publications.find(isLocalListing);
     const deployable = publications.find(listingDeployable);
     const versionIds = new Set(versions.map(row => row.template.id));
     const environments = successfulDeliveryEnvironments(deployments.filter(row => row.template_group_id ?
