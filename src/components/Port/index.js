@@ -26,6 +26,35 @@ import { formatMessage } from '@/utils/intl';
 const { Option } = Select;
 const FormItem = Form.Item;
 
+export class PortTable extends PureComponent {
+  render() {
+    const { children, showDomain = true } = this.props;
+    return (
+      <div className={styles.tableWrapper}>
+        <table className={styles.table}>
+          <colgroup>
+            <col className={styles.portColumn} />
+            <col className={styles.protocolColumn} />
+            <col />
+            {showDomain && <col className={styles.policyColumn} />}
+            <col className={styles.operationColumn} />
+          </colgroup>
+          <thead>
+            <tr>
+              <th scope="col"><FormattedMessage id="componentOverview.body.Ports.port_number" /></th>
+              <th scope="col"><FormattedMessage id="componentOverview.body.Ports.port_protocol" /></th>
+              <th scope="col"><FormattedMessage id="componentOverview.body.Ports.service_information" /></th>
+              {showDomain && <th scope="col"><FormattedMessage id="componentOverview.body.Ports.access_policy" /></th>}
+              <th scope="col"><FormattedMessage id="componentOverview.body.Ports.operation" /></th>
+            </tr>
+          </thead>
+          <tbody>{children}</tbody>
+        </table>
+      </div>
+    );
+  }
+}
+
 @connect(({ region, appControl }) => {
   return {
     appDetail: appControl.appDetail,
@@ -267,6 +296,7 @@ export default class Index extends PureComponent {
     const outerUrl = appPortUtil.getOuterUrl(port);
     const innerUrl = appPortUtil.getInnerUrl(port);
     const showAlias = appPortUtil.getShowAlias(port);
+    const [aliasHost, aliasPort] = showAlias.split(':');
     const domains = appPortUtil.getDomains(port);
     const tcp_domains = appPortUtil.getTcpDomains(port);
     let { showDomain } = this.props;
@@ -310,66 +340,7 @@ export default class Index extends PureComponent {
       return item.team_region_name === globalUtil.getCurrRegionName();
     });
 
-    return (
-      <table
-        className={styles.table}
-        style={{
-          width: '100%',
-          marginBottom: 8
-        }}
-      >
-        <thead>
-          <tr>
-            <th
-              style={{
-                width: 60
-              }}
-            >
-              
-              <FormattedMessage id='componentOverview.body.Ports.port_number'/>
-
-            </th>
-            <th
-              style={{
-                width: 100
-              }}
-            >
-              
-              <FormattedMessage id='componentOverview.body.Ports.port_protocol'/>
-
-            </th>
-            <th
-              style={{
-                width: '50%'
-              }}
-            >
-              
-              <FormattedMessage id='componentOverview.body.Ports.service_information'/>
-
-            </th>
-            {showDomain && (
-              <th
-                style={{
-                  width: '30%'
-                }}
-              >
-                
-              <FormattedMessage id='componentOverview.body.Ports.access_policy'/>
-
-              </th>
-            )}
-            <th
-              style={{
-                width: 100
-              }}
-            >
-              
-              <FormattedMessage id='componentOverview.body.Ports.operation'/>
-
-            </th>
-          </tr>
-        </thead>
-        <tbody>
+    const row = (
           <tr>
             <td>{port.container_port}</td>
             <td>
@@ -390,39 +361,37 @@ export default class Index extends PureComponent {
                 </div>
               )}
             </td>
-            <td>
-              <div
-                style={{
-                  borderBottom: '1px solid #e8e8e8',
-                  marginBottom: 8,
-                  paddingBottom: 8
-                }}
-              >
+            <td className={styles.serviceInformation}>
+              <div className={`${styles.serviceSection} ${styles.internalService}`}>
                 <p>
                   <span className={styles.label}><FormattedMessage id='componentOverview.body.Ports.internal_service'/></span>
-                  <Switch
-                    checked={appPortUtil.isOpenInner(port)}
-                    onChange={this.handleInnerChange}
-                    size="small"
-                  />
+                  <span className={styles.serviceValue}>
+                    <Switch
+                      checked={appPortUtil.isOpenInner(port)}
+                      onChange={this.handleInnerChange}
+                      size="small"
+                    />
+                  </span>
                 </p>
                 <p>
                   <span className={styles.label}><FormattedMessage id='componentOverview.body.Ports.access_address'/></span>
-                  {innerUrl || '-'}
+                  <span className={styles.serviceValue} title={innerUrl || ''}>{innerUrl || '-'}</span>
                 </p>
-                <p className={styles.lr}>
+                <p>
                   <span className={styles.label}><FormattedMessage id='componentOverview.body.Ports.use_alias'/></span>
                   <a
+                    className={styles.aliasLink}
+                    title={showAlias}
                     href="javascript:;"
                     onClick={() => {
                       this.props.onEditAlias(port);
                     }}
                   >
-                    {showAlias}
+                    <span>{aliasHost}</span><span>:</span><span>{aliasPort}</span>
                   </a>
                 </p>
               </div>
-              <div>
+              <div className={styles.serviceSection}>
                 <p>
                   {/* {
                     (showOuterUrl && outerUrl) ?
@@ -441,13 +410,15 @@ export default class Index extends PureComponent {
                       ''
                   } */}
                   <span className={styles.label}><FormattedMessage id='componentOverview.body.Ports.external_service'/></span>
-                  <Switch
-                    checked={appPortUtil.isOpenOuter(port)}
-                    onChange={value => {
-                      this.handleOuterChange(value);
-                    }}
-                    size="small"
-                  />
+                  <span className={styles.serviceValue}>
+                    <Switch
+                      checked={appPortUtil.isOpenOuter(port)}
+                      onChange={value => {
+                        this.handleOuterChange(value);
+                      }}
+                      size="small"
+                    />
+                  </span>
                 </p>
                 {/* <p className={styles.lr}>
                   <span className={styles.label}>访问地址</span>
@@ -456,10 +427,10 @@ export default class Index extends PureComponent {
                     : '-'}
                 </p> */}
                 {showOuterUrl && outerUrl ? (
-                  <div>
+                  <div className={styles.externalEndpoints}>
                     {domains.map(domain => {
                       return (
-                        <div style={{ paddingLeft: '70px' }}>
+                        <div>
                           {domain.domain_type == 'goodrain-sld' ? (
                             <p>
                               <a
@@ -490,7 +461,10 @@ export default class Index extends PureComponent {
               </div>
             </td>
             {showDomain && (
-              <td>
+              <td className={styles.accessPolicy}>
+                {!domains.some(domain => domain.domain_type === 'www') && !tcp_domains.length && (
+                  <span className={styles.emptyValue}>-</span>
+                )}
                 {appPortUtil.canBindDomain(port) ? (
                   <div>
                     {domains.map(domain => {
@@ -609,7 +583,10 @@ export default class Index extends PureComponent {
               </p>
             </td>
           </tr>
-        </tbody>
+    );
+    return (
+      <React.Fragment>
+        {this.props.rowOnly ? row : <PortTable showDomain={showDomain}>{row}</PortTable>}
         {this.state.visibleModal && (
           <Modal
             title={<FormattedMessage id='componentOverview.body.Ports.msg'/>}
@@ -666,7 +643,7 @@ export default class Index extends PureComponent {
             </ul>
           </Modal>
         )}
-      </table>
+      </React.Fragment>
     );
   }
 }

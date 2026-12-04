@@ -6,7 +6,7 @@ import AddDomain from '../../components/AddDomain';
 import AddPort from '../../components/AddPort';
 import ConfirmModal from '../../components/ConfirmModal';
 import NoPermTip from '../../components/NoPermTip';
-import Port from '../../components/Port';
+import Port, { PortTable } from '../../components/Port';
 import ScrollerX from '../../components/ScrollerX';
 import SubDomain from '../../components/SubDomain';
 import SubPort from '../../components/SubPort';
@@ -656,23 +656,26 @@ export default class Index extends PureComponent {
         ) : (
           <Card bodyStyle={{padding:12}}>
             <ScrollerX sm={700}>
-              {ports.map(port => (
-                <Port
-                  key={port.container_port}
-                  port={port}
-                  onDelete={this.handleDeletePort}
-                  onEditAlias={this.showEditAlias}
-                  onSubmitProtocol={this.handleSubmitProtocol}
-                  onOpenInner={this.handleOpenInner}
-                  onCloseInner={this.onCloseInner}
-                  onOpenOuter={this.handleOpenOuter}
-                  onCloseOuter={this.onCloseOuter}
-                  onAddDomain={this.onAddDomain}
-                  onDeleteDomain={this.handleDeleteDomain}
-                  onSubDomain={this.showSubDomain}
-                  onSubPort={this.showSubPort}
-                />
-              ))}
+              <PortTable>
+                {ports.map(port => (
+                  <Port
+                    key={port.container_port}
+                    rowOnly
+                    port={port}
+                    onDelete={this.handleDeletePort}
+                    onEditAlias={this.showEditAlias}
+                    onSubmitProtocol={this.handleSubmitProtocol}
+                    onOpenInner={this.handleOpenInner}
+                    onCloseInner={this.onCloseInner}
+                    onOpenOuter={this.handleOpenOuter}
+                    onCloseOuter={this.onCloseOuter}
+                    onAddDomain={this.onAddDomain}
+                    onDeleteDomain={this.handleDeleteDomain}
+                    onSubDomain={this.showSubDomain}
+                    onSubPort={this.showSubPort}
+                  />
+                ))}
+              </PortTable>
             </ScrollerX>
           </Card>
         )}

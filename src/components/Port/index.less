@@ -1,41 +1,121 @@
+@import '~antd/lib/style/themes/default.less';
+
+.tableWrapper {
+  width: 100%;
+  margin-bottom: 8px;
+  overflow-x: auto;
+}
+
 .table {
-	    border:1px solid #e8e8e8;
-	    th {
-	       white-space: nowrap;
-	       padding: 8px 16px;
-	       border-bottom: 1px solid #e8e8e8;
-	       background: #fafafa;
-	    }
-	    td {
-	       padding: 16px;
-	       border:1px solid #e8e8e8;
-	       
-	    }
-	    .label { color: @rbd-content-color-secondary;margin-right: 16px;}
-	    p {
-	    	margin-bottom: 0px;
-	    	overflow:hidden;
-	    }
-	    
-	    .lr {
-	      	overflow:hidden;
-	       .label {float:left;}
-	       a {display: block;overflow:hidden;word-wrap: break-word; 
-word-break: normal; }
-	    }
+  width: 100%;
+  min-width: 700px;
+  table-layout: fixed;
+  border-collapse: collapse;
+  border: 1px solid @border-color-base;
+  color: @text-color;
+  font-size: @rbd-content-size;
+  line-height: @rbd-content-line-height;
+
+  th {
+    padding: 12px 16px;
+    white-space: nowrap;
+    background: @rbd-background-color;
+    border-bottom: 1px solid @border-color-base;
+    text-align: left;
+  }
+
+  td {
+    padding: 16px;
+    border: 1px solid @border-color-base;
+    vertical-align: middle;
+  }
+
+  p {
+    margin-bottom: 0;
+  }
 }
-.ul{
-    list-style: none;
-    :global{
-        li {
-            margin-bottom: 10px !important;
-        }
-    }
+
+.portColumn,
+.operationColumn {
+  width: 80px;
 }
-.tdPadding{
-    :global{
-        .ant-table-tbody tr td{
-            padding: 8px 8px !important;
-        }
+
+.protocolColumn {
+  width: 96px;
+}
+
+.policyColumn {
+  width: 22%;
+}
+
+.table .serviceInformation {
+  vertical-align: top;
+}
+
+.serviceSection {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 6px 12px;
+  align-items: start;
+
+  > p {
+    display: contents;
+  }
+}
+
+.internalService {
+  margin-bottom: 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid @border-color-base;
+}
+
+.label {
+  color: @text-color-secondary;
+  white-space: nowrap;
+}
+
+.serviceValue,
+.externalEndpoints,
+.accessPolicy {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+
+.aliasLink {
+  display: inline-flex;
+  flex-wrap: wrap;
+  min-width: 0;
+  max-width: 100%;
+
+  > span {
+    flex: 0 0 auto;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+}
+
+.externalEndpoints {
+  grid-column: 2;
+}
+
+.emptyValue {
+  color: @text-color-secondary;
+}
+
+.ul {
+  :global {
+    li {
+      margin-bottom: 10px !important;
     }
+  }
+}
+
+.tdPadding {
+  :global {
+    .ant-table-tbody tr td {
+      padding: 8px 8px !important;
+    }
+  }
 }

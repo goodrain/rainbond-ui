@@ -26,7 +26,7 @@ import ScrollerX from '../../components/ScrollerX';
 import ConfirmModal from '../../components/ConfirmModal';
 import EditPortAlias from '../../components/EditPortAlias';
 import EnvironmentVariable from '../../components/EnvironmentVariable';
-import Port from '../../components/Port';
+import Port, { PortTable } from '../../components/Port';
 import {
   addMnt,
   getMnt
@@ -249,23 +249,28 @@ class Ports extends PureComponent {
           </Button>
         </div>
         <div className={styles.ports}>
-          {ports.map(port => {
-            return (
-              <Port
-                key={port.ID}
-                showOuterUrl={false}
-                showDomain={false}
-                port={port}
-                onDelete={this.handleDeletePort}
-                onEditAlias={this.showEditAlias}
-                onSubmitProtocol={this.handleSubmitProtocol}
-                onOpenInner={this.handleOpenInner}
-                onCloseInner={this.onCloseInner}
-                onOpenOuter={this.handleOpenOuter}
-                onCloseOuter={this.onCloseOuter}
-              />
-            );
-          })}
+          {ports.length > 0 && (
+            <PortTable showDomain={false}>
+              {ports.map(port => {
+                return (
+                  <Port
+                    key={port.ID}
+                    rowOnly
+                    showOuterUrl={false}
+                    showDomain={false}
+                    port={port}
+                    onDelete={this.handleDeletePort}
+                    onEditAlias={this.showEditAlias}
+                    onSubmitProtocol={this.handleSubmitProtocol}
+                    onOpenInner={this.handleOpenInner}
+                    onCloseInner={this.onCloseInner}
+                    onOpenOuter={this.handleOpenOuter}
+                    onCloseOuter={this.onCloseOuter}
+                  />
+                );
+              })}
+            </PortTable>
+          )}
           {!ports.length ? (
             <p
               style={{
