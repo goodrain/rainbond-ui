@@ -65,6 +65,8 @@ const teamOverview = {
   'firstDeployGuide.noCreatePermission': 'You do not have permission to create applications. Contact a team administrator.',
   'teamOverview.startCreate':'Start Creating',
   'teamOverview.visitApp':'Access App',
+  'teamOverview.renameApp': 'Rename',
+  'teamOverview.renameAppTitle': 'Rename Application',
 }
 
 //团队下的应用
