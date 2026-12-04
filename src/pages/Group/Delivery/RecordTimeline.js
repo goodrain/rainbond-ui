@@ -27,7 +27,7 @@ export default class RecordTimeline extends PureComponent {
     const exports = history.filter(item => item.kind === 'offline').slice().sort((a, b) => (Date.parse(b.created_at) || 0) - (Date.parse(a.created_at) || 0));
     const publicationState = workflowFailed ? <span className={styles.statusField}>{w('loadFailed')}</span> :
       deleted ? <Tag>{t('deletedVersion')}</Tag> : publications.length ? publications.map(item => <span key={item.id}>
-        {w(item.destination && item.destination.type === 'market' ? 'onlineMarket' : 'localCatalog')}：{listingStatusLabel(item)}
+        {w(item.destination && item.destination.type === 'market' ? 'onlineMarket' : 'localCatalog')}{item.market_app_name ? ` · ${item.market_app_name}` : ''}：{listingStatusLabel(item)}
       </span>) : <Badge status="default" text={w('notListed')} />;
     const menu = <Menu onClick={({ key }) => {
       if (key === 'delete') onDelete(record);

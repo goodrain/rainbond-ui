@@ -17,7 +17,9 @@ function localListingAction(items) {
 function latestPublications(items) {
   const destinations = new Map();
   items.slice().sort((a,b) => (Date.parse(b.submitted_at) || 0) - (Date.parse(a.submitted_at) || 0)).forEach(item => {
-    const destination = item.destination || { type: 'local' }, key = `${destination.type || 'local'}:${destination.market_id || ''}`;
+    const destination = item.destination || { type: 'local' };
+    const target = destination.type === 'market' ? destination.app_id || item.market_app_id || '' : '';
+    const key = `${destination.type || 'local'}:${destination.market_id || ''}:${target}`;
     if (!destinations.has(key)) destinations.set(key, item);
   });
   return [...destinations.values()];
