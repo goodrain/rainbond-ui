@@ -63,6 +63,8 @@ const teamOverview = {
   'firstDeployGuide.noCreatePermission': '你没有创建应用的权限，请联系团队管理员。',
   'teamOverview.startCreate':'开始创建',
   'teamOverview.visitApp':'访问应用',
+  'teamOverview.renameApp': '重命名',
+  'teamOverview.renameAppTitle': '重命名应用',
 }
 
 //团队下的应用

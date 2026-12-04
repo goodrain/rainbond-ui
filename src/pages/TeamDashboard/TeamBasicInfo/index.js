@@ -10,6 +10,7 @@ import FirstDeployGuide, {
   getFeaturedMarketSearchName,
   resolveFeaturedMarketApp
 } from '../../../components/FirstDeployGuide';
+import RenameAppModal from './RenameAppModal';
 import {
   CodeIcon,
   StoreIcon,
@@ -78,6 +79,8 @@ export default class index extends Component {
       marketResolved: false,
       featuredMarketApps: [],
       featuredMarketApp: null,
+      renameApp: null,
+      renameLoading: false,
     };
     // 标记组件是否已挂载
     this._isMounted = false;
@@ -572,6 +575,73 @@ export default class index extends Component {
     this.loadHotApp();
   };
 
+  handleRenameAppClick = (item, e) => {
+    this.stopAppActionEvent(e);
+    this.setState({ renameApp: item });
+  };
+
+  cancelRenameApp = () => {
+    if (!this.state.renameLoading) {
+      this.setState({ renameApp: null });
+    }
+  };
+
+  handleRenameApp = async groupName => {
+    const { renameApp, renameLoading } = this.state;
+    if (!renameApp || renameLoading) return;
+    if (groupName === renameApp.group_name) {
+      this.cancelRenameApp();
+      return;
+    }
+
+    const { dispatch } = this.props;
+    const payload = {
+      team_name: globalUtil.getCurrTeamName(),
+      group_id: renameApp.group_id,
+    };
+    this.setState({ renameLoading: true });
+    try {
+      // The update API also writes metadata, so preserve the latest values.
+      let detail;
+      await dispatch({
+        type: 'application/fetchGroupDetail',
+        payload,
+        skipDetailDedup: true,
+        shouldApply: () => this._isMounted,
+        callback: res => {
+          if (res && res.status_code === 200) detail = res.bean;
+        },
+      });
+      if (!detail || !this._isMounted) return;
+
+      await dispatch({
+        type: 'application/editGroup',
+        payload: {
+          ...payload,
+          group_name: groupName,
+          note: detail.note,
+          logo: detail.logo,
+          k8s_app: detail.k8s_app,
+        },
+        callback: res => {
+          if (res && res.status_code === 200 && this._isMounted) {
+            notification.success({ message: formatMessage({ id: 'notification.success.change' }) });
+            this.setState({ renameApp: null });
+            this.loadHotApp();
+            dispatch({
+              type: 'global/fetchGroups',
+              payload: { team_name: payload.team_name },
+            });
+          }
+        },
+      });
+    } catch (err) {
+      if (this._isMounted) handleAPIError(err);
+    } finally {
+      if (this._isMounted) this.setState({ renameLoading: false });
+    }
+  };
+
   renderAppVisitButton = item => {
     return (
       <VisterBtn
@@ -599,9 +669,20 @@ export default class index extends Component {
 
   renderAppMoreMenu = (item, hideRuntimeAction = false) => {
     const isRunning = item.status === 'RUNNING';
+    const canRename = newRole.queryPermissionsInfo(
+      this.props.currentTeamPermissionsInfo?.team,
+      'app_overview',
+      `app_${item.group_id}`
+    ).isEdit;
 
     return (
       <Menu>
+        {canRename && (
+          <Menu.Item key="rename" onClick={(e) => this.handleRenameAppClick(item, e)}>
+            <Icon type="edit" />
+            <span>{formatMessage({ id: 'teamOverview.renameApp' })}</span>
+          </Menu.Item>
+        )}
         {!hideRuntimeAction && (
           <Menu.Item key={isRunning ? 'stop' : 'start'} onClick={(e) => this.handleAppRuntimeButtonClick(item, e)}>
             <Icon type={isRunning ? 'pause-circle' : 'play-circle'} />
@@ -917,6 +998,8 @@ export default class index extends Component {
       toDelete,
       toDeleteResource,
       deleteResourceList,
+      renameApp,
+      renameLoading,
     } = this.state;
     const loadingEffects = (loading && loading.effects) || {};
     const codeObj = {
@@ -1005,6 +1088,14 @@ export default class index extends Component {
           >
             <p>{formatMessage({ id: 'confirmModal.friendly_reminder.pages.desc' }, { codeObj: codeObj[operateCode] })}</p>
           </Modal>
+        )}
+        {renameApp && (
+          <RenameAppModal
+            groupName={renameApp.group_name}
+            loading={renameLoading}
+            onOk={this.handleRenameApp}
+            onCancel={this.cancelRenameApp}
+          />
         )}
         {toDelete && operateApp && (
           <AppDeteleResource
