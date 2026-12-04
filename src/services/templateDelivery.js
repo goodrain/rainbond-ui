@@ -43,6 +43,10 @@ export async function loadDeliveryMarkets(scope) {
   if (!response || !Array.isArray(response.list)) throw new Error('delivery.marketsUnavailable');
   return { bean: { items: deliveryMarketOptions(response.list) } };
 }
+export async function loadMarketTemplates({ scope, marketId }) {
+  return request(`${urlFor(scope)}/market-templates`, { method: 'get',
+    params: { region_name: scope.regionName, market_id: marketId } });
+}
 export async function loadTemplateChanges({ scope }) {
   return request(`${urlFor(scope)}/changes`, { method: 'get', params: { region_name: scope.regionName } });
 }
