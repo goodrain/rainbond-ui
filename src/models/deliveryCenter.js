@@ -1,9 +1,16 @@
 import { message } from 'antd';
 import { formatMessage } from '@/utils/intl';
-import { loadDeliveryCenter, actOnDelivery, retryDeliveryTask, loadDeliveryUpgrade } from '../services/deliveryCenter';
+import { loadDeliveryCenter, actOnDelivery, retryDeliveryTask, loadDeliveryUpgrade, saveDeliveryReviewPolicy } from '../services/deliveryCenter';
 export default {
   namespace: 'deliveryCenter', state: {},
   effects: {
+    *saveReviewPolicy({ payload, callback, onError }, { call }) {
+      try {
+        const response = yield call(saveDeliveryReviewPolicy, payload);
+        if (!response || !response.bean || typeof response.bean.local_market_review_enabled !== 'boolean') throw new Error('workflow.unavailable');
+        if (callback) callback(response.bean);
+      } catch (error) { if (onError) onError(error); }
+    },
     *upgrade({ payload, callback, onError }, { call }) {
       try {
         const response = yield call(loadDeliveryUpgrade, payload);

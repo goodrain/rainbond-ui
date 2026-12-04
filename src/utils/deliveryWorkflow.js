@@ -1,13 +1,14 @@
 const { deliveryScope, sensitiveName } = require('./templateDelivery');
 const copy = value => JSON.parse(JSON.stringify(value));
-const listingRequiresReview = item => !item.destination || item.destination.type !== 'market';
+const isLocalListing = item => !item.destination || item.destination.type !== 'market';
+const listingRequiresReview = item => isLocalListing(item) && item.review_required !== false;
 const listingDeployable = item => !['unlisted', 'cancelled'].includes(item.publication_status) && item.status !== 'cancelled' &&
-  (item.status === 'approved' || !listingRequiresReview(item) && item.publication_status === 'published');
+  (item.status === 'approved' || !isLocalListing(item) && item.publication_status === 'published');
 function localListingAction(items) {
-  const approved = items.find(item => listingRequiresReview(item) && item.status === 'approved');
+  const approved = items.find(item => isLocalListing(item) && item.status === 'approved');
   if (approved) return { kind: 'locked', listing: approved };
   const latest = latestPublications(items);
-  const local = latest.find(item => listingRequiresReview(item));
+  const local = latest.find(isLocalListing);
   const active = local && local.status === 'pending' && !['cancelled', 'unlisted'].includes(local.publication_status);
   return active ? { kind: 'withdraw', listing: local, action: 'cancel', label: 'cancelListingRequest' } :
     { kind: 'listing', label: local && (['cancelled', 'rejected'].includes(local.status) || ['cancelled', 'unlisted'].includes(local.publication_status)) ?
@@ -23,7 +24,7 @@ function latestPublications(items) {
 }
 function versionPublications(item) {
   return item ? latestPublications([item, ...(item.history || [])]).sort((a, b) =>
-    Number(listingRequiresReview(b)) - Number(listingRequiresReview(a))) : [];
+    Number(isLocalListing(b)) - Number(isLocalListing(a))) : [];
 }
 function requireValue(value, key = 'workflow.invalid') { if (!value) throw new Error(key); }
 function actor(user, enterprise) {
@@ -90,7 +91,7 @@ function listingGroups(items) {
     });
     const latest = Array.from(versions.values()).map(item => {
       const entries = [item, ...item.history];
-      const local = latestPublications(entries).find(listingRequiresReview);
+      const local = latestPublications(entries).find(isLocalListing);
       return local ? { ...local, history: entries.filter(row => row.id !== local.id) } : item;
     });
     return { ...group, versions: latest, pending: latest.filter(version => listingRequiresReview(version) && version.status === 'pending').length };
@@ -106,4 +107,4 @@ function successfulDeliveryEnvironments(items) {
   return Array.from(environments.values());
 }
 module.exports = { submitListing, reviewListing, recordDelivery, listingGroups, successfulDeliveryEnvironments,
-  listingRequiresReview, listingDeployable, latestPublications, versionPublications, localListingAction };
+  isLocalListing, listingRequiresReview, listingDeployable, latestPublications, versionPublications, localListingAction };

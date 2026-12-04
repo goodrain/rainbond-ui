@@ -408,3 +408,25 @@ test('environment status reads the target overview endpoint and rejects missing 
   response = { bean: { status: null } };
   await assert.rejects(context.loadDeliveryCenter({ kind: 'environmentStatus', scope }), /environmentStatusUnavailable/);
 });
+
+test('automatic local approval remains local and visible after review policy changes', () => {
+  const { isLocalListing, localListingAction } = require('./deliveryWorkflow');
+  const automatic = { ...submit(), status: 'approved', review_required: false, auto_approved: true,
+    reviewed_at: '2026-12-03T01:00:00Z', publication_status: 'published', destination: { type: 'local' } };
+  assert.equal(isLocalListing(automatic), true);
+  assert.equal(listingRequiresReview(automatic), false);
+  assert.equal(listingDeployable(automatic), true);
+  assert.equal(localListingAction([automatic]).kind, 'locked');
+  const groups = listingGroups([automatic]);
+  assert.equal(groups[0].versions[0].id, automatic.id);
+  assert.equal(groups[0].pending, 0);
+});
+
+test('a pending request still needs cancellation when review is disabled for new requests', () => {
+  const { localListingAction } = require('./deliveryWorkflow');
+  const pending = { ...submit(), review_required: true, local_market_review_enabled: false, destination: { type: 'local' } };
+  assert.equal(localListingAction([pending]).kind, 'withdraw');
+  assert.equal(listingRequiresReview(pending), true);
+  assert.equal(listingGroups([pending])[0].pending, 1);
+  assert.equal(localListingAction([{ ...pending, status: 'cancelled', publication_status: 'cancelled' }]).kind, 'listing');
+});

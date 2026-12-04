@@ -27,7 +27,7 @@ const { deliveryTargetPath, deliveryTargetIsCached } = require('../../../utils/d
 }))
 export default class DeliveryRecords extends PureComponent {
   state = { detail: null, listings: [], deployments: [], listing: null, delivery: null, workflowFailed: false,
-    checks: [], changesLoading: false, changesFailed: false, changesOpen: false, exporting: null, profileEditor: null, listingDestination: 'local' };
+    checks: [], changesLoading: false, changesFailed: false, changesOpen: false, exporting: null, profileEditor: null, listingDestination: 'local', reviewEnabled: undefined };
   alive = false;
   generation = 0;
   checkTicket = 0;
@@ -48,7 +48,7 @@ export default class DeliveryRecords extends PureComponent {
     if (JSON.stringify(previous.match.params) !== JSON.stringify(this.props.match.params) ||
       (previous.user || {}).enterprise_id !== (this.props.user || {}).enterprise_id || (previous.user || {}).user_id !== (this.props.user || {}).user_id) {
       this.generation += 1;this.checkTicket += 1;this.checking = false;this.acting = false;this.lastRecords = [];this.pendingDeliveryTaskId = '';this.pendingDeliveryRefreshId = '';clearTimeout(this.checkTimer);
-      this.setState({ detail: null, listings: [], deployments: [], listing: null, delivery: null, checks: [], changesOpen: false, exporting: null, profileEditor: null }, this.load);
+      this.setState({ detail: null, listings: [], deployments: [], listing: null, delivery: null, checks: [], changesOpen: false, exporting: null, profileEditor: null, reviewEnabled: undefined }, this.load);
     } else if ((previous.records !== this.props.records || previous.loading && !this.props.loading) && !this.props.loading && !this.props.failed) {
       this.lastRecords = this.props.records;
       this.checkChanges(this.props.records);
@@ -66,7 +66,7 @@ export default class DeliveryRecords extends PureComponent {
       this.checkChanges(records);
     } });
     this.props.dispatch({ type: 'deliveryCenter/load', payload: { kind: 'application', scope, user: this.props.user }, callback: bean => {
-      if (this.active(generation) && sequence === this.loadSequence && !this.followDelivery(bean.deployments)) this.setState({ listings: bean.listings, deployments: bean.deployments, workflowFailed: false });
+      if (this.active(generation) && sequence === this.loadSequence && !this.followDelivery(bean.deployments)) this.setState({ listings: bean.listings, deployments: bean.deployments, workflowFailed: false, reviewEnabled: bean.local_market_review_enabled });
     }, onError: () => { if (this.active(generation) && sequence === this.loadSequence) this.setState({ workflowFailed: true }); } });
   };
   loadWorkflow = () => {
@@ -76,7 +76,7 @@ export default class DeliveryRecords extends PureComponent {
     this.props.dispatch({ type: 'deliveryCenter/load', payload: { kind: 'application',
       scope: getScope(this.props.match.params, this.props.user), user: this.props.user }, callback: bean => {
       this.workflowLoading = false;
-      if (this.active(generation) && !this.followDelivery(bean.deployments)) this.setState({ listings: bean.listings, deployments: bean.deployments, workflowFailed: false });
+      if (this.active(generation) && !this.followDelivery(bean.deployments)) this.setState({ listings: bean.listings, deployments: bean.deployments, workflowFailed: false, reviewEnabled: bean.local_market_review_enabled });
     }, onError: () => { this.workflowLoading = false; } });
   };
   followDelivery = tasks => {
@@ -144,7 +144,7 @@ export default class DeliveryRecords extends PureComponent {
         }
         this.setState({ listing: null, delivery: null }, this.load);
       }
-    }, onError: () => { if (this.active(generation)) this.acting = false; } });
+    }, onError: () => { if (this.active(generation)) { this.acting = false;this.loadWorkflow(); } } });
   };
   create = group => this.props.dispatch(routerRedux.push({ pathname: `${deliveryPath(this.props.match.params)}/create`, query: {
     version: nextTemplateVersion((group ? group.versions : this.lastRecords || []).map(item => item.version))
@@ -241,7 +241,7 @@ export default class DeliveryRecords extends PureComponent {
           </React.Fragment>}
       </Spin>
       {detail && this.renderDetail(detail)}
-      {listing && <ListingModal template={listing} initialDestination={this.state.listingDestination} existingRequests={listings.filter(row => row.template.id === listing.id)} dispatch={dispatch} scope={getScope(match.params, user)} busy={busy} onCancel={() => this.setState({ listing: null })} onSubmit={(reason, destination) => this.act({ operation: 'listing', reason, destination }, listing)} />}
+      {listing && <ListingModal template={listing} initialDestination={this.state.listingDestination} reviewEnabled={workflowFailed ? undefined : this.state.reviewEnabled} existingRequests={listings.filter(row => row.template.id === listing.id)} dispatch={dispatch} scope={getScope(match.params, user)} busy={busy} onCancel={() => this.setState({ listing: null })} onSubmit={(reason, destination) => this.act({ operation: 'listing', reason, destination }, listing)} />}
       {delivery && <DeployModal installation template={delivery} user={user} scope={getScope(match.params, user)} dispatch={dispatch} busy={busy}
         approved={listings.some(item => item.template.id === delivery.id && item.publication_status === 'published')}
         onCancel={() => this.setState({ delivery: null })} onSubmit={values => this.act({ operation: 'deploy', ...values }, delivery)} />}

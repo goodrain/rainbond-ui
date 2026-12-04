@@ -4,7 +4,7 @@ import moment from 'moment';
 import { DeploymentTable, TemplateConfiguration, statusLabel, w, deliveryRecordsLabel } from './index';
 import styles from './version.less';
 import EnvironmentTable from './EnvironmentTable';
-const { successfulDeliveryEnvironments, listingRequiresReview } = require('../../utils/deliveryWorkflow');
+const { successfulDeliveryEnvironments, isLocalListing } = require('../../utils/deliveryWorkflow');
 
 const metric = value => value == null || !Number.isFinite(Number(value)) ? '—' : Number(Number(value).toFixed(3));
 const sourceType = component => w(component.vm || component.source_type === 'vm' ? 'virtualMachine' : component.source_type === 'source_code' ? 'sourceCode' : 'image');
@@ -13,17 +13,17 @@ export class ReviewHistory extends PureComponent {
   render = () => {
     const attempts = new Map();
     (this.props.reviews || []).forEach(item => [...(item.history || []), item].forEach(attempt => attempts.set(attempt.id, attempt)));
-    const reviews = Array.from(attempts.values()).filter(item => listingRequiresReview(item) || item.reviewed_at)
+    const reviews = Array.from(attempts.values()).filter(item => isLocalListing(item) || item.reviewed_at)
       .sort((a, b) => (Date.parse(a.submitted_at) || 0) - (Date.parse(b.submitted_at) || 0));
     return reviews.length ? <Timeline className={styles.reviewTimeline}>
       {reviews.map(attempt => [
-        <Timeline.Item key={`${attempt.id}-submitted`} color="blue"><strong>{w('listingSubmitted')}</strong>
+        <Timeline.Item key={`${attempt.id}-submitted`} color="blue"><strong>{w(attempt.auto_approved ? 'listingPublished' : 'listingSubmitted')}</strong>
           <div className={styles.secondary}>{attempt.applicant_name} · {moment(attempt.submitted_at).format('YYYY-MM-DD HH:mm')}</div>
           <p>{attempt.reason}</p>
         </Timeline.Item>,
-        attempt.reviewed_at ? <Timeline.Item key={`${attempt.id}-reviewed`} color="blue">{statusLabel(attempt.status)}
+        attempt.reviewed_at ? <Timeline.Item key={`${attempt.id}-reviewed`} color="blue">{statusLabel(attempt.status, attempt.auto_approved ? 'autoApproved' : attempt.status)}
           <div className={styles.secondary}>{attempt.reviewer_name || '—'} · {moment(attempt.reviewed_at).format('YYYY-MM-DD HH:mm')}</div>
-          <p>{attempt.review_comment || w('noComment')}</p>
+          <p>{attempt.auto_approved ? w('automaticApprovalHistory') : attempt.review_comment || w('noComment')}</p>
         </Timeline.Item> : null
       ])}
     </Timeline> : <p className={styles.empty}>{w(attempts.size ? 'onlineReviewNotRequired' : 'noReviewRecords')}</p>;
