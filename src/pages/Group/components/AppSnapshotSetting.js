@@ -130,7 +130,7 @@ class AppSnapshotSetting extends AppShareBase {
           });
           return;
         }
-        this.closeSnapshotDraft();
+        this.closeSnapshotDraft({ saved: true });
         notification.success({
           message: (res && res.msg_show) || '创建快照成功'
         });
@@ -147,15 +147,18 @@ class AppSnapshotSetting extends AppShareBase {
     this.closeSnapshotDraft();
   };
 
-  closeSnapshotDraft = () => {
+  closeSnapshotDraft = ({ saved = false } = {}) => {
     const { dispatch } = this.props;
     const { teamName, regionName, appID, shareId } = this.props.match.params;
     dispatch({
       type: 'application/giveupShare',
-      payload: { team_name: teamName, share_id: shareId }
+      payload: { team_name: teamName, share_id: shareId },
+      handleError: () => notification.warning({
+        message: formatMessage({ id: saved ? 'appVersion.snapshot.cleanupFailedAfterSave' : 'appVersion.snapshot.cleanupFailed' })
+      })
     });
     dispatch(routerRedux.replace({ pathname: `/team/${teamName}/region/${regionName}/apps/${appID}/version`,
-      query: { refresh: `${Date.now()}` } }));
+      query: { refresh: `${Date.now()}`, ...(saved ? { snapshot_saved: '1' } : {}) } }));
   };
 
   renderBasicStage = ({
