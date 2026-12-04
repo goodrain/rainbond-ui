@@ -34,9 +34,9 @@ const normalizeCnbPolicyVersion = (policyKey, version) => {
 const resolveCnbPolicyVersion = (policyKey, versions = [], currentValue = '', defaultValue = '') => {
   const visibleVersions = Array.isArray(versions) ? versions.filter(Boolean) : [];
   const normalizedCurrent = normalizeCnbPolicyVersion(policyKey, currentValue);
-  // Keep an explicit saved selection even when the current Builder retires it.
-  // Only an empty selection may use the declared default.
-  if (normalizedCurrent) {
+  // Keep supported selections; retired selections use this environment's
+  // declared default, never an arbitrary first or newest version.
+  if (normalizedCurrent && visibleVersions.includes(normalizedCurrent)) {
     return normalizedCurrent;
   }
 

@@ -113,7 +113,12 @@ class DotnetCNBConfig extends PureComponent {
               firstNonEmptyEnv(envs, ['BP_DOTNET_FRAMEWORK_VERSION'])
             )
           })(
-            <CnbVersionSelector policyKey="dotnet" versions={versions} />
+            <CnbVersionSelector
+              policyKey="dotnet"
+              versions={versions}
+              savedVersion={firstNonEmptyEnv(envs, ['BP_DOTNET_FRAMEWORK_VERSION'])}
+              defaultVersion={cnbVersionPolicy?.dotnet?.framework?.default_version || ''}
+            />
           )}
         </Form.Item>
 
