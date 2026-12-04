@@ -38,16 +38,6 @@ function findApprovalMessageIndex(messages, approvalId) {
   );
 }
 
-function findLatestAssistantNormalMessageIndex(messages) {
-  for (let index = (messages || []).length - 1; index >= 0; index -= 1) {
-    const item = messages[index];
-    if (item && item.role === 'assistant' && item.kind === 'normal') {
-      return index;
-    }
-  }
-  return -1;
-}
-
 function applyAgentEvent(state, payload = {}) {
   const event = payload.event;
   const contextSnapshot = payload.contextSnapshot || {};
@@ -106,33 +96,6 @@ function applyAgentEvent(state, payload = {}) {
       );
       break;
     }
-    case 'chat.suggested_actions': {
-      const data = event.data || {};
-      const assistantMessageIndex = findLatestAssistantNormalMessageIndex(nextMessages);
-      if (assistantMessageIndex > -1) {
-        const mutableMessages = ensureMutableMessages();
-        mutableMessages[assistantMessageIndex] = {
-          ...mutableMessages[assistantMessageIndex],
-          suggestedActions: Array.isArray(data.actions) ? data.actions : [],
-          suggestedActionSummary: data.summary || '后续建议',
-          eventSequence,
-        };
-      } else {
-        ensureMutableMessages().push(
-          createAgentMessage(
-            'system',
-            'suggested_actions',
-            data.summary || '后续建议',
-            contextSnapshot,
-            {
-              suggestedActions: Array.isArray(data.actions) ? data.actions : [],
-              eventSequence,
-            }
-          )
-        );
-      }
-      break;
-    }
     case 'approval.requested': {
       const data = event.data || {};
       pendingApproval = {
@@ -151,9 +114,7 @@ function applyAgentEvent(state, payload = {}) {
       };
 
       // Dedupe: skip if a message with this approvalId already exists.
-      // Multiple SSE streams (e.g. sendMessage stream + decideAgentApproval
-      // stream) can deliver the same approval.requested event to the reducer;
-      // only the first push should create a UI card.
+      // Replayed approval events share the same request identity.
       const existingApprovalIndex = findApprovalMessageIndex(
         nextMessages,
         pendingApproval.approvalId
@@ -237,26 +198,6 @@ function applyAgentEvent(state, payload = {}) {
           { eventSequence }
         )
       );
-      break;
-    }
-    case 'workflow.completed': {
-      const data = event.data || {};
-      const structuredResult = data.structured_result || {};
-      const suggestedActions = Array.isArray(structuredResult.suggestedActions)
-        ? structuredResult.suggestedActions
-        : [];
-      if (suggestedActions.length > 0) {
-        const assistantMessageIndex = findLatestAssistantNormalMessageIndex(nextMessages);
-        if (assistantMessageIndex > -1 && !nextMessages[assistantMessageIndex].suggestedActions) {
-          const mutableMessages = ensureMutableMessages();
-          mutableMessages[assistantMessageIndex] = {
-            ...mutableMessages[assistantMessageIndex],
-            suggestedActions,
-            suggestedActionSummary: '后续建议',
-            eventSequence,
-          };
-        }
-      }
       break;
     }
     default:

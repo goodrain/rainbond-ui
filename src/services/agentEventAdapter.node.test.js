@@ -79,34 +79,8 @@ const completed = adaptAgentEvent({
 assert.strictEqual(completed.type, 'workflow_completed', 'adapter should normalize workflow completion');
 assert.deepStrictEqual(completed.structuredResult, { summary: 'done' }, 'adapter should keep structured result payload');
 
-const suggestedActions = adaptAgentEvent({
-  type: 'chat.suggested_actions',
-  sequence: 12,
-  data: {
-    summary: '当前建议优先走方案A。',
-    actions: [
-      {
-        actionId: 'sa_scale_component_memory',
-        optionKey: 'A',
-        label: '调回合理资源',
-        description: '将组件调整到 250m CPU / 512MB 内存',
-        requiresApproval: true,
-        source: 'workflow'
-      }
-    ]
-  }
-});
-assert.strictEqual(suggestedActions.type, 'suggested_actions', 'adapter should normalize suggested action events');
-assert.strictEqual(suggestedActions.summary, '当前建议优先走方案A。', 'adapter should expose suggested action summary');
-assert.deepStrictEqual(suggestedActions.actions, [
-  {
-    actionId: 'sa_scale_component_memory',
-    optionKey: 'A',
-    label: '调回合理资源',
-    description: '将组件调整到 250m CPU / 512MB 内存',
-    requiresApproval: true,
-    source: 'workflow'
-  }
-], 'adapter should expose suggested action items');
+const oldChoice = adaptAgentEvent({ type: 'chat.suggested_actions', sequence: 12, data: { actions: [{ label: '读取日志' }] } });
+assert.strictEqual(oldChoice.type, 'chat.suggested_actions', 'retired events use the generic fallback');
+assert.strictEqual(oldChoice.actions, undefined, 'retired events have no normalized card data');
 
 console.log('agent event adapter tests passed');

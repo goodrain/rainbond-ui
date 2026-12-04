@@ -100,7 +100,10 @@ test('generic Agent chat exposes a real settings action only with admin access a
     baseInfo: { currentUser: { user_id: 'u', enterprise_id: 'e', is_enterprise_admin: true }, region_name: 'r' },
   } };
   const instance = new Mount(props);
-  instance.options().bridge.actions.openSettings();
+  const options = instance.options();
+  assert.equal(options.context.pluginName, 'rainbond-agent-ARM64');
+  assert.equal(options.context.regionName, 'r');
+  options.bridge.actions.openSettings();
   assert.equal(paths[0], '/enterprise/e/plugins/r/rainbond-agent-ARM64?regionName=r');
   for (const overrides of [
     { page: 'root' }, { pluginName: '' },

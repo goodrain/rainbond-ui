@@ -89,6 +89,7 @@ export default class AgentPluginMount extends Component {
         enterpriseId: user.enterprise_id,
         teamName: info.team_name || '',
         regionName: info.region_name || '',
+        pluginName: this.props.pluginName || '',
         appId: info.app_id || '',
         locale: info.currentLocale === 'en' ? 'en-US' : 'zh-CN',
         theme: { primaryColor: info.colorPrimary }

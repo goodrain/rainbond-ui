@@ -1,4 +1,3 @@
-import agentExecution from './en-US/agentExecution';
 import agentPage from './en-US/agentPage';
 //英文入口文件
 
@@ -30,7 +29,6 @@ import workflow from './en-US/workflow';
 import vmCreation from './en-US/vmCreation';
 export default {
   ...agentPage,
-  ...agentExecution,
   ...workflow,
   ...delivery,
   ...workspace,

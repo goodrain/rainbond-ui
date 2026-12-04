@@ -1,4 +1,3 @@
-import agentExecution from './zh-CN/agentExecution';
 import agentPage from './zh-CN/agentPage';
 // 中文入口文件
 
@@ -29,7 +28,6 @@ import workflow from './zh-CN/workflow';
 import vmCreation from './zh-CN/vmCreation';
 export default {
   ...agentPage,
-  ...agentExecution,
   ...workflow,
   ...delivery,
   ...workspace,

@@ -143,8 +143,6 @@ function normalizeMessages(messages) {
       modelTurn: item.modelTurn, modelStep: item.modelStep, streamAttemptId: item.streamAttemptId,
       historyIncomplete: !!item.historyIncomplete,
       isFinalAnswer: !!item.isFinalAnswer,
-      suggestedActions: Array.isArray(item.suggestedActions) ? item.suggestedActions : [],
-      suggestedActionSummary: item.suggestedActionSummary || '',
       reasoning: item.reasoning || '',
       reasoningStreaming: !!item.reasoningStreaming,
       streaming: !!item.streaming
@@ -317,25 +315,6 @@ export async function loadAgentSessionMessages(sessionId) {
   );
 }
 
-export async function listAgentApprovalPolicies(sessionId) {
-  if (!sessionId || sessionId === 'global-default') {
-    return { data: { items: [] } };
-  }
-  return requestJson(
-    `${await copilotApiBase()}/sessions/${encodeURIComponent(sessionId)}/approval-policies`,
-    { method: 'GET', headers: buildRequestHeaders() }
-  );
-}
-
-export async function deleteAgentApprovalPolicy(policyId) {
-  if (!policyId) throw new Error('policyId is required');
-  return requestJsonAcceptStatuses(
-    `${await copilotApiBase()}/approval-policies/${encodeURIComponent(policyId)}`,
-    { method: 'DELETE', headers: buildRequestHeaders() },
-    [204]
-  );
-}
-
 export async function abortAgentRun({ sessionId, runId } = {}) {
   if (!sessionId || !runId) {
     throw new Error('sessionId and runId are required');
@@ -459,7 +438,6 @@ async function streamRun({
   runId,
   afterSequence,
   onEvent,
-  skipFirstWaitingApproval,
   automaticApprovalPending
 }) {
   const query = afterSequence > 0 ? `?after_sequence=${afterSequence}` : '';
@@ -475,17 +453,15 @@ async function streamRun({
     }
   );
 
-  return readSseEvents(response, { onEvent, skipFirstWaitingApproval, automaticApprovalPending });
+  return readSseEvents(response, { onEvent, automaticApprovalPending });
 }
 
 export async function sendAgentMessage(payload = {}) {
   const message = (payload.message || '').trim();
-  const selectedActionId = (payload.selectedActionId || '').trim();
-  const selectedActionKey = (payload.selectedActionKey || '').trim();
   const context = normalizeContext(payload.context);
   const currentUser = payload.currentUser || {};
 
-  if (!message && !selectedActionId && !selectedActionKey) {
+  if (!message) {
     return {
       sessionId: payload.conversation_id || 'global-default',
       runId: '',
@@ -511,8 +487,6 @@ export async function sendAgentMessage(payload = {}) {
         },
         body: JSON.stringify({
           message,
-          selected_action_id: selectedActionId || undefined,
-          selected_action_key: selectedActionKey || undefined,
           stream: true,
           context: buildAgentSessionPayload(context).context
         })
@@ -569,47 +543,6 @@ export async function subscribeToActiveRun(options = {}) {
     afterSequence,
     signal: abortSignal,
   });
-}
-
-export async function decideAgentApproval(payload = {}) {
-  const approvalId = payload.approvalId;
-  const sessionId = payload.sessionId;
-  const runId = payload.runId;
-  const currentUser = payload.currentUser || {};
-  const context = normalizeContext(payload.context);
-  const afterSequence = Number(payload.afterSequence || 0);
-
-  const result = await requestJson(`${await copilotApiBase()}/approvals/${approvalId}/decisions`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json; charset=utf-8',
-      ...buildRequestHeaders()
-    },
-    body: JSON.stringify({
-      decision: payload.decision,
-      comment: payload.comment || '',
-      ...(payload.rememberPolicy
-        ? { remember_policy: payload.rememberPolicy }
-        : {})
-    })
-  });
-
-  // Apply the authoritative POST result before waiting for continuation SSE.
-  if (payload.onDecision && result && result.data) payload.onDecision(result.data);
-
-  const events = await streamRun({
-    sessionId,
-    runId,
-    afterSequence,
-    onEvent: payload.onEvent,
-    skipFirstWaitingApproval: true
-  });
-
-  return {
-    sessionId,
-    runId,
-    events
-  };
 }
 
 // ==================== 用户级记忆（P0） ====================

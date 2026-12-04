@@ -145,6 +145,13 @@ export function createAgentChatBridge({
 
   const capabilities = {
     getCapabilities: () => request('GET', '/capabilities'),
+    getModelCatalog: value => request('GET', '/models', value),
+    getModelPreference: value => request('GET', '/model-preference', value),
+    setModelPreference: value => request('PUT', '/model-preference', value, value.patch),
+    getModelSelection: value => request('GET', `${sessionPath(value)}/model-selection`, value),
+    setModelSelection: value => request('PUT', `${sessionPath(value)}/model-selection`, value, value.patch),
+    getApprovalMode: value => request('GET', `${sessionPath(value)}/approval-mode`, value),
+    setApprovalMode: value => request('PUT', `${sessionPath(value)}/approval-mode`, value, value.patch),
     async listTeams({ query = '' } = {}) {
       const response = await read(() =>
         fetchMyTeams({
@@ -244,7 +251,9 @@ export function createAgentChatBridge({
     createSession: (value) =>
       request('POST', '/sessions', value, {
         resource_scope: value.scope,
-        client_request_id: value.requestId
+        client_request_id: value.requestId,
+        initial_model_selection: value.modelSelection,
+        initial_approval_mode: value.approvalMode
       }),
     getSession: (value) => request('GET', sessionPath(value), value),
     getMessageReceipt: value => request('GET', `${sessionPath(value)}/message-receipts/${encodeURIComponent(value.clientMessageId)}`, value),
@@ -261,10 +270,10 @@ export function createAgentChatBridge({
       request('POST', `${sessionPath(value)}/messages`, value, {
         message: value.message,
         client_message_id: value.clientMessageId,
+        model_selection: value.modelSelection,
+        structured_questions_version: value.structuredQuestionsVersion,
         stream: true,
-        context: value.context,
-        selected_action_id: value.selectedActionId,
-        selected_action_key: value.selectedActionKey
+        context: value.context
       }),
     cancelRun: (value) =>
       request(
@@ -291,12 +300,16 @@ export function createAgentChatBridge({
         value,
         {
           decision: value.decision,
-          comment: value.comment,
-          remember_policy: value.rememberPolicy
-            ? { kind: 'session_target_operation' }
-            : undefined
+          comment: value.comment
         }
       ),
+    getPendingQuestions: value => request('GET', `${sessionPath(value)}/questions`, value),
+    answerQuestion: value => request(
+      'POST',
+      `${sessionPath(value)}/questions/${encodeURIComponent(value.requestId)}/answers`,
+      value,
+      { run_id: value.runId, tool_call_id: value.toolCallId, answers: value.answers }
+    ),
     getApplicationOperation: (value) =>
       request('GET', `${sessionPath(value)}/application-operation`, value),
     reconcileApplicationOperation: (value) =>

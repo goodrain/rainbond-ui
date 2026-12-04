@@ -113,9 +113,7 @@ function createStreamEventDispatcher(onEvent, options = {}) {
 }
 
 async function readSseEvents(response, options = {}) {
-  const { onEvent, skipFirstWaitingApproval, keepWaitingApproval } = options;
-  let waitingApprovalSeen = false;
-  let approvalResolvedSeen = false;
+  const { onEvent, keepWaitingApproval } = options;
   let automaticApprovalPending = options.automaticApprovalPending === true;
   const eventDispatcher = createStreamEventDispatcher(onEvent, options);
 
@@ -185,7 +183,6 @@ async function readSseEvents(response, options = {}) {
             if (parsed.type === 'approval.requested') {
               automaticApprovalPending = !!(parsed.data && parsed.data.auto_approved === true);
             } else if (parsed.type === 'approval.resolved') {
-              approvalResolvedSeen = true;
               automaticApprovalPending = false;
             }
 
@@ -198,14 +195,6 @@ async function readSseEvents(response, options = {}) {
                 // An already approved call needs no user interaction. Its
                 // decision and final output can arrive in later network chunks.
                 // Reattachment also follows historical approval pauses.
-              } else if (
-                parsed.data.status === 'waiting_approval' &&
-                skipFirstWaitingApproval &&
-                !waitingApprovalSeen &&
-                !approvalResolvedSeen
-              ) {
-                waitingApprovalSeen = true;
-                // leftover replay from prior approval — keep reading
               } else {
                 shouldStop = true;
                 // Do not break: the final chat.message / chat.message.completed

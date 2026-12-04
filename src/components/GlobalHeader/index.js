@@ -927,43 +927,6 @@ class GlobalHeader extends PureComponent {
     });
   };
 
-  fetchAgentConfig = ({ onConfigured, onMissing, onError }) => {
-    const { dispatch, currentUser } = this.props;
-    dispatch({
-      type: 'global/fetchAgentLlmConfig',
-      payload: { eid: currentUser?.enterprise_id || globalUtil.getCurrEnterpriseId() },
-      callback: res => {
-        const config = (res && res.bean) || {};
-        if (!config.openai_api_key_set) {
-          dispatch({
-            type: 'agent/saveEntryGate',
-            payload: { configStatus: 'missing' }
-          });
-          if (onMissing) {
-            onMissing(config);
-          }
-          return;
-        }
-        dispatch({
-          type: 'agent/saveEntryGate',
-          payload: { configStatus: 'configured' }
-        });
-        if (onConfigured) {
-          onConfigured(config);
-        }
-      },
-      handleError: () => {
-        dispatch({
-          type: 'agent/saveEntryGate',
-          payload: { configStatus: 'error' }
-        });
-        if (onError) {
-          onError();
-        }
-      }
-    });
-  };
-
   continueAgentOpenForAdmin = (skipPluginRefresh = false) => {
     const { dispatch, currentUser } = this.props;
     const { agentPluginStatus } = this.state;

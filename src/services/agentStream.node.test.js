@@ -69,11 +69,6 @@ async function main() {
 
   await testDefaultClosesOnFirstWaitingApproval(encoder);
   await testAutoApprovedPolicyStreamReachesDone(encoder);
-  await testSkipFirstWaitingApprovalDeliversSubsequent(encoder);
-  await testSkipFirstStillClosesOnDone(encoder);
-  await testSkipFirstStillClosesOnError(encoder);
-  await testSkipFirstStillClosesOnCancelled(encoder);
-  await testSkipFirstDoesNotIgnoreNewWaitingApprovalAfterResolution(encoder);
   await testDefaultClosesOnCancelled(encoder);
 
   await testSubscribeToRunEventsUsesInjectedFetch(encoder);
@@ -359,82 +354,6 @@ async function testAutoApprovedPolicyStreamReachesDone(encoder) {
   assert.strictEqual(events.length, 5);
   assert.strictEqual(events[1].data.auto_approved, true);
   assert.strictEqual(events[4].data.status, 'done');
-}
-
-async function testSkipFirstWaitingApprovalDeliversSubsequent(encoder) {
-  const seen = [];
-  const response = buildResponse(encoder, [
-    { type: 'run.status', data: { status: 'waiting_approval' } },
-    { type: 'approval.resolved', data: {} },
-    { type: 'chat.trace', data: {} },
-    { type: 'run.status', data: { status: 'waiting_approval' } },
-    { type: 'chat.trace', data: { ignored: true } },
-  ]);
-  const events = await readSseEvents(response, {
-    onEvent: e => seen.push(e),
-    skipFirstWaitingApproval: true,
-  });
-  assert.strictEqual(events.length, 4, 'skipFirstWaitingApproval delivers through second waiting_approval');
-  assert.strictEqual(events[1].type, 'approval.resolved');
-  assert.strictEqual(events[2].type, 'chat.trace');
-  assert.strictEqual(events[3].data.status, 'waiting_approval');
-}
-
-async function testSkipFirstStillClosesOnDone(encoder) {
-  const seen = [];
-  const response = buildResponse(encoder, [
-    { type: 'chat.trace', data: {} },
-    { type: 'run.status', data: { status: 'done' } },
-    { type: 'chat.trace', data: { ignored: true } },
-  ]);
-  const events = await readSseEvents(response, {
-    onEvent: e => seen.push(e),
-    skipFirstWaitingApproval: true,
-  });
-  assert.strictEqual(events.length, 2, 'skipFirstWaitingApproval still closes on done');
-  assert.strictEqual(events[1].data.status, 'done');
-}
-
-async function testSkipFirstStillClosesOnError(encoder) {
-  const response = buildResponse(encoder, [
-    { type: 'run.status', data: { status: 'error' } },
-    { type: 'chat.trace', data: { ignored: true } },
-  ]);
-  const events = await readSseEvents(response, {
-    skipFirstWaitingApproval: true,
-  });
-  assert.strictEqual(events.length, 1, 'skipFirstWaitingApproval still closes on error');
-}
-
-async function testSkipFirstStillClosesOnCancelled(encoder) {
-  const response = buildResponse(encoder, [
-    { type: 'run.status', data: { status: 'cancelled' } },
-    { type: 'chat.trace', data: { ignored: true } },
-  ]);
-  const events = await readSseEvents(response, {
-    skipFirstWaitingApproval: true,
-  });
-  assert.strictEqual(events.length, 1, 'skipFirstWaitingApproval still closes on cancelled');
-}
-
-async function testSkipFirstDoesNotIgnoreNewWaitingApprovalAfterResolution(encoder) {
-  const seen = [];
-  const response = buildResponse(encoder, [
-    { type: 'approval.resolved', data: { approval_id: 'ap_1', status: 'approved' } },
-    { type: 'run.status', data: { status: 'waiting_approval' } },
-    { type: 'chat.trace', data: { ignored: true } },
-  ]);
-  const events = await readSseEvents(response, {
-    onEvent: e => seen.push(e.type),
-    skipFirstWaitingApproval: true,
-  });
-  assert.deepStrictEqual(
-    seen,
-    ['approval.resolved', 'run.status'],
-    'a new waiting_approval after approval.resolved should still terminate the stream'
-  );
-  assert.strictEqual(events.length, 2, 'new waiting_approval after approval.resolved should not be skipped');
-  assert.strictEqual(events[1].data.status, 'waiting_approval');
 }
 
 async function testDefaultClosesOnCancelled(encoder) {

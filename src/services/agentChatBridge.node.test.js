@@ -71,3 +71,27 @@ test('disposed, changed-user or mismatched-region capabilities cannot issue requ
   await assert.rejects(third.bridge.listSessions({ scope: { region_name: 'other', app_id: '12' } }));
   assert.equal(third.calls.length, 0);
 });
+
+test('structured answers use a scoped and identity-bound request', async () => {
+  const { bridge, calls, changeUser } = make();
+  const value = { scope: { team_name: 'selected-team', region_name: 'region-a' },
+    sessionId: 'session/name', runId: 'run-1', requestId: 'question-1', toolCallId: 'call-1',
+    answers: [{ id: 'mode', selected: ['blue'] }] };
+  await bridge.getPendingQuestions(value);
+  await bridge.answerQuestion(value);
+  assert.match(calls[0].url, /sessions\/session%2Fname\/questions$/);
+  assert.match(calls[1].url, /questions\/question-1\/answers$/);
+  assert.equal(calls[1].options.headers['X-Team-Name'], 'selected-team');
+  assert.deepEqual(JSON.parse(calls[1].options.body), {
+    run_id: 'run-1', tool_call_id: 'call-1', answers: value.answers
+  });
+  changeUser();
+  await assert.rejects(bridge.answerQuestion(value), { code: 'context_changed' });
+  assert.equal(calls.length, 2);
+});
+
+test('a manual approval sends only its one-time decision', async () => {
+  const { bridge, calls } = make();
+  await bridge.decideApproval({ approvalId: 'approval-a', decision: 'approved', rememberPolicy: true });
+  assert.deepEqual(JSON.parse(calls[0].options.body), { decision: 'approved' });
+});

@@ -5,10 +5,7 @@ import {
   cancelAgentSessionPending,
   clearAgentSession,
   clearAgentSessionRemote,
-  decideAgentApproval,
   hydrateAgentSession,
-  listAgentApprovalPolicies,
-  deleteAgentApprovalPolicy,
   loadAgentSessionMessages,
   listAgentSessions,
   sendAgentMessage,
@@ -32,7 +29,6 @@ import {
 import agentWorkflowState from './agentWorkflowState';
 import * as agentInteractionLock from './agentInteractionLock';
 import * as agentStreamMessages from './agentStreamMessages';
-import * as autoApprovalPolicy from '../components/AgentHost/autoApprovalPolicy';
 import * as agentTraceHelpers from './agentTraceHelpers';
 import * as agentCrossTab from './agentCrossTab';
 import * as agentClearConversation from './agentClearConversation';
@@ -182,7 +178,6 @@ const defaultState = {
   lastError: '',
   pendingApproval: null,
   resolvedApprovalIds: [],
-  decidingApprovalId: '',
   activeRunId: '',
   // Monotonic token for the current send. A send/clear bumps it so a late
   // saga or SSE event from a previous run cannot write back into the new
@@ -211,10 +206,6 @@ const defaultState = {
   workflowState: null,
   structuredResult: null,
   sessionPendingApprovals: [],
-  approvalPolicies: [],
-  approvalPoliciesLoading: false,
-  approvalPolicyError: '',
-  approvalPolicyNotice: '',
   cancellingPending: false,
   cancellingRun: false,
   runConflict: null,
@@ -319,7 +310,6 @@ function buildHydratedState(snapshot) {
     messages: Array.isArray(snapshot.messages) ? snapshot.messages : [],
     context: snapshot.context || defaultState.context,
     pendingApproval: normalizePendingApproval(snapshot.pendingApproval),
-    decidingApprovalId: '',
     activeRunId: snapshot.activeRunId || '',
     lastEventSequence: snapshot.lastEventSequence || 0,
     lastContextSignature:
@@ -340,10 +330,6 @@ function buildHydratedState(snapshot) {
     lastComponentMutationRegionName: snapshot.lastComponentMutationRegionName || '',
     lastComponentMutationTool: snapshot.lastComponentMutationTool || '',
     sessionPendingApprovals: [],
-    approvalPolicies: [],
-    approvalPoliciesLoading: false,
-    approvalPolicyError: '',
-    approvalPolicyNotice: '',
     cancellingPending: false,
     cancellingRun: false,
     runConflict: null,
@@ -591,36 +577,6 @@ function applyAgentEvents({
         );
         break;
       }
-      case 'suggested_actions': {
-        const assistantMessageIndex = findLatestAssistantNormalMessageIndex(nextMessages, event.runId);
-        if (assistantMessageIndex > -1) {
-          const mutableMessages = ensureMutableMessages();
-          mutableMessages[assistantMessageIndex] = {
-            ...mutableMessages[assistantMessageIndex],
-            suggestedActions: Array.isArray(adaptedEvent.actions)
-              ? adaptedEvent.actions
-              : [],
-            suggestedActionSummary: adaptedEvent.summary || '后续建议',
-            eventSequence,
-          };
-        } else {
-          ensureMutableMessages().push(
-            eventCreateMessage(
-              'system',
-              'suggested_actions',
-              adaptedEvent.summary || '后续建议',
-              contextSnapshot,
-              {
-                suggestedActions: Array.isArray(adaptedEvent.actions)
-                  ? adaptedEvent.actions
-                  : [],
-                eventSequence,
-              }
-            )
-          );
-        }
-        break;
-      }
       case 'approval_requested': {
         if (resolvedApprovalIds.has(adaptedEvent.approvalId)) break;
         const resolvedIndex = findApprovalMessageIndex(nextMessages, adaptedEvent.approvalId);
@@ -647,9 +603,7 @@ function applyAgentEvents({
         };
 
         // Dedupe: skip if a message with this approvalId already exists.
-        // Multiple SSE streams (e.g. sendMessage stream + decideAgentApproval
-        // stream) can deliver the same approval.requested event; only the
-        // first push should create a UI card.
+        // Replayed approval events share the same request identity.
         const existingApprovalIndex = findApprovalMessageIndex(
           nextMessages,
           pendingApproval.approvalId
@@ -790,31 +744,6 @@ function applyAgentEvents({
             { eventSequence }
           )
         );
-        break;
-      }
-      case 'workflow.completed': {
-        const structuredResult =
-          event.data && event.data.structured_result
-            ? event.data.structured_result
-            : {};
-        const suggestedActions = Array.isArray(structuredResult.suggestedActions)
-          ? structuredResult.suggestedActions
-          : [];
-        if (suggestedActions.length > 0) {
-          const assistantMessageIndex = findLatestAssistantNormalMessageIndex(nextMessages, event.runId);
-          if (
-            assistantMessageIndex > -1 &&
-            !nextMessages[assistantMessageIndex].suggestedActions
-          ) {
-            const mutableMessages = ensureMutableMessages();
-            mutableMessages[assistantMessageIndex] = {
-              ...mutableMessages[assistantMessageIndex],
-              suggestedActions,
-              suggestedActionSummary: '后续建议',
-              eventSequence,
-            };
-          }
-        }
         break;
       }
       default:
@@ -984,7 +913,6 @@ export default {
 
     *hydrateSession({ payload }, { call, put, select }) {
       const userId = payload && payload.userId;
-      const discardedLegacyPolicies = yield call(autoApprovalPolicy.discardLegacyPolicies);
       const initial = yield select(store => store.agent);
       const epoch = initial.runEpoch || 0;
       let snapshot = yield call(hydrateAgentSession, userId);
@@ -1041,11 +969,6 @@ export default {
       if ((root.agent.runEpoch || 0) !== epoch ||
           !currentUser || String(currentUser.user_id) !== String(userId)) return;
       yield put({ type: 'hydrateState', payload: snapshot });
-      if (discardedLegacyPolicies > 0) {
-        yield put({ type: 'saveState', payload: {
-          approvalPolicyNotice: `已移除 ${discardedLegacyPolicies} 条旧版浏览器自动批准规则，请按需重新授权。`,
-        } });
-      }
       const restoredRunId = snapshot && snapshot.activeRunId;
       const restoredSessionId = snapshot && snapshot.conversationId;
       if (restoredRunId && restoredSessionId && restoredSessionId !== 'global-default') {
@@ -1056,99 +979,6 @@ export default {
           afterSequence: (snapshot && snapshot.lastEventSequence) || 0,
           contextSnapshot: snapshot && snapshot.context,
         });
-      }
-      if (restoredSessionId && restoredSessionId !== 'global-default') {
-        yield put({ type: 'loadApprovalPolicies', payload: { sessionId: restoredSessionId } });
-      }
-    },
-
-    *loadApprovalPolicies({ payload }, { call, put, select }) {
-      const state = yield select(s => s.agent);
-      const sessionId =
-        (payload && payload.sessionId) || state.conversationId;
-      if (!sessionId || sessionId === 'global-default') {
-        yield put({
-          type: 'saveState',
-          payload: {
-            approvalPolicies: [],
-            approvalPoliciesLoading: false,
-            approvalPolicyError: '',
-          },
-        });
-        return;
-      }
-      yield put({
-        type: 'saveState',
-        payload: { approvalPoliciesLoading: true, approvalPolicyError: '' },
-      });
-      try {
-        const response = yield call(listAgentApprovalPolicies, sessionId);
-        const items =
-          response && response.data && Array.isArray(response.data.items)
-            ? response.data.items
-            : [];
-        yield put({
-          type: 'saveState',
-          payload: {
-            approvalPolicies: items,
-            approvalPoliciesLoading: false,
-          },
-        });
-      } catch (error) {
-        yield put({
-          type: 'saveState',
-          payload: {
-            approvalPoliciesLoading: false,
-            approvalPolicyError: getErrorMessage(error) || '加载自动批准规则失败',
-          },
-        });
-      }
-    },
-
-    *removeApprovalPolicy({ payload }, { call, put, select }) {
-      const policyId = payload && payload.policyId;
-      if (!policyId) return;
-      try {
-        yield call(deleteAgentApprovalPolicy, policyId);
-        const state = yield select(s => s.agent);
-        yield put({
-          type: 'saveState',
-          payload: {
-            approvalPolicies: (state.approvalPolicies || []).filter(
-              policy => policy.policy_id !== policyId
-            ),
-            approvalPolicyError: '',
-          },
-        });
-      } catch (error) {
-        yield put({
-          type: 'saveState',
-          payload: {
-            approvalPolicyError: getErrorMessage(error) || '移除自动批准规则失败',
-          },
-        });
-      }
-    },
-
-    *clearApprovalPolicies(_, { call, put, select }) {
-      const state = yield select(s => s.agent);
-      const policies = state.approvalPolicies || [];
-      try {
-        for (let index = 0; index < policies.length; index += 1) {
-          yield call(deleteAgentApprovalPolicy, policies[index].policy_id);
-        }
-        yield put({
-          type: 'saveState',
-          payload: { approvalPolicies: [], approvalPolicyError: '' },
-        });
-      } catch (error) {
-        yield put({
-          type: 'saveState',
-          payload: {
-            approvalPolicyError: getErrorMessage(error) || '清除自动批准规则失败',
-          },
-        });
-        yield put({ type: 'loadApprovalPolicies' });
       }
     },
 
@@ -1260,8 +1090,6 @@ export default {
         const response = yield call(sendAgentMessage, {
           conversation_id: state.conversationId,
           message: text,
-          selectedActionId: payload && payload.selectedActionId,
-          selectedActionKey: payload && payload.selectedActionKey,
           context: contextSnapshot,
           currentUser,
           // P0-3 step 5: surface both conversationId and activeRunId the
@@ -1647,103 +1475,6 @@ export default {
       });
     },
 
-    *resolveApproval({ payload }, { call, put, select }) {
-      const rootState = yield select(store => store);
-      const state = rootState.agent;
-      const currentUser = rootState.user && rootState.user.currentUser;
-      const requestedId = payload && payload.approvalId;
-      const selected = requestedId && state.messages.find(item => item.kind === 'approval' &&
-        item.approval && item.approval.approvalId === requestedId);
-      const pendingApproval = requestedId ? selected && selected.approval : state.pendingApproval;
-
-      if (!pendingApproval || !pendingApproval.approvalId || pendingApproval.status !== 'pending' || state.decidingApprovalId) {
-        return;
-      }
-
-      yield put({
-        type: 'saveState',
-        payload: {
-          sending: true,
-          decidingApprovalId: pendingApproval.approvalId,
-          interactionLocked: true,
-          lastError: '',
-        },
-      });
-
-      try {
-        const dvaApp = getDvaApp();
-        const storeDispatch = dvaApp && dvaApp._store && dvaApp._store.dispatch;
-        const response = yield call(decideAgentApproval, {
-          approvalId: pendingApproval.approvalId,
-          decision: payload && payload.decision,
-          comment: payload && payload.comment,
-          rememberPolicy: payload && payload.rememberPolicy,
-          sessionId: pendingApproval.sessionId || state.conversationId,
-          runId: pendingApproval.runId || state.activeRunId,
-          afterSequence: pendingApproval.lastSequence || state.lastEventSequence,
-          context: state.context,
-          currentUser,
-          onDecision: decision => {
-            if (storeDispatch) storeDispatch({
-              type: 'agent/applyStreamEvent',
-              payload: {
-                runEpoch: state.runEpoch || 0,
-                event: { type: 'approval.resolved', runId: pendingApproval.runId,
-                  sessionId: pendingApproval.sessionId, data: decision },
-                contextSnapshot: state.context || {},
-              },
-            });
-          },
-          onEvent: event => {
-            if (storeDispatch) {
-              storeDispatch({
-                type: 'agent/applyStreamEvent',
-                payload: {
-                  event,
-                  runEpoch: state.runEpoch || 0,
-                  contextSnapshot: state.context || {},
-                },
-              });
-            }
-          },
-        });
-
-        const live = yield select(store => store.agent);
-        if ((live.runEpoch || 0) !== (state.runEpoch || 0)) return;
-        yield put({
-          type: 'saveState',
-          payload: {
-            sending: false,
-            decidingApprovalId: '',
-            lastError: '',
-            updatedAt: Date.now(),
-          },
-        });
-        if (payload && payload.rememberPolicy) {
-          yield put({
-            type: 'loadApprovalPolicies',
-            payload: {
-              sessionId:
-                pendingApproval.sessionId || state.conversationId,
-            },
-          });
-        }
-      } catch (error) {
-        const live = yield select(store => store.agent);
-        if ((live.runEpoch || 0) !== (state.runEpoch || 0)) return;
-        yield put({
-          type: 'saveState',
-          payload: {
-            sending: false,
-            decidingApprovalId: '',
-            interactionLocked: false,
-            lastError: getErrorMessage(error),
-            updatedAt: Date.now(),
-          },
-        });
-      }
-    },
-
     *applyStreamEvent({ payload }, { put, select }) {
       const rootState = yield select(store => store);
       const prevState = rootState.agent;
@@ -1790,11 +1521,9 @@ export default {
       }
       // Final assistant/status events are idempotent and may arrive after a
       // terminal event when a replay stream and the live stream race. Do not
-      // drop them with the high-water mark, or the streaming row keeps the raw
-      // RB_SUGGESTED_ACTIONS text and the UI appears stuck.
+      // drop them with the high-water mark.
       const replaySafeEvent =
         incomingEventType === 'chat.message' ||
-        incomingEventType === 'chat.suggested_actions' ||
         incomingEventType === 'run.status' ||
         incomingEventType === 'approval.requested' ||
         incomingEventType === 'approval.resolved';
@@ -2192,7 +1921,6 @@ export default {
       };
     },
 
-    // 仅更新 agentUpdate，不动 updatedAt：避免触发 RootShell 基于 updatedAt 的上下文同步副作用。
     saveAgentUpdate(state, { payload }) {
       return {
         ...state,
@@ -2246,7 +1974,6 @@ export default {
         lastContextSignature: state.lastContextSignature,
         interactionLocked: false,
         pendingApproval: null,
-        decidingApprovalId: '',
         activeRunId: '',
         runEpoch: (state.runEpoch || 0) + 1,
         stoppingRunId: '',

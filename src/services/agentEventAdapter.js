@@ -61,13 +61,6 @@ function adaptAgentEvent(event = {}) {
         messageKind: data.message_kind || '',
         messageId: data.message_id || '',
       };
-    case 'chat.suggested_actions':
-      return {
-        type: 'suggested_actions',
-        sequence,
-        summary: data.summary || '',
-        actions: Array.isArray(data.actions) ? data.actions : [],
-      };
     case 'chat.trace':
       return {
         type: 'trace',

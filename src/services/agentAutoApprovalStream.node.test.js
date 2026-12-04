@@ -24,14 +24,6 @@ for (const batching of ['separate chunks', 'approval events share a chunk']) {
     assert.equal(events.at(-1).data.status, 'done');
   });
 }
-test('manual confirmation continuation can pass later automatic approvals and stop at the next real manual approval', async () => {
-  const manual = event('approval.requested', { approval_id: 'manual' });
-  const events = await readSseEvents(response([[waiting], [event('approval.resolved', { approval_id: 'previous', status: 'approved' })],
-    [automatic], [waiting], [resolved], [running], [answer], [manual], [waiting], [done]]), { skipFirstWaitingApproval: true });
-  assert.equal(events.some(e => e.type === 'chat.message'), true);
-  assert.equal(events.at(-1).data.status, 'waiting_approval');
-  assert.equal(events.some(e => e.data.status === 'done'), false);
-});
 test('an automatic approval does not hide a following cancellation', async () => {
   const events = await readSseEvents(response([[automatic], [waiting], [resolved], [event('run.status', { status: 'cancelled' })], [answer]]));
   assert.equal(events.at(-1).data.status, 'cancelled');

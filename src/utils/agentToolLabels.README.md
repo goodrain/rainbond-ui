@@ -188,4 +188,3 @@ node --test src/utils/agentToolLabels.node.test.js
 - 表的具体实现：`src/utils/agentToolLabels.js`
 - 测试：`src/utils/agentToolLabels.node.test.js`
 - 接入点：`src/models/agentTraceHelpers.js` 的 `buildTraceContent`
-- 渲染层：`src/components/AgentHost/index.js` 的 `renderTraceMessage`（读 `trace.title`）
