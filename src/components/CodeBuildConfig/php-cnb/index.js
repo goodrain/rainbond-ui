@@ -123,7 +123,13 @@ class PHPCNBConfig extends PureComponent {
               firstNonEmptyEnv(envs, ['BP_PHP_VERSION', 'BUILD_RUNTIMES', 'RUNTIMES'])
             )
           })(
-            <CnbVersionSelector policyKey="php" versions={versions} disabled={architectureState.unsupported} />
+            <CnbVersionSelector
+              policyKey="php"
+              versions={versions}
+              savedVersion={firstNonEmptyEnv(envs, ['BP_PHP_VERSION', 'BUILD_RUNTIMES', 'RUNTIMES'])}
+              defaultVersion={cnbVersionPolicy?.php?.php?.default_version || ''}
+              disabled={architectureState.unsupported}
+            />
           )}
         </Form.Item>
 

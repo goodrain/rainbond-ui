@@ -327,7 +327,12 @@ class JavaCNBConfig extends PureComponent {
             rules: [{ validator: createCnbPolicyVersionValidator('java', javaVersions, formatMessage({ id: 'componentOverview.body.CNBVersion.select_supported' })) }],
             initialValue: defaultJavaVersion
           })(
-            <CnbVersionSelector policyKey="java" versions={javaVersions} />
+            <CnbVersionSelector
+              policyKey="java"
+              versions={javaVersions}
+              savedVersion={firstNonEmptyEnv(envs, ['BP_JVM_VERSION', 'BUILD_RUNTIMES', 'RUNTIMES'])}
+              defaultVersion={cnbVersionPolicy?.java?.jdk?.default_version || ''}
+            />
           )}
         </Form.Item>
         <Form.Item

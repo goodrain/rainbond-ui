@@ -86,7 +86,12 @@ class PythonCNBConfig extends PureComponent {
               firstNonEmptyEnv(envs, ['BP_CPYTHON_VERSION', 'BUILD_RUNTIMES', 'RUNTIMES'])
             )
           })(
-            <CnbVersionSelector policyKey="python" versions={versions} />
+            <CnbVersionSelector
+              policyKey="python"
+              versions={versions}
+              savedVersion={firstNonEmptyEnv(envs, ['BP_CPYTHON_VERSION', 'BUILD_RUNTIMES', 'RUNTIMES'])}
+              defaultVersion={cnbVersionPolicy?.python?.cpython?.default_version || ''}
+            />
           )}
         </Form.Item>
 

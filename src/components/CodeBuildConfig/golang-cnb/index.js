@@ -113,7 +113,12 @@ class GolangCNBConfig extends PureComponent {
               firstNonEmptyEnv(envs, ['BP_GO_VERSION', 'BUILD_GOVERSION', 'GOVERSION'])
             )
           })(
-            <CnbVersionSelector policyKey="golang" versions={versions} />
+            <CnbVersionSelector
+              policyKey="golang"
+              versions={versions}
+              savedVersion={firstNonEmptyEnv(envs, ['BP_GO_VERSION', 'BUILD_GOVERSION', 'GOVERSION'])}
+              defaultVersion={cnbVersionPolicy?.golang?.go?.default_version || ''}
+            />
           )}
         </Form.Item>
 

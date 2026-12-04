@@ -13,10 +13,10 @@ describe('CodeBuildConfig CNB version policy helpers', () => {
     expect(normalizeCnbPolicyVersion('java', '1.8')).toEqual('8');
   });
 
-  it('keeps a retired php selection for an explicit user decision', () => {
+  it('replaces a retired php selection with the declared default', () => {
     expect(
       resolveCnbPolicyVersion('php', ['8.3', '8.4', '8.5'], '8.2', '8.4')
-    ).toEqual('8.2');
+    ).toEqual('8.4');
   });
 
   it('keeps normalized go version when the current patch release is still visible', () => {
@@ -25,33 +25,39 @@ describe('CodeBuildConfig CNB version policy helpers', () => {
     ).toEqual('1.24');
   });
 
-  it('keeps a retired java major instead of selecting the new default', () => {
+  it('replaces a retired java major with the declared default', () => {
     expect(
       resolveCnbPolicyVersion('java', ['17', '21'], '11.0.25', '17')
-    ).toEqual('11');
+    ).toEqual('17');
   });
-  it('defaults only an empty new selection', () => {
+  it('uses a valid declared default for empty or retired selections', () => {
     expect(resolveCnbPolicyVersion('java', ['17', '21'], '', '17')).toEqual('17');
-    expect(resolveCnbPolicyVersion('java', [], '13', '17')).toEqual('13');
+    expect(resolveCnbPolicyVersion('java', [], '13', '17')).toEqual('');
     expect(resolveCnbPolicyVersion('java', [], '', '17')).toEqual('');
   });
 
   it.each([
-    ['java', ['17', '21'], '13', '13'],
-    ['python', ['3.13', '3.14'], 'python-3.10.8', '3.10'],
-    ['golang', ['1.24', '1.25'], 'go1.23.9', '1.23'],
-    ['php', ['8.3', '8.4'], '8.2.5', '8.2'],
-    ['dotnet', ['8.0', '10.0'], '6.0.18', '6.0'],
-    ['nodejs', ['22.22.0', '24.13.0'], '18.20.8', '18.20.8']
-  ])('preserves retired %s versions and blocks saving', (language, versions, saved, expected) => {
+    ['java', ['17', '21'], '13', '17'],
+    ['python', ['3.13', '3.14'], 'python-3.10.8', '3.13'],
+    ['golang', ['1.24', '1.25'], 'go1.23.9', '1.24'],
+    ['php', ['8.3', '8.4'], '8.2.5', '8.3'],
+    ['dotnet', ['8.0', '10.0'], '6.0.18', '8.0'],
+    ['nodejs', ['22.22.0', '24.13.0'], '18.20.8', '22.22.0']
+  ])('uses the available default for retired %s versions and allows saving', (language, versions, saved, expected) => {
     const selected = resolveCnbPolicyVersion(language, versions, saved, versions[0]);
     expect(selected).toEqual(expected);
-    expect(isCnbPolicyVersionSupported(language, versions, selected)).toBe(false);
+    expect(isCnbPolicyVersionSupported(language, versions, selected)).toBe(true);
     const callback = jest.fn();
     createCnbPolicyVersionValidator(language, versions, 'choose a supported version')({}, selected, callback);
-    expect(callback).toHaveBeenCalledWith('choose a supported version');
+    expect(callback).toHaveBeenCalledWith(undefined);
     createCnbPolicyVersionValidator(language, versions, 'choose a supported version')({}, versions[0], callback);
     expect(callback).toHaveBeenLastCalledWith(undefined);
+  });
+
+  it('does not invent a fallback when the declared default is absent or unavailable', () => {
+    expect(resolveCnbPolicyVersion('java', ['17', '21'], '13', '')).toEqual('');
+    expect(resolveCnbPolicyVersion('java', ['17', '21'], '13', '25')).toEqual('');
+    expect(resolveCnbPolicyVersion('java', ['17', '21'], '21', '25')).toEqual('21');
   });
 
   it('blocks an empty selection when the environment has no available runtime', () => {

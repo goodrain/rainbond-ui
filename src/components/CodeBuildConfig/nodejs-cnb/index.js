@@ -284,7 +284,7 @@ class NodeJSCNBConfig extends PureComponent {
     } = this.state;
 
     // 获取 Node.js 版本
-    // CNB_NODE_VERSION 是用户已保存的精确版本；未保存时由 cnbVersionPolicy 的默认值回填
+    // 已保存版本退役或未配置时，使用当前环境声明的默认版本。
     const nodeVersions = cnbVersionPolicy?.nodejs?.nodejs?.visible_versions || [];
     const nodeVersion = resolveCnbPolicyVersion(
       'nodejs',
@@ -384,7 +384,12 @@ class NodeJSCNBConfig extends PureComponent {
               rules: [{ validator: createCnbPolicyVersionValidator('nodejs', nodeVersions, formatMessage({ id: 'componentOverview.body.CNBVersion.select_supported' })) }],
               initialValue: nodeVersion
             })(
-              <CnbVersionSelector policyKey="nodejs" versions={nodeVersions} />
+              <CnbVersionSelector
+                policyKey="nodejs"
+                versions={nodeVersions}
+                savedVersion={envs?.CNB_NODE_VERSION || envs?.BP_NODE_VERSION || envs?.BUILD_RUNTIMES || envs?.RUNTIMES || ''}
+                defaultVersion={cnbVersionPolicy?.nodejs?.nodejs?.default_version || ''}
+              />
             )}
           </Form.Item>
         )}
