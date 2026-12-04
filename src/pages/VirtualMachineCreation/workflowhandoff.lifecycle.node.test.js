@@ -66,11 +66,11 @@ class NativeSourceFixture extends React.Component {
     event.preventDefault();
     if (options.final) {
       const value = { ...this.source(), ...this.fields };
-      const callback = () => options.onSubmit(value, '');
+      const callback = () => options.onSubmit(value, value.source_type === 'upload' ? this.state.event_id : '');
       if (this.delayFinal) this.pendingFinal = callback;
       else callback();
     } else {
-      const callback = () => this.props.onSubmit(this.source(), '');
+      const callback = () => this.props.onSubmit(this.source(), this.source().source_type === 'upload' ? this.state.event_id : '');
       if (this.delayNext) this.pendingNext = callback;
       else callback();
     }
@@ -82,7 +82,7 @@ class WorkflowFixture extends React.Component {
   componentDidMount() { workflow = this; }
   componentDidUpdate() { workflow = this; }
   render() {
-    return React.createElement('div', null, this.props.sourceSummary.name);
+    return React.createElement('div', { 'data-workflow': true }, this.props.sourceSummary.name);
   }
 }
 
@@ -132,12 +132,22 @@ vm.runInNewContext(code, {
 const Chooser = moduleExports.default;
 const root = document.getElementById('root');
 const hardwareModal = () => root.querySelector('[data-modal="hardware"]');
+const workflowElement = () => root.querySelector('[data-workflow]');
+const workflowVisible = () => {
+  let element = workflowElement();
+  if (!element) return false;
+  while (element && element !== root) {
+    if (element.hidden) return false;
+    element = element.parentElement;
+  }
+  return true;
+};
 const flush = () => new Promise(resolve => setImmediate(resolve));
 
 async function mountChooser(expectNative = true, initialProps = {}) {
   const actions = [], cancellations = [];
   let props = {
-    visible: true, initialVmForm: true,
+    visible: true, initialVmForm: true, vmCreationPage: true,
     rainbondInfo: {}, currentUser: {}, groups: [], pluginsList: [],
     onCancel: () => cancellations.push(true),
     dispatch: action => {
@@ -157,6 +167,7 @@ async function mountChooser(expectNative = true, initialProps = {}) {
 }
 
 test.beforeEach(() => {
+  window.history.replaceState(null, '', '/');
   currentScope = { team: 'team-a', region: 'region-a', application: '868' };
   vmPluginInstalled = true;
   pluginPrompts.length = 0;
@@ -165,11 +176,12 @@ test.beforeEach(() => {
 test.afterEach(() => { act(() => { ReactDOM.unmountComponentAtNode(root); }); });
 test.after(() => dom.window.close());
 
-test('external visible=false removes the hardware modal, clears credentials and rejects delayed final collection', async () => {
+test('page visibility loss removes inline hardware, clears credentials and rejects delayed final collection', async () => {
   const h = await mountChooser();
   const source = native;
   act(() => native.handleSubmit({ preventDefault() {} }));
-  assert.equal(hardwareModal().hidden, false);
+  assert.equal(hardwareModal(), null);
+  assert.equal(workflowVisible(), true);
   assert.equal(root.querySelector('[data-modal]').hidden, true);
   assert.equal(source.fields.ssh_public_key, 'opaque-native-form-only');
   source.delayFinal = true;
@@ -177,27 +189,31 @@ test('external visible=false removes the hardware modal, clears credentials and 
   act(() => workflow.props.collectSourcePayload(value => results.push(value)));
   await h.render({ visible: false });
   assert.equal(hardwareModal(), null);
+  assert.equal(workflowElement(), null);
   assert.equal(source.fields.ssh_public_key, undefined);
   act(() => source.pendingFinal());
   assert.deepEqual(results, [null]);
   assert.equal(h.actions.some(action => /createVirtualMachineWorkflow|addGroup|createAppByVirtualMachine/.test(action.type)), false);
 });
 
-test('team, region and application changes clear the native store and hardware modal before stale source callbacks', async t => {
+test('team, region and application changes clear the native store and inline hardware before stale source callbacks', async t => {
   for (const dimension of ['team', 'region', 'application']) {
     await t.test(dimension, async () => {
       const h = await mountChooser();
       const source = native;
       act(() => source.handleSubmit({ preventDefault() {} }));
-      assert.equal(hardwareModal().hidden, false);
+      assert.equal(hardwareModal(), null);
+      assert.equal(workflowVisible(), true);
       source.delayNext = true;
       act(() => source.handleSubmit({ preventDefault() {} }));
       currentScope = { ...currentScope, [dimension]: `${currentScope[dimension]}-next` };
       await h.render({});
       assert.equal(hardwareModal(), null);
+      assert.equal(workflowElement(), null);
       assert.equal(source.fields.ssh_public_key, undefined);
       act(() => source.pendingNext());
       assert.equal(hardwareModal(), null);
+      assert.equal(workflowElement(), null);
       assert.ok(h.cancellations.length > 0);
       act(() => { ReactDOM.unmountComponentAtNode(root); });
       native = null; workflow = null;
@@ -206,7 +222,7 @@ test('team, region and application changes clear the native store and hardware m
   }
 });
 
-test('parent unmount removes the hardware modal and rejects asynchronous callbacks from the old source', async () => {
+test('route owner unmount removes inline hardware and rejects asynchronous callbacks from the old source', async () => {
   await mountChooser();
   const source = native;
   act(() => source.handleSubmit({ preventDefault() {} }));
@@ -215,6 +231,7 @@ test('parent unmount removes the hardware modal and rejects asynchronous callbac
   act(() => workflow.props.collectSourcePayload(value => results.push(value)));
   act(() => { ReactDOM.unmountComponentAtNode(root); });
   assert.equal(hardwareModal(), null);
+  assert.equal(workflowElement(), null);
   act(() => source.pendingFinal());
   assert.deepEqual(results, [null]);
   assert.equal(source.fields.ssh_public_key, undefined);
@@ -229,7 +246,8 @@ test('production app creation previews real Windows hardware before any create r
     vm_url: 'https://images.invalid/windows.qcow2', os_name: 'Windows 10 Education 22H2',
     arch: 'amd64', format: 'qcow2' });
   act(() => native.handleSubmit({ preventDefault() {} }));
-  assert.equal(hardwareModal().hidden, false);
+  assert.equal(hardwareModal(), null);
+  assert.equal(workflowVisible(), true);
   assert.equal(workflow.props.sourceSummary.name, 'windows-migration');
   assert.equal(workflow.props.sourceSummary.os, 'Windows 10 Education 22H2');
   assert.equal(workflow.props.sourceSummary.sshRequired, false);
@@ -241,7 +259,7 @@ test('production app creation previews real Windows hardware before any create r
   assert.equal(collected[0].os_name, 'Windows 10 Education 22H2');
 });
 
-test('the team entry opens the same source form directly and previews hardware without creating an application', async () => {
+test('the page-owned team entry keeps its original source form and workflow across hardware and back', async () => {
   currentScope.application = '';
   const h = await mountChooser();
   assert.equal(root.querySelector('[data-target-modal]'), null);
@@ -250,11 +268,21 @@ test('the team entry opens the same source form directly and previews hardware w
   assert.equal(hardwareModal(), null);
   const source = native;
   act(() => source.handleSubmit({ preventDefault() {} }));
-  assert.equal(hardwareModal().hidden, false);
+  assert.equal(hardwareModal(), null);
+  assert.equal(workflowVisible(), true);
   assert.equal(workflow.props.groupId, '');
+  const originalWorkflow = workflow;
+  act(() => workflow.setState({ selectedStorage: 'owned-pool', resources: { cpu: 1, memory: 1, disk: 20 } }));
   act(() => workflow.props.onBackToSource());
+  assert.equal(workflowVisible(), false);
+  assert.equal(workflow, originalWorkflow);
+  assert.equal(workflow.state.selectedStorage, 'owned-pool');
   assert.equal(root.querySelector('[data-modal]').hidden, false);
   assert.equal(native, source);
+  act(() => native.handleSubmit({ preventDefault() {} }));
+  assert.equal(workflowVisible(), true);
+  assert.equal(workflow, originalWorkflow);
+  assert.deepEqual(workflow.state.resources, { cpu: 1, memory: 1, disk: 20 });
   assert.equal(h.actions.some(action => /addGroup|createAppByVirtualMachine|createVirtualMachineWorkflow/.test(action.type)), false);
   assert.equal(h.cancellations.length, 0);
 });
@@ -301,4 +329,100 @@ test('plugin removal before final collection blocks application and VM creation'
   assert.deepEqual(results, [null]);
   assert.equal(source.fields.ssh_public_key, undefined);
   assert.equal(h.actions.some(action => /addGroup|createVirtualMachine/.test(action.type)), false);
+});
+
+test('an external VM intent navigates before mounting the native source and carries no creation payload', async () => {
+  const h = await mountChooser(false, { vmCreationPage: false, initialVmSource: 'upload' });
+  assert.equal(root.querySelector('[data-native-source]'), null);
+  assert.equal(workflowElement(), null);
+  const navigation = h.actions.find(action => action.pathname);
+  assert.ok(navigation);
+  assert.equal(navigation.pathname, '/team/team-a/region/region-a/apps/868/create/vm');
+  assert.deepEqual(Object.keys(navigation.query), ['source_type']);
+  assert.equal(navigation.query.source_type, 'upload');
+  assert.equal(h.cancellations.length, 1);
+  assert.equal(h.actions.some(action => /addGroup|createVirtualMachine|createAppByVirtualMachine/.test(action.type)), false);
+});
+
+test('inline upload back and continue reuse the same source event and final collection', async () => {
+  currentScope.application = '';
+  const h = await mountChooser();
+  const source = native;
+  source.fields = {};
+  source.source = () => ({ service_cname: 'upload-migration', source_type: 'upload',
+    image_name: 'owned-upload', arch: 'amd64', format: 'vmdk', group_name: 'migration app', k8s_app: 'migration-app' });
+  act(() => source.setState({ event_id: 'owned-upload-event', existFileList: ['disk.vmdk'] }));
+  act(() => source.handleSubmit({ preventDefault() {} }));
+  const originalWorkflow = workflow;
+  assert.equal(hardwareModal(), null);
+  assert.equal(workflow.props.sourceSummary.sourceName, 'disk.vmdk');
+  act(() => workflow.props.onBackToSource());
+  assert.equal(native, source);
+  assert.equal(source.state.event_id, 'owned-upload-event');
+  act(() => source.handleSubmit({ preventDefault() {} }));
+  assert.equal(workflow, originalWorkflow);
+  const values = [];
+  act(() => workflow.props.collectSourcePayload(value => values.push(value)));
+  assert.equal(values.length, 1);
+  assert.equal(values[0].event_id, 'owned-upload-event');
+  assert.equal(values[0].group_name, 'migration app');
+  assert.equal(values[0].k8s_app, 'migration-app');
+  assert.equal(values[0].source_type, 'upload');
+  assert.equal(h.actions.some(action => /createJarWar|addGroup|createVirtualMachine|createAppByVirtualMachine/.test(action.type)), false);
+});
+
+test('cancelling the route-owned workflow invalidates a pending native collection without a create request', async () => {
+  const h = await mountChooser();
+  const source = native;
+  act(() => source.handleSubmit({ preventDefault() {} }));
+  source.delayFinal = true;
+  const values = [];
+  act(() => workflow.props.collectSourcePayload(value => values.push(value)));
+  act(() => workflow.props.onCancel());
+  assert.equal(h.cancellations.length, 1);
+  assert.equal(workflowElement(), null);
+  assert.equal(source.fields.ssh_public_key, undefined);
+  act(() => source.pendingFinal());
+  assert.deepEqual(values, [null]);
+  assert.equal(h.actions.some(action => /addGroup|createVirtualMachine|createAppByVirtualMachine/.test(action.type)), false);
+});
+
+for (const mode of ['pathname', 'hash']) {
+  test(`same-application ${mode} navigation invalidates a delayed final collection before rerender or unmount`, async () => {
+    const creation = '/team/team-a/region/region-a/apps/868/create/vm';
+    const overview = '/team/team-a/region/region-a/apps/868/overview';
+    window.history.replaceState(null, '', mode === 'hash' ? `/#${creation}` : creation);
+    const h = await mountChooser();
+    const source = native;
+    act(() => source.handleSubmit({ preventDefault() {} }));
+    const originalWorkflow = workflow;
+    source.delayFinal = true;
+    const values = [];
+    act(() => workflow.props.collectSourcePayload(value => values.push(value)));
+    // No React render, scope update or unmount occurs between navigation and
+    // the old callback. The captured route path must reject it synchronously.
+    window.history.replaceState(null, '', mode === 'hash' ? `/#${overview}` : overview);
+    assert.equal(native, source);
+    assert.equal(workflow, originalWorkflow);
+    act(() => source.pendingFinal());
+    assert.deepEqual(values, [null]);
+    assert.equal(h.actions.some(action => /addGroup|createVirtualMachine|createAppByVirtualMachine/.test(action.type)), false);
+  });
+}
+
+test('a query-only change on the same hash route keeps the current source collection valid', async () => {
+  const creation = '/team/team-a/region/region-a/apps/868/create/vm';
+  window.history.replaceState(null, '', `/#${creation}?source_type=url`);
+  const h = await mountChooser();
+  const source = native;
+  act(() => source.handleSubmit({ preventDefault() {} }));
+  source.delayFinal = true;
+  const values = [];
+  act(() => workflow.props.collectSourcePayload(value => values.push(value)));
+  window.history.replaceState(null, '', `/#${creation}?source_type=url&view=configuration`);
+  act(() => source.pendingFinal());
+  assert.equal(values.length, 1);
+  assert.ok(values[0]);
+  assert.equal(values[0].service_cname, 'native-name');
+  assert.equal(h.actions.some(action => /addGroup|createVirtualMachine|createAppByVirtualMachine/.test(action.type)), false);
 });
