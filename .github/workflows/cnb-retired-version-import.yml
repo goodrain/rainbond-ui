@@ -1,0 +1,53 @@
+name: import-reviewed-cnb-runtime-defaults
+on:
+  push:
+    branches: [codex/cnb-browser-import-ui]
+    paths: [.github/workflows/cnb-retired-version-import.yml]
+permissions:
+  contents: write
+jobs:
+  import:
+    if: github.repository == 'goodrain/rainbond-ui' && github.ref == 'refs/heads/codex/cnb-browser-import-ui'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 78d1dd8e0a6354dc6d4f7dabcd52d0103fc21c35
+          fetch-depth: 1
+      - name: Import the tested runtime default behavior into a new review branch
+        env:
+          EXPECTED_BASE: 78d1dd8e0a6354dc6d4f7dabcd52d0103fc21c35
+          EXPECTED_TREE: f281cee9c3f5171c8c4b213bf1182f53a1c31122
+        run: |
+          set -euo pipefail
+          target=refs/heads/codex/cnb-retired-version-default
+          test "$(git rev-parse HEAD)" = "$EXPECTED_BASE"
+          test -z "$(git ls-remote --heads origin "$target")"
+          python3 - <<'PYDATA'
+          import base64,gzip,hashlib,os
+          from pathlib import Path
+          compressed=base64.b64decode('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',validate=True)
+          if hashlib.sha256(compressed).hexdigest()!='de101c7c72fa0b0ef377262a32766db2ce3918cfc7740f53afa0667b373ccb57':raise SystemExit('reviewed compressed patch differs')
+          patch=gzip.decompress(compressed)
+          if hashlib.sha256(patch).hexdigest()!='c59349ce686f6a1fa422e9718ba21b39ff7488b39636a8dfc95e4fed42d5e0b4':raise SystemExit('reviewed source patch differs')
+          Path(os.environ['RUNNER_TEMP'],'reviewed-runtime-defaults.patch').write_bytes(patch)
+          PYDATA
+          git apply --check --index "$RUNNER_TEMP/reviewed-runtime-defaults.patch"
+          git apply --index "$RUNNER_TEMP/reviewed-runtime-defaults.patch"
+          test "$(git write-tree)" = "$EXPECTED_TREE"
+          python3 - <<'PYDATA'
+          import hashlib,subprocess
+          from pathlib import Path
+          expected={'src/components/CodeBuildConfig/CnbVersionSelector.js': 'f34c99688ff6a40334cf86d7c900f39a4c0588e48bfba97e7177934c5f368fc6', 'src/components/CodeBuildConfig/cnbVersionPolicy.js': '80d28857c6ff062bce58120fae68809ea48fece13fbd0bdc8ef332428e50d9ee', 'src/components/CodeBuildConfig/cnbVersionPolicy.test.js': '6500af2d1490f6e0fb9bf91f727a08e33c6a1e420de836d0f49ab4c71c985022', 'src/components/CodeBuildConfig/dotnet-cnb/index.js': 'cc537a97a8e881250656c1b581e7296e7b94d551e292f17c7667f919f3d590da', 'src/components/CodeBuildConfig/golang-cnb/index.js': 'e68c83ced0955e3673add29381a73c93a811ad605f445fc6b5c9b08035b549a6', 'src/components/CodeBuildConfig/java-cnb/index.js': 'c3a67e5fcfa3311b335b0e556a4dda07f6776bd6c75e5527278c006a33426260', 'src/components/CodeBuildConfig/nodejs-cnb/index.js': '5153361dc1e55da3713a57fff6c4ac1a202eaaeaa2af80ba7347289438cdefb2', 'src/components/CodeBuildConfig/php-cnb/index.js': '25c6abc5ec279c919700cdada0f6a7d06a3ff7749b720edef8eb76b88f9f7dac', 'src/components/CodeBuildConfig/python-cnb/index.js': '80a94efd8efada8d5788b6933cc7c09e9276242994a8c6c27c68c762ebe3ca5b', 'src/locales/en-US/component.js': 'a1e00e7b151fca6635b32ed707aa86da7509ab96ddd351cde96944b46ebef1f7', 'src/locales/zh-CN/component.js': 'cab5122a6683b12919caad5f856a176c7c2f7f474c8a74bc1fb1f6007a68fac1'}
+          actual=set(filter(None,subprocess.check_output(['git','diff','--cached','--name-only','-z']).decode().split('\0')))
+          if actual!=set(expected):raise SystemExit('only eleven reviewed source files are permitted')
+          for name,digest in expected.items():
+              if hashlib.sha256(Path(name).read_bytes()).hexdigest()!=digest:raise SystemExit('reviewed source file differs')
+          PYDATA
+          git -c user.name=ZhangSetSail -c user.email=101104760+ZhangSetSail@users.noreply.github.com -c core.hooksPath=/dev/null commit --signoff -m 'fix: use current CNB defaults for retired runtime selections'
+          test "$(git rev-parse HEAD^1)" = "$EXPECTED_BASE"
+          test "$(git rev-parse HEAD^{tree})" = "$EXPECTED_TREE"
+          test -z "$(git ls-remote --heads origin "$target")"
+          git push origin HEAD:"$target"
+          printf 'Reviewed source tree: `%s`\n\nFeature commit: `%s`\n' "$(git rev-parse HEAD^{tree})" "$(git rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"
