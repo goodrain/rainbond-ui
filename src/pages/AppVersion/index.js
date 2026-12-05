@@ -10,6 +10,7 @@ import {
   Icon,
   Menu,
   Modal,
+  Pagination,
   Spin,
   Table,
   Tag,
@@ -68,6 +69,10 @@ export default class AppVersion extends PureComponent {
       overview: {},
       snapshotVersions: [],
       snapshotVersionsFailed: false,
+      snapshotVersionsLoading: false,
+      snapshotPage: 1,
+      snapshotPageSize: 10,
+      snapshotTotal: 0,
       snapshotOverviewFailed: false,
       sourceGroups: [],
       upgradeRecords: [],
@@ -75,6 +80,8 @@ export default class AppVersion extends PureComponent {
       templateActionVisible: false,
       detailVisible: false,
       detailRecord: null,
+      detailLoading: false,
+      detailFailed: false,
       sourceUpgradeVisible: false,
       rollbackRecordsVisible: false,
       publishRecordsVisible: false,
@@ -97,6 +104,10 @@ export default class AppVersion extends PureComponent {
     this.rollbackListScrollTop = 0;
     this.unmounted = false;
     this.publishRecordsTicket = 0;
+    this.snapshotListTicket = 0;
+    this.snapshotOverviewTicket = 0;
+    this.snapshotDetailTicket = 0;
+    this.snapshotListRequest = null;
   }
 
   componentDidMount() {
@@ -110,14 +121,29 @@ export default class AppVersion extends PureComponent {
 
   componentWillUnmount() {
     this.unmounted = true;
+    this.snapshotListTicket += 1;
+    this.snapshotOverviewTicket += 1;
+    this.snapshotDetailTicket += 1;
     this.clearRollbackRefreshPolling();
   }
 
   componentDidUpdate(prevProps) {
     if (this.getPublishRecordsScopeKey(prevProps) !== this.getPublishRecordsScopeKey(this.props)) {
       this.publishRecordsTicket += 1;
+      this.snapshotListTicket += 1;
+      this.snapshotOverviewTicket += 1;
+      this.snapshotDetailTicket += 1;
+      this.snapshotListRequest = null;
       this.setState({ publishRecordsVisible: false, publishRecordsLoading: false, publishRecordsFailed: false,
-        publishRecords: [], publishRecordsTotal: 0, publishRecordsPage: 1, exportRecord: null });
+        publishRecords: [], publishRecordsTotal: 0, publishRecordsPage: 1, exportRecord: null,
+        snapshotVersions: [], snapshotPage: 1, snapshotTotal: 0, overview: {}, detailVisible: false, detailRecord: null }, () => {
+        this.fetchAppDetail();
+        this.fetchApps();
+        this.fetchAppVersionOverview();
+        this.fetchSnapshotVersions(1);
+        this.syncRoutePanel();
+      });
+      return;
     } else if (this.state.exportRecord && !this.canExportPublishRecord(this.state.exportRecord)) {
       this.setState({ exportRecord: null });
     }
@@ -211,7 +237,7 @@ export default class AppVersion extends PureComponent {
   handleRouteRefresh = () => {
     this.fetchAppDetail();
     this.fetchAppVersionOverview();
-    this.fetchSnapshotVersions();
+    this.fetchSnapshotVersions(1);
     this.fetchRollbackRecords();
   };
 
@@ -581,53 +607,49 @@ export default class AppVersion extends PureComponent {
   };
 
   fetchAppVersionOverview = async () => {
+    const ticket = ++this.snapshotOverviewTicket;
+    const scope = this.getPublishRecordsScopeKey();
+    const active = () => !this.unmounted && ticket === this.snapshotOverviewTicket && scope === this.getPublishRecordsScopeKey();
     try {
       const res = await getAppVersionOverview({
-        team_name: globalUtil.getCurrTeamName(),
-        group_id: this.getAppId()
+        team_name: this.props.match.params.teamName,
+        group_id: this.getAppId(),
+        shouldApply: active
       });
-      if (this.unmounted) {
-        return;
-      }
+      if (!active()) return;
       if (!res || !res.bean) throw new Error('快照信息加载失败');
       const overview = (res && res.bean) || {};
-      const snapshotCountChanged = Number(this.state.overview.snapshot_count || 0) !== Number(overview.snapshot_count || 0);
       this.setState({ overview, snapshotOverviewFailed: false });
-      if (snapshotCountChanged) {
-        this.fetchSnapshotVersions();
-      }
     } catch (error) {
-      if (!this.unmounted) this.setState({ snapshotOverviewFailed: true });
-      return;
+      if (active()) this.setState({ snapshotOverviewFailed: true });
     }
   };
 
-  fetchSnapshotVersions = async () => {
-    this.setState({ snapshotVersionsFailed: false });
-    try {
-      const res = await getAppVersionSnapshots({
-        team_name: globalUtil.getCurrTeamName(),
-        group_id: this.getAppId()
-      });
-      if (!res || !Array.isArray(res.list)) throw new Error('快照历史加载失败');
-      const snapshotVersions = await Promise.all(
-        ((res && res.list) || []).map(this.attachSnapshotComponentNames)
-      );
-      if (this.unmounted) {
-        return;
-      }
-      this.setState(
-        {
-          snapshotVersions
-        }
-      );
-    } catch (error) {
-      if (!this.unmounted) {
-        this.setState({
-          snapshotVersions: [], snapshotVersionsFailed: true
-        });
-      }
-    }
+  fetchSnapshotVersions = (page = this.state.snapshotPage, pageSize = this.state.snapshotPageSize) => {
+    const scope = this.getPublishRecordsScopeKey();
+    const key = JSON.stringify([scope, page, pageSize]);
+    if (this.snapshotListRequest && this.snapshotListRequest.key === key) return this.snapshotListRequest.promise;
+    const ticket = ++this.snapshotListTicket;
+    const active = () => !this.unmounted && ticket === this.snapshotListTicket && scope === this.getPublishRecordsScopeKey();
+    this.setState({ snapshotVersionsLoading: true, snapshotVersionsFailed: false });
+    const promise = getAppVersionSnapshots({
+      team_name: this.props.match.params.teamName, group_id: this.getAppId(), page, page_size: pageSize, shouldApply: active
+    }).then(res => {
+      if (!active()) return;
+      const metadata = res && res.bean;
+      if (!res || !Array.isArray(res.list) || !metadata || !Number.isFinite(Number(metadata.total)) ||
+          !Number.isInteger(metadata.page) || !Number.isInteger(metadata.page_size)) throw new Error('快照历史加载失败');
+      this.setState({ snapshotVersions: res.list.map(record => ({
+        ...record, includedComponentNames: record.component_names || []
+      })), snapshotTotal: Number(metadata.total), snapshotPage: metadata.page, snapshotPageSize: metadata.page_size });
+    }).catch(() => {
+      if (active()) this.setState({ snapshotVersionsFailed: true });
+    }).finally(() => {
+      if (active()) this.setState({ snapshotVersionsLoading: false });
+      if (this.snapshotListRequest && this.snapshotListRequest.ticket === ticket) this.snapshotListRequest = null;
+    });
+    this.snapshotListRequest = { key, ticket, promise };
+    return promise;
   };
 
   getTemplateComponentNames = template => {
@@ -641,31 +663,38 @@ export default class AppVersion extends PureComponent {
     );
   };
 
-  attachSnapshotComponentNames = async record => {
-    if (!record || !record.version_id) {
-      return {
-        ...record,
-        includedComponentNames: []
-      };
-    }
+  openSnapshotDetail = async record => {
+    const ticket = ++this.snapshotDetailTicket;
+    const scope = this.getPublishRecordsScopeKey();
+    const active = () => !this.unmounted && ticket === this.snapshotDetailTicket && scope === this.getPublishRecordsScopeKey();
+    this.setState({ detailVisible: true, detailRecord: record, detailLoading: record.detail_mode !== 'runtime', detailFailed: false });
+    if (record.detail_mode === 'runtime') return;
     try {
       const res = await getAppVersionSnapshotDetail({
-        team_name: globalUtil.getCurrTeamName(),
+        team_name: this.props.match.params.teamName,
         group_id: this.getAppId(),
-        version_id: record.version_id
+        version_id: record.version_id,
+        shouldApply: active
       });
-      const detail = (res && res.bean) || {};
-      return {
-        ...record,
-        ...detail,
-        includedComponentNames: this.getTemplateComponentNames(detail.template)
-      };
+      if (!active()) return;
+      if (!res || !res.bean || !res.bean.template) throw new Error('快照详情加载失败');
+      this.setState({ detailRecord: { ...record, ...res.bean,
+        includedComponentNames: this.getTemplateComponentNames(res.bean.template) } });
     } catch (error) {
-      return {
-        ...record,
-        includedComponentNames: []
-      };
+      if (active()) this.setState({ detailFailed: true });
+    } finally {
+      if (active()) this.setState({ detailLoading: false });
     }
+  };
+
+  closeSnapshotDetail = () => {
+    this.snapshotDetailTicket += 1;
+    this.setState({ detailVisible: false, detailRecord: null, detailLoading: false });
+  };
+
+  isSnapshotSaveRefresh = () => {
+    const location = this.props.location || {};
+    return (location.query || {}).snapshot_saved === '1' || new URLSearchParams(location.search || '').get('snapshot_saved') === '1';
   };
 
   fetchUpgradeRecords = async () => {
@@ -1672,7 +1701,8 @@ export default class AppVersion extends PureComponent {
     const currentVersionId = overview && overview.current_version_id;
     return (
       versions.find(item => `${item.version_id}` === `${currentVersionId}`) ||
-      versions[0]
+      (currentVersionId ? { version_id: currentVersionId, version: overview.current_version,
+        create_time: overview.current_version_create_time } : this.state.snapshotPage === 1 ? versions[0] : null)
     );
   };
 
@@ -1686,7 +1716,7 @@ export default class AppVersion extends PureComponent {
     );
     const timeline = [];
 
-    if (overview && overview.has_changes && baselineSnapshot) {
+    if (overview && overview.has_changes && baselineSnapshot && this.state.snapshotPage === 1) {
       const runtimeComponentNames = this.getRuntimeStateComponentNames(overview.component_diff_details);
       timeline.push({
         id: 'runtime-state',
@@ -1729,12 +1759,15 @@ export default class AppVersion extends PureComponent {
           detail: record,
           timelineState: isCurrentBaseline
             ? 'current'
-            : baselineSnapshotIndex !== -1 && index < baselineSnapshotIndex
+            : (baselineSnapshot && baselineSnapshot.create_time && (record.create_time > baselineSnapshot.create_time ||
+              record.create_time === baselineSnapshot.create_time && Number(record.version_id) > Number(baselineSnapshotId))) ||
+              (baselineSnapshotIndex !== -1 && index < baselineSnapshotIndex)
               ? 'upgrade'
               : 'history',
           isCurrent: isCurrentBaseline,
           isCurrentBaseline,
-          isLatestCreated: `${record.version_id}` === `${versions[0] && versions[0].version_id}`,
+          isLatestCreated: `${record.version_id}` === `${overview.latest_snapshot_version_id ||
+            (this.state.snapshotPage === 1 && versions[0] && versions[0].version_id)}`,
         };
       })
     );
@@ -1866,7 +1899,7 @@ export default class AppVersion extends PureComponent {
       });
       await Promise.all([
         this.fetchAppVersionOverview({ refreshExportStatus: false }),
-        this.fetchSnapshotVersions({ refreshExportStatus: false })
+        this.fetchSnapshotVersions()
       ]);
     } catch (error) {
       notification.error({
@@ -2046,6 +2079,10 @@ export default class AppVersion extends PureComponent {
             <Button icon="file-text" onClick={this.openPublishRecordsDrawer}>{deliveryText('snapshotPublishRecords')}</Button>
           </div>
         </div>
+        {this.state.snapshotOverviewFailed && <Alert type="warning" showIcon
+          message={formatMessage({ id: this.isSnapshotSaveRefresh() ? 'appVersion.overview.loadFailedAfterSave' :
+            'appVersion.overview.loadFailed' })}
+          description={<Button onClick={() => this.fetchAppVersionOverview()}>{formatMessage({ id: 'button.retry' })}</Button>} />}
         <div className={styles.personalStats}>
           <div className={styles.personalStat}>
             <span className={styles.personalStatLabel}>当前版本</span>
@@ -2345,8 +2382,12 @@ export default class AppVersion extends PureComponent {
           </div>
         }
       >
-        {this.state.snapshotVersionsFailed ? <Alert type="warning" showIcon message={formatMessage({ id: 'appVersion.history.loadFailed' })}
-          description={<Button onClick={this.fetchSnapshotVersions}>{formatMessage({ id: 'button.retry' })}</Button>} /> : timelineData.length ? <Timeline className={styles.historyTimeline}>
+        {this.state.snapshotVersionsFailed && <Alert type="warning" showIcon
+          message={formatMessage({ id: this.isSnapshotSaveRefresh() ? 'appVersion.history.loadFailedAfterSave' :
+            'appVersion.history.loadFailed' })}
+          description={<Button onClick={() => this.fetchSnapshotVersions()}>{formatMessage({ id: 'button.retry' })}</Button>} />}
+        <Spin spinning={this.state.snapshotVersionsLoading}>
+        {timelineData.length ? <Timeline className={styles.historyTimeline}>
           {timelineData.map(item => {
             const state = item.timelineState;
             const suffix = state === 'runtime' ? 'Runtime' : state === 'upgrade' ? 'Upgrade' : state === 'current' ? 'Current' : 'History';
@@ -2372,7 +2413,7 @@ export default class AppVersion extends PureComponent {
                     </div>
                   </div>
                   <div className={styles.timelineActions}>
-                    <Button size="small" onClick={() => this.setState({ detailVisible: true, detailRecord: item.detail })}>查看详情</Button>
+                    <Button size="small" onClick={() => this.openSnapshotDetail(item.detail)}>查看详情</Button>
                     {canPublish && item.timelineState !== 'runtime' && item.detail && item.detail.version_id &&
                       <Button size="small" onClick={() => this.publishSnapshot(item)}>{deliveryText('publishSnapshot')}</Button>}
                     {this.renderSnapshotRollbackAction(item)}
@@ -2382,9 +2423,18 @@ export default class AppVersion extends PureComponent {
               </Card>
             </Timeline.Item>;
           })}
-        </Timeline> : <div className={styles.snapshotEmpty}><Empty description={formatMessage({ id: 'appVersion.empty' })}>
+        </Timeline> : !this.state.snapshotVersionsLoading && !this.state.snapshotVersionsFailed &&
+        <div className={styles.snapshotEmpty}><Empty description={formatMessage({ id: 'appVersion.empty' })}>
           <Button type="primary" onClick={this.handleCreateSnapshot}>{formatMessage({ id: 'appVersion.action.createFirst' })}</Button>
         </Empty></div>}
+        </Spin>
+        {this.state.snapshotTotal > 0 && <div className={styles.snapshotPagination}>
+          <Pagination current={this.state.snapshotPage} pageSize={this.state.snapshotPageSize} total={this.state.snapshotTotal}
+            showSizeChanger pageSizeOptions={['10', '20', '50']}
+            showTotal={total => formatMessage({ id: 'appVersion.history.total' }, { total })}
+            onChange={(page, size) => this.fetchSnapshotVersions(size !== this.state.snapshotPageSize ? 1 : page, size)}
+            onShowSizeChange={(_, size) => this.fetchSnapshotVersions(1, size)} />
+        </div>}
       </Card>
     );
   };
@@ -2448,7 +2498,7 @@ export default class AppVersion extends PureComponent {
         title="详情"
         width={720}
         visible={this.state.detailVisible}
-        onClose={() => this.setState({ detailVisible: false, detailRecord: null })}
+        onClose={this.closeSnapshotDetail}
       >
         <div className={styles.drawerBlock}>
           <div className={styles.drawerTitle}>基础信息</div>
@@ -2468,7 +2518,9 @@ export default class AppVersion extends PureComponent {
             )}
           </div>
         </div>
-        {this.renderDetailDiffSection(record)}
+        {this.state.detailFailed ? <Alert type="warning" showIcon message={formatMessage({ id: 'appVersion.detail.loadFailed' })}
+          description={<Button onClick={() => this.openSnapshotDetail(record)}>{formatMessage({ id: 'button.retry' })}</Button>} /> :
+          <Spin spinning={this.state.detailLoading}>{!this.state.detailLoading && this.renderDetailDiffSection(record)}</Spin>}
       </Drawer>
     );
   };
