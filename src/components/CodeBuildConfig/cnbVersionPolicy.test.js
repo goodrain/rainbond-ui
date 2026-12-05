@@ -1,4 +1,5 @@
 const {
+  getCnbSelectableVersions,
   normalizeCnbPolicyVersion,
   resolveCnbPolicyVersion,
   isCnbPolicyVersionSupported,
@@ -96,4 +97,32 @@ describe('CNB architecture capability', () => {
   it.each([[], null, 'amd64', ['armv7']])('fails closed for declared invalid capability %p', supported => {
     expect(getCnbArchitectureState({ supported_architectures: supported }, 'arm64').unsupported).toBe(true);
   });
+});
+
+
+describe('CNB administrator allow policy', () => {
+  const policy = { available_versions: ['1.26', '1.27'], visible_versions: ['1.26', '1.27'], allowed_versions: ['1.27'], default_version: '1.26' };
+  it('never selects an administrator-forbidden default for a retired version', () => {
+    const versions = getCnbSelectableVersions(policy);
+    expect(versions).toEqual(['1.27']);
+    expect(resolveCnbPolicyVersion('golang', versions, '1.25', policy.default_version, policy)).toEqual('');
+  });
+  it('rejects an available forbidden selection without automatically substituting it', () => {
+    const versions = getCnbSelectableVersions(policy);
+    const selected = resolveCnbPolicyVersion('golang', versions, '1.26', '1.27', policy);
+    expect(selected).toEqual('1.26');
+    const callback = jest.fn();
+    createCnbPolicyVersionValidator('golang', versions, 'denied')({}, selected, callback);
+    expect(callback).toHaveBeenCalledWith('denied');
+  });
+  it('handles an explicit empty allowed set and stale visible versions', () => {
+    expect(getCnbSelectableVersions({ ...policy, allowed_versions: [] })).toEqual([]);
+    expect(getCnbSelectableVersions({ ...policy, visible_versions: ['1.25', '1.26', '1.27'], allowed_versions: ['1.25', '1.27'] })).toEqual(['1.27']);
+  });
+});
+
+
+it('does not bypass a disabled saved version from an older Region policy', () => {
+  const policy = { visible_versions: ['17','21'], allowed_versions:['21'], default_version:'21' };
+  expect(resolveCnbPolicyVersion('java', getCnbSelectableVersions(policy), '17', '21', policy)).toEqual('17');
 });

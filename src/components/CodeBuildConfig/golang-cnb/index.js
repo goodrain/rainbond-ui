@@ -1,7 +1,7 @@
 import { Form, Icon, Input, Radio, Switch, Tooltip } from 'antd';
 import React, { PureComponent } from 'react';
 import { formatMessage } from '@/utils/intl';
-import { createCnbPolicyVersionValidator, resolveCnbPolicyVersion } from '../cnbVersionPolicy';
+import { getCnbSelectableVersions, createCnbPolicyVersionValidator, resolveCnbPolicyVersion } from '../cnbVersionPolicy';
 import CnbVersionSelector from '../CnbVersionSelector';
 import buildEnvHelpers from '../buildEnvHelpers';
 
@@ -31,7 +31,7 @@ const firstNonEmptyEnv = (envs = {}, keys = []) => {
   return '';
 };
 
-const getGoVersions = (policy = {}) => policy?.golang?.go?.visible_versions || [];
+const getGoVersions = (policy = {}) => getCnbSelectableVersions(policy?.golang?.go || {});
 
 const getGoDefaultVersion = (policy = {}, currentValue = '') => {
   const versions = getGoVersions(policy);
@@ -39,7 +39,8 @@ const getGoDefaultVersion = (policy = {}, currentValue = '') => {
     'golang',
     versions,
     currentValue,
-    policy?.golang?.go?.default_version || ''
+    policy?.golang?.go?.default_version || '',
+    policy?.golang?.go || {}
   );
 };
 
@@ -115,6 +116,7 @@ class GolangCNBConfig extends PureComponent {
           })(
             <CnbVersionSelector
               policyKey="golang"
+              runtimePolicy={cnbVersionPolicy?.golang?.go || {}}
               versions={versions}
               savedVersion={firstNonEmptyEnv(envs, ['BP_GO_VERSION', 'BUILD_GOVERSION', 'GOVERSION'])}
               defaultVersion={cnbVersionPolicy?.golang?.go?.default_version || ''}

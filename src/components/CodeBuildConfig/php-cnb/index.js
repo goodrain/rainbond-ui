@@ -1,7 +1,7 @@
 import React, { PureComponent } from 'react';
 import { Alert, Form, Icon, Input, Radio, Switch, Tooltip } from 'antd';
 import { formatMessage } from '@/utils/intl';
-import { createCnbArchitectureValidator, createCnbPolicyVersionValidator, getCnbArchitectureState, resolveCnbPolicyVersion } from '../cnbVersionPolicy';
+import { getCnbSelectableVersions, createCnbArchitectureValidator, createCnbPolicyVersionValidator, getCnbArchitectureState, resolveCnbPolicyVersion } from '../cnbVersionPolicy';
 import CnbVersionSelector from '../CnbVersionSelector';
 import buildEnvHelpers from '../buildEnvHelpers';
 
@@ -31,7 +31,7 @@ const firstNonEmptyEnv = (envs = {}, keys = []) => {
   return '';
 };
 
-const getPHPVersions = (policy = {}) => policy?.php?.php?.visible_versions || [];
+const getPHPVersions = (policy = {}) => getCnbSelectableVersions(policy?.php?.php || {});
 
 const getPHPDefaultVersion = (policy = {}, currentValue = '') => {
   const versions = getPHPVersions(policy);
@@ -39,7 +39,8 @@ const getPHPDefaultVersion = (policy = {}, currentValue = '') => {
     'php',
     versions,
     currentValue,
-    policy?.php?.php?.default_version || ''
+    policy?.php?.php?.default_version || '',
+    policy?.php?.php || {}
   );
 };
 
@@ -125,6 +126,7 @@ class PHPCNBConfig extends PureComponent {
           })(
             <CnbVersionSelector
               policyKey="php"
+              runtimePolicy={cnbVersionPolicy?.php?.php || {}}
               versions={versions}
               savedVersion={firstNonEmptyEnv(envs, ['BP_PHP_VERSION', 'BUILD_RUNTIMES', 'RUNTIMES'])}
               defaultVersion={cnbVersionPolicy?.php?.php?.default_version || ''}

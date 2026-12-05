@@ -1,7 +1,7 @@
 import React, { PureComponent } from 'react';
 import { Form, Icon, Input, Switch, Tooltip } from 'antd';
 import { formatMessage } from '@/utils/intl';
-import { createCnbPolicyVersionValidator, resolveCnbPolicyVersion } from '../cnbVersionPolicy';
+import { getCnbSelectableVersions, createCnbPolicyVersionValidator, resolveCnbPolicyVersion } from '../cnbVersionPolicy';
 import CnbVersionSelector from '../CnbVersionSelector';
 import buildEnvHelpers from '../buildEnvHelpers';
 
@@ -18,7 +18,7 @@ const renderLabelWithTip = (label, tip) => (
   </span>
 );
 
-const getPythonVersions = (policy = {}) => policy?.python?.cpython?.visible_versions || [];
+const getPythonVersions = (policy = {}) => getCnbSelectableVersions(policy?.python?.cpython || {});
 
 const getPythonDefaultVersion = (policy = {}, currentValue = '') => {
   const versions = getPythonVersions(policy);
@@ -26,7 +26,8 @@ const getPythonDefaultVersion = (policy = {}, currentValue = '') => {
     'python',
     versions,
     currentValue,
-    policy?.python?.cpython?.default_version || ''
+    policy?.python?.cpython?.default_version || '',
+    policy?.python?.cpython || {}
   );
 };
 
@@ -88,6 +89,7 @@ class PythonCNBConfig extends PureComponent {
           })(
             <CnbVersionSelector
               policyKey="python"
+              runtimePolicy={cnbVersionPolicy?.python?.cpython || {}}
               versions={versions}
               savedVersion={firstNonEmptyEnv(envs, ['BP_CPYTHON_VERSION', 'BUILD_RUNTIMES', 'RUNTIMES'])}
               defaultVersion={cnbVersionPolicy?.python?.cpython?.default_version || ''}

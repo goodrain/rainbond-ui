@@ -1384,6 +1384,7 @@ const componentOverview = {
     'componentOverview.body.CNBVersion.unsupported_architecture': '当前 PHP 构建环境支持的架构为 {supported}，当前组件架构为 {architecture}，不支持源码构建。请更换组件架构或使用支持此架构的构建环境。',
     'componentOverview.body.CNBVersion.unknown_architecture': '未知',
     'componentOverview.body.CNBVersion.no_supported_architectures': '无',
+    'componentOverview.body.CNBVersion.forbidden': '版本 {version} 已被管理员禁用或隐藏，请选择管理员允许的版本。',
     'componentOverview.body.CNBVersion.unavailable': '不可用',
     'componentOverview.body.CNBVersion.retired': '原版本 {version} 已不支持，当前构建环境没有可用的默认版本，请联系管理员检查构建环境。',
     'componentOverview.body.CNBVersion.fallback': '原版本 {version} 已不支持，本次构建将使用 {replacement}。你可以选择其他受支持的版本。',

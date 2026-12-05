@@ -1,7 +1,7 @@
 import { Form, Icon, Input, Radio, Switch, Tooltip } from 'antd';
 import React, { PureComponent } from 'react';
 import { formatMessage } from '@/utils/intl';
-import { createCnbPolicyVersionValidator, resolveCnbPolicyVersion } from '../cnbVersionPolicy';
+import { getCnbSelectableVersions, createCnbPolicyVersionValidator, resolveCnbPolicyVersion } from '../cnbVersionPolicy';
 import CnbVersionSelector from '../CnbVersionSelector';
 import buildEnvHelpers from '../buildEnvHelpers';
 
@@ -31,7 +31,7 @@ const firstNonEmptyEnv = (envs = {}, keys = []) => {
   return '';
 };
 
-const getDotnetVersions = (policy = {}) => policy?.dotnet?.framework?.visible_versions || [];
+const getDotnetVersions = (policy = {}) => getCnbSelectableVersions(policy?.dotnet?.framework || {});
 
 const getDotnetDefaultVersion = (policy = {}, currentValue = '') => {
   const versions = getDotnetVersions(policy);
@@ -39,7 +39,8 @@ const getDotnetDefaultVersion = (policy = {}, currentValue = '') => {
     'dotnet',
     versions,
     currentValue,
-    policy?.dotnet?.framework?.default_version || ''
+    policy?.dotnet?.framework?.default_version || '',
+    policy?.dotnet?.framework || {}
   );
 };
 
@@ -115,6 +116,7 @@ class DotnetCNBConfig extends PureComponent {
           })(
             <CnbVersionSelector
               policyKey="dotnet"
+              runtimePolicy={cnbVersionPolicy?.dotnet?.framework || {}}
               versions={versions}
               savedVersion={firstNonEmptyEnv(envs, ['BP_DOTNET_FRAMEWORK_VERSION'])}
               defaultVersion={cnbVersionPolicy?.dotnet?.framework?.default_version || ''}

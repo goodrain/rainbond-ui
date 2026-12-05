@@ -1371,6 +1371,7 @@ const componentOverview = {
     'componentOverview.body.CNBVersion.unsupported_architecture': 'The PHP build environment supports {supported}, while this component uses {architecture}. Source builds are unavailable. Change the component architecture or use a build environment that supports it.',
     'componentOverview.body.CNBVersion.unknown_architecture': 'Unknown',
     'componentOverview.body.CNBVersion.no_supported_architectures': 'None',
+    'componentOverview.body.CNBVersion.forbidden': 'Version {version} is disabled or hidden by the administrator. Choose an allowed version.',
     'componentOverview.body.CNBVersion.unavailable': 'Unavailable',
     'componentOverview.body.CNBVersion.retired': 'Saved version {version} is no longer supported and this environment has no available default. Contact your administrator to check the build environment.',
     'componentOverview.body.CNBVersion.fallback': 'Saved version {version} is no longer supported. This build will use {replacement}. You can select another supported version.',

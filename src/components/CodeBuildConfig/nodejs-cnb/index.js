@@ -6,7 +6,7 @@ import React, { PureComponent } from 'react';
 import globalUtil from '@/utils/global';
 import buildEnvHelpers from '../buildEnvHelpers';
 import mirrorConfigHelpers from './mirrorConfig';
-import { createCnbPolicyVersionValidator, resolveCnbPolicyVersion } from '../cnbVersionPolicy';
+import { getCnbSelectableVersions, createCnbPolicyVersionValidator, resolveCnbPolicyVersion } from '../cnbVersionPolicy';
 import CnbVersionSelector from '../CnbVersionSelector';
 
 const { hasNodePackageManagerPrefix, isBuildEnvTruthy } = buildEnvHelpers;
@@ -285,12 +285,13 @@ class NodeJSCNBConfig extends PureComponent {
 
     // 获取 Node.js 版本
     // 已保存版本退役或未配置时，使用当前环境声明的默认版本。
-    const nodeVersions = cnbVersionPolicy?.nodejs?.nodejs?.visible_versions || [];
+    const nodeVersions = getCnbSelectableVersions(cnbVersionPolicy?.nodejs?.nodejs || {});
     const nodeVersion = resolveCnbPolicyVersion(
       'nodejs',
       nodeVersions,
       envs?.CNB_NODE_VERSION || envs?.BP_NODE_VERSION || envs?.BUILD_RUNTIMES || envs?.RUNTIMES || '',
-      cnbVersionPolicy?.nodejs?.nodejs?.default_version || ''
+      cnbVersionPolicy?.nodejs?.nodejs?.default_version || '',
+      cnbVersionPolicy?.nodejs?.nodejs || {}
     );
 
     // 获取构建配置
@@ -386,6 +387,7 @@ class NodeJSCNBConfig extends PureComponent {
             })(
               <CnbVersionSelector
                 policyKey="nodejs"
+              runtimePolicy={cnbVersionPolicy?.nodejs?.nodejs || {}}
                 versions={nodeVersions}
                 savedVersion={envs?.CNB_NODE_VERSION || envs?.BP_NODE_VERSION || envs?.BUILD_RUNTIMES || envs?.RUNTIMES || ''}
                 defaultVersion={cnbVersionPolicy?.nodejs?.nodejs?.default_version || ''}
