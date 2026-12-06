@@ -31,12 +31,13 @@ const normalizeCnbPolicyVersion = (policyKey, version) => {
   return value;
 };
 
-const resolveCnbPolicyVersion = (policyKey, versions = [], currentValue = '', defaultValue = '') => {
+const resolveCnbPolicyVersion = (policyKey, versions = [], currentValue = '', defaultValue = '', runtimePolicy = {}) => {
   const visibleVersions = Array.isArray(versions) ? versions.filter(Boolean) : [];
   const normalizedCurrent = normalizeCnbPolicyVersion(policyKey, currentValue);
-  // Keep an explicit saved selection even when the current Builder retires it.
-  // Only an empty selection may use the declared default.
-  if (normalizedCurrent) {
+  // Keep supported selections; retired selections use this environment's
+  // declared default, never an arbitrary first or newest version.
+  const availableVersions = Array.isArray(runtimePolicy.available_versions) ? runtimePolicy.available_versions : runtimePolicy.visible_versions || visibleVersions;
+  if (normalizedCurrent && availableVersions.includes(normalizedCurrent)) {
     return normalizedCurrent;
   }
 
@@ -46,6 +47,13 @@ const resolveCnbPolicyVersion = (policyKey, versions = [], currentValue = '', de
   }
 
   return '';
+};
+
+const getCnbSelectableVersions = (runtimePolicy = {}) => {
+  const visible = Array.isArray(runtimePolicy.visible_versions) ? runtimePolicy.visible_versions : [];
+  const available = Array.isArray(runtimePolicy.available_versions) ? runtimePolicy.available_versions : visible;
+  const allowed = Array.isArray(runtimePolicy.allowed_versions) ? runtimePolicy.allowed_versions : visible;
+  return visible.filter(version => available.includes(version) && allowed.includes(version));
 };
 
 const isCnbPolicyVersionSupported = (policyKey, versions = [], value = '') => {
@@ -81,6 +89,7 @@ const createCnbPolicyVersionValidator = (policyKey, versions, message) => (rule,
 };
 
 module.exports = {
+  getCnbSelectableVersions,
   normalizeCnbPolicyVersion,
   resolveCnbPolicyVersion,
   isCnbPolicyVersionSupported,
