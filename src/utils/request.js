@@ -148,10 +148,8 @@ function handleSpecialErrorCode(code, resData, options, error, TEAM_NAME, REGION
       return true;
 
     case 10406:
-    case 10413:
     case 20800:
       // 10406: 集群资源不足
-      // 10413: 租户资源不足
       // 20800: 组件构建失败
       const AppID = globalUtil.getAppID();
       if (TEAM_NAME && REGION_NAME && AppID) {
@@ -159,6 +157,28 @@ function handleSpecialErrorCode(code, resData, options, error, TEAM_NAME, REGION
       }
       handleStoreDispatch('global/showMemoryTip', { message: code });
       return true;
+
+    case 10413:
+    case 10418:
+    case 10419:
+    case 10420: {
+      const resource = code === 10418 || code === 10419
+        ? 'CPU'
+        : formatMessage({ id: 'utils.request.quota.memory' });
+      Modal.warning({
+        title: formatMessage({ id: 'utils.request.quota.title' }, { resource }),
+        content: formatMessage({
+          id: code === 10413 || code === 10418
+            ? 'utils.request.quota.total'
+            : 'utils.request.quota.start'
+        }, { resource }),
+        okText: formatMessage({ id: 'utils.request.quota.confirm' })
+      });
+      if (options.handleError) {
+        options.handleError(error);
+      }
+      return true;
+    }
 
     case 10407:
       // 需要企业认证
