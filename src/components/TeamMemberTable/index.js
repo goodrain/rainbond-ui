@@ -15,6 +15,7 @@ class TeamMemberTable extends PureComponent {
       memberPermissions: { isDelete },
       rolePermissions: { isEdit },
       team,
+      rainbondInfo,
       users,
       pagination
     } = this.props;
@@ -65,17 +66,17 @@ class TeamMemberTable extends PureComponent {
                   {formatMessage({ id: 'teamManage.tabs.member.table.editRole' })}
                 </Button>
               ):('-')}
-              {/* {teamUtil.canChangeOwner(team) && (
+              {rainbondInfo && !rainbondInfo.is_saas && teamUtil.canChangeOwner(team) && (
                 <Button
                   type="link"
                   size="small"
-                  disabled={isOwner}
+                  disabled={isOwner || isCurrUser}
                   style={{ marginLeft: 6 }}
                   onClick={() => onMoveTeam(data)}
                 >
                   {formatMessage({ id: 'teamManage.tabs.member.table.turnOver' })}
                 </Button>
-              )} */}
+              )}
               {isDelete && (
                 <Button
                   type="link"

@@ -3,7 +3,7 @@ import { connect } from 'dva';
 import { routerRedux } from 'dva/router';
 import moment from 'moment';
 import React, { PureComponent } from 'react';
-import ConfirmModal from '../../components/ConfirmModal';
+import DeleteEnterpriseUser from '../../components/DeleteEnterpriseUser';
 import CreatUser from '../../components/CreatUserForm';
 import CurrentTeams from '../../components/CurrentTeams';
 import PageHeaderLayout from '../../layouts/PageHeaderLayout';
@@ -112,28 +112,13 @@ export default class EnterpriseUsers extends PureComponent {
   handleCloseLoading = () => {
     this.setState({ Loading: false });
   };
-  handleDelete = () => {
-    const { userInfo } = this.state;
-    const {
-      dispatch,
-      match: {
-        params: { eid }
-      }
-    } = this.props;
-    dispatch({
-      type: 'global/deleteEnterpriseUsers',
-      payload: {
-        user_id: userInfo.user_id,
-        enterprise_id: eid
-      },
-      callback: res => {
-        if (res && res._condition === 200) {
-          this.loadUser();
-          this.cancelDelUser();
-          notification.success({ message: formatMessage({ id: 'notification.success.delete' }) });
-        }
-      }
-    });
+  handleUserDeleted = () => {
+    this.cancelDelUser();
+    this.setState(
+      ({ page, adminList }) => ({ page: page > 1 && adminList.length === 1 ? page - 1 : page }),
+      this.loadUser
+    );
+    notification.success({ message: formatMessage({ id: 'notification.success.delete' }) });
   };
 
   loadUser = () => {
@@ -314,7 +299,7 @@ export default class EnterpriseUsers extends PureComponent {
         align: 'center',
         rowKey: 'user_id',
         render: (val, item) => {
-          if(item.nick_name == user.user_name){
+          if (String(item.user_id) === String(user.user_id)) {
             return [
               <a
                 onClick={() => {
@@ -357,11 +342,10 @@ export default class EnterpriseUsers extends PureComponent {
         titleSvg={pageheaderSvg.getPageHeaderSvg('users', 18)}
       >
         {delVisible && (
-          <ConfirmModal
-            onOk={this.handleDelete}
-            title={formatMessage({ id: 'confirmModal.user.delete.title' })}
-            subDesc={formatMessage({ id: 'confirmModal.delete.strategy.subDesc' })}
-            desc={formatMessage({ id: 'confirmModal.delete.user.desc' })}
+          <DeleteEnterpriseUser
+            eid={eid}
+            userInfo={userInfo}
+            onSuccess={this.handleUserDeleted}
             onCancel={this.cancelDelUser}
           />
         )}
