@@ -6,7 +6,7 @@ import React, { PureComponent } from 'react';
 import globalUtil from '@/utils/global';
 import buildEnvHelpers from '../buildEnvHelpers';
 import mirrorConfigHelpers from './mirrorConfig';
-import { createCnbPolicyVersionValidator, resolveCnbPolicyVersion } from '../cnbVersionPolicy';
+import { getCnbSelectableVersions, createCnbPolicyVersionValidator, resolveCnbPolicyVersion } from '../cnbVersionPolicy';
 import CnbVersionSelector from '../CnbVersionSelector';
 
 const { hasNodePackageManagerPrefix, isBuildEnvTruthy } = buildEnvHelpers;
@@ -284,13 +284,14 @@ class NodeJSCNBConfig extends PureComponent {
     } = this.state;
 
     // 获取 Node.js 版本
-    // CNB_NODE_VERSION 是用户已保存的精确版本；未保存时由 cnbVersionPolicy 的默认值回填
-    const nodeVersions = cnbVersionPolicy?.nodejs?.nodejs?.visible_versions || [];
+    // 已保存版本退役或未配置时，使用当前环境声明的默认版本。
+    const nodeVersions = getCnbSelectableVersions(cnbVersionPolicy?.nodejs?.nodejs || {});
     const nodeVersion = resolveCnbPolicyVersion(
       'nodejs',
       nodeVersions,
       envs?.CNB_NODE_VERSION || envs?.BP_NODE_VERSION || envs?.BUILD_RUNTIMES || envs?.RUNTIMES || '',
-      cnbVersionPolicy?.nodejs?.nodejs?.default_version || ''
+      cnbVersionPolicy?.nodejs?.nodejs?.default_version || '',
+      cnbVersionPolicy?.nodejs?.nodejs || {}
     );
 
     // 获取构建配置
@@ -384,7 +385,15 @@ class NodeJSCNBConfig extends PureComponent {
               rules: [{ validator: createCnbPolicyVersionValidator('nodejs', nodeVersions, formatMessage({ id: 'componentOverview.body.CNBVersion.select_supported' })) }],
               initialValue: nodeVersion
             })(
-              <CnbVersionSelector policyKey="nodejs" versions={nodeVersions} />
+              <CnbVersionSelector
+              form={this.props.form}
+              versionSource={envs?.CNB_RUNTIME_VERSION_SOURCE || envs?.BUILD_NODE_VERSION_SOURCE || envs?.BUILD_RUNTIMES_SOURCE || envs?.runtime_info?.version_source || ''}
+                policyKey="nodejs"
+              runtimePolicy={cnbVersionPolicy?.nodejs?.nodejs || {}}
+                versions={nodeVersions}
+                savedVersion={envs?.CNB_NODE_VERSION || envs?.BP_NODE_VERSION || envs?.BUILD_RUNTIMES || envs?.RUNTIMES || ''}
+                defaultVersion={cnbVersionPolicy?.nodejs?.nodejs?.default_version || ''}
+              />
             )}
           </Form.Item>
         )}

@@ -126,6 +126,7 @@ export default class CreateCheck extends React.Component {
       selectedFramework: 'other-static',
       buildScript: 'build',
       nodeVersion: '',
+      nodeVersionSource: '',
       // 配置文件检测状态
       configFiles: {
         hasNpmrc: false,
@@ -403,7 +404,8 @@ export default class CreateCheck extends React.Component {
               } else if (item.type == 'node_version') {
                 // Handle Node.js version detection
                 this.setState({
-                  nodeVersion: item.data?.version || ''
+                  nodeVersion: item.data?.version || '',
+                  nodeVersionSource: item.data?.source || ''
                 })
               } else if (item.type == 'config_files') {
                 // Handle config files detection (.npmrc, .yarnrc)
@@ -543,6 +545,7 @@ export default class CreateCheck extends React.Component {
           CNB_BUILD_SCRIPT: isPureStatic ? '' : (buildScript || 'build'),
           CNB_OUTPUT_DIR: isPureStatic ? '.' : (Directory || 'dist'),
           CNB_NODE_VERSION: isPureStatic ? '' : (nodeVersion || ''),
+          CNB_RUNTIME_VERSION_SOURCE: isPureStatic ? '' : this.state.nodeVersionSource,
           BUILD_HAS_NPMRC: configFiles?.hasNpmrc ? 'true' : '',
           BUILD_HAS_YARNRC: configFiles?.hasYarnrc ? 'true' : ''
         };
@@ -687,7 +690,10 @@ export default class CreateCheck extends React.Component {
           buildEnvDict.CNB_FRAMEWORK = selectedFramework || 'other-static';
           buildEnvDict.CNB_BUILD_SCRIPT = isPureStatic ? '' : (isStaticFramework ? buildScript : '');
           buildEnvDict.CNB_OUTPUT_DIR = isPureStatic ? '.' : (isStaticFramework ? Directory : '');
-          buildEnvDict.CNB_NODE_VERSION = isPureStatic ? '' : (nodeVersion || '');
+          if (buildEnvDict.CNB_RUNTIME_VERSION_SOURCE !== 'user') {
+            buildEnvDict.CNB_NODE_VERSION = isPureStatic ? '' : (nodeVersion || '');
+            buildEnvDict.CNB_RUNTIME_VERSION_SOURCE = isPureStatic ? '' : this.state.nodeVersionSource;
+          }
           buildEnvDict.CNB_MIRROR_SOURCE = isPureStatic ? '' : mirrorSource;
           if (!isPureStatic && mirrorSource === 'global') {
             Object.assign(buildEnvDict, getDefaultMirrorEnvByPackageManager(packageNpmOrYarn, buildEnvDict));

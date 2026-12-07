@@ -3,7 +3,7 @@ import MavenConfiguration from '@/components/MavenConfiguration';
 import handleAPIError from '@/utils/error';
 import { formatMessage } from '@/utils/intl';
 import globalUtil from '@/utils/global';
-import { createCnbPolicyVersionValidator, resolveCnbPolicyVersion } from '../cnbVersionPolicy';
+import { getCnbSelectableVersions, createCnbPolicyVersionValidator, resolveCnbPolicyVersion } from '../cnbVersionPolicy';
 import CnbVersionSelector from '../CnbVersionSelector';
 import { Button, Form, Icon, Input, Radio, Select, Switch, Tag, Tooltip } from 'antd';
 import { connect } from 'dva';
@@ -35,7 +35,7 @@ const renderLabelWithTip = (label, tip) => (
 
 const getJavaRuntimePolicy = (policy = {}) => policy?.java?.jdk || {};
 
-const getJavaVersions = (policy = {}) => getJavaRuntimePolicy(policy).visible_versions || [];
+const getJavaVersions = (policy = {}) => getCnbSelectableVersions(getJavaRuntimePolicy(policy));
 
 const getJavaDefaultVersion = (policy = {}, currentValue = '') => {
   const runtimePolicy = getJavaRuntimePolicy(policy);
@@ -44,7 +44,8 @@ const getJavaDefaultVersion = (policy = {}, currentValue = '') => {
     'java',
     versions,
     currentValue,
-    runtimePolicy.default_version || ''
+    runtimePolicy.default_version || '',
+    runtimePolicy
   );
 };
 
@@ -327,7 +328,15 @@ class JavaCNBConfig extends PureComponent {
             rules: [{ validator: createCnbPolicyVersionValidator('java', javaVersions, formatMessage({ id: 'componentOverview.body.CNBVersion.select_supported' })) }],
             initialValue: defaultJavaVersion
           })(
-            <CnbVersionSelector policyKey="java" versions={javaVersions} />
+            <CnbVersionSelector
+              form={this.props.form}
+              versionSource={envs?.CNB_RUNTIME_VERSION_SOURCE || envs?.BUILD_NODE_VERSION_SOURCE || envs?.BUILD_RUNTIMES_SOURCE || envs?.runtime_info?.version_source || ''}
+              policyKey="java"
+              runtimePolicy={cnbVersionPolicy?.java?.jdk || {}}
+              versions={javaVersions}
+              savedVersion={firstNonEmptyEnv(envs, ['BP_JVM_VERSION', 'BUILD_RUNTIMES', 'RUNTIMES'])}
+              defaultVersion={cnbVersionPolicy?.java?.jdk?.default_version || ''}
+            />
           )}
         </Form.Item>
         <Form.Item

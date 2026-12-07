@@ -1,7 +1,7 @@
 import React, { PureComponent } from 'react';
 import { Alert, Form, Icon, Input, Radio, Switch, Tooltip } from 'antd';
 import { formatMessage } from '@/utils/intl';
-import { createCnbArchitectureValidator, createCnbPolicyVersionValidator, getCnbArchitectureState, resolveCnbPolicyVersion } from '../cnbVersionPolicy';
+import { getCnbSelectableVersions, createCnbArchitectureValidator, createCnbPolicyVersionValidator, getCnbArchitectureState, resolveCnbPolicyVersion } from '../cnbVersionPolicy';
 import CnbVersionSelector from '../CnbVersionSelector';
 import buildEnvHelpers from '../buildEnvHelpers';
 
@@ -31,7 +31,7 @@ const firstNonEmptyEnv = (envs = {}, keys = []) => {
   return '';
 };
 
-const getPHPVersions = (policy = {}) => policy?.php?.php?.visible_versions || [];
+const getPHPVersions = (policy = {}) => getCnbSelectableVersions(policy?.php?.php || {});
 
 const getPHPDefaultVersion = (policy = {}, currentValue = '') => {
   const versions = getPHPVersions(policy);
@@ -39,7 +39,8 @@ const getPHPDefaultVersion = (policy = {}, currentValue = '') => {
     'php',
     versions,
     currentValue,
-    policy?.php?.php?.default_version || ''
+    policy?.php?.php?.default_version || '',
+    policy?.php?.php || {}
   );
 };
 
@@ -123,7 +124,16 @@ class PHPCNBConfig extends PureComponent {
               firstNonEmptyEnv(envs, ['BP_PHP_VERSION', 'BUILD_RUNTIMES', 'RUNTIMES'])
             )
           })(
-            <CnbVersionSelector policyKey="php" versions={versions} disabled={architectureState.unsupported} />
+            <CnbVersionSelector
+              form={this.props.form}
+              versionSource={envs?.CNB_RUNTIME_VERSION_SOURCE || envs?.BUILD_NODE_VERSION_SOURCE || envs?.BUILD_RUNTIMES_SOURCE || envs?.runtime_info?.version_source || ''}
+              policyKey="php"
+              runtimePolicy={cnbVersionPolicy?.php?.php || {}}
+              versions={versions}
+              savedVersion={firstNonEmptyEnv(envs, ['BP_PHP_VERSION', 'BUILD_RUNTIMES', 'RUNTIMES'])}
+              defaultVersion={cnbVersionPolicy?.php?.php?.default_version || ''}
+              disabled={architectureState.unsupported}
+            />
           )}
         </Form.Item>
 
