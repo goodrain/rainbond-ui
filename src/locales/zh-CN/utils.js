@@ -247,6 +247,11 @@ const utils ={
 'utils.request.Exceeding_limit_cloud':'团队使用内存已超过默认限额，充值后解除默认限额',
 'utils.request.Build_failed':'构建失败,请重新构建',
 'utils.request.warning':'警告',
+'utils.request.quota.memory': '内存',
+'utils.request.quota.title': '团队{resource}配额不足',
+'utils.request.quota.total': '团队在当前集群的{resource}总限额不足，无法完成本次操作。请减少组件的{resource}配置或副本数，或联系企业管理员在「项目/团队管理 → 资源限额」中提高{resource}总限额后重试。',
+'utils.request.quota.start': '组件启动所需的{resource}（含容器默认限额）超过团队在当前集群的剩余配额，无法启动。请调整组件的{resource}配置或副本数，或联系企业管理员提高该集群的团队{resource}资源限额后重试。',
+'utils.request.quota.confirm': '我知道了',
 
 // role
 'utils.role.admin':'管理员',

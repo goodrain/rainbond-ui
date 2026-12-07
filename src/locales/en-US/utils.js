@@ -246,6 +246,11 @@ const utils ={
 'utils.request.Exceeding_limit_cloud':'The memory used by the team exceeds the default quota. Please contact your enterprise administrator to increase the quota',
 'utils.request.Build_failed':'Build failed. Please rebuild',
 'utils.request.warning':'Warning',
+'utils.request.quota.memory': 'memory',
+'utils.request.quota.title': 'Insufficient team {resource} quota',
+'utils.request.quota.total': 'The team has insufficient {resource} quota in the current cluster, so this operation could not be completed. Reduce component {resource} settings or replica counts, or ask an enterprise administrator to increase the total {resource} quota under Project/Team Management → Resource Quota, then try again.',
+'utils.request.quota.start': 'The {resource} required to start the components, including container default limits, exceeds the team’s remaining quota in the current cluster. Adjust component {resource} settings or replica counts, or ask an enterprise administrator to increase the team’s {resource} quota for this cluster, then try again.',
+'utils.request.quota.confirm': 'Got it',
 
 // role
 'utils.role.admin':'Administrators',
