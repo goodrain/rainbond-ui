@@ -8,6 +8,7 @@ const {
   buildHashedId,
   buildPostHogDistinctId,
   buildPostHogUserProperties,
+  buildPostHogCommonProperties,
   buildPostHogGroupProperties,
   classifyPostHogInteraction,
   inferPostHogCreateStep
@@ -148,6 +149,20 @@ test('sanitizePostHogEvent preserves PostHog token while filtering event propert
       $set: { email: '[Filtered]' }
     }
   );
+});
+
+test('buildPostHogCommonProperties adds the enterprise hash missing from a fresh install page', function() {
+  const hash = buildHashedId('eid');
+  assert.strictEqual(hash, require('js-md5')('eid'));
+  assert.deepStrictEqual(
+    buildPostHogCommonProperties({ instance_id: 'instance-a' }, hash),
+    { instance_id: 'instance-a', enterprise_id_hash: hash }
+  );
+  assert.deepStrictEqual(
+    buildPostHogCommonProperties({ instance_id: 'instance-a', enterprise_id_hash: 'from-backend' }, hash),
+    { instance_id: 'instance-a', enterprise_id_hash: 'from-backend' }
+  );
+  assert.deepStrictEqual(buildPostHogCommonProperties(undefined, ''), {});
 });
 
 test('buildPostHogUserProperties keeps identifiers hashed and minimal', function() {

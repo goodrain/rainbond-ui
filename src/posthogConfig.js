@@ -249,6 +249,16 @@ function buildPostHogUserProperties(user = {}, instanceProperties = {}) {
   };
 }
 
+// 全新安装时页面先于企业创建加载，后端注入的实例属性里没有 enterprise_id_hash。
+// 用户登录后补上，保证事件都能用 md5(eid) 关联到 log.rainbond.com。后端已有的值优先。
+function buildPostHogCommonProperties(instanceProperties = {}, enterpriseIdHash = '') {
+  const properties = { ...safeObject(instanceProperties) };
+  if (!properties.enterprise_id_hash && enterpriseIdHash) {
+    properties.enterprise_id_hash = enterpriseIdHash;
+  }
+  return properties;
+}
+
 function buildPostHogGroupProperties(user = {}, instanceProperties = {}) {
   const enterpriseId = firstValue(user.enterprise_id, user.enterpriseId, user.eid);
   return {
@@ -375,6 +385,7 @@ module.exports = {
   buildHashedId,
   buildPostHogDistinctId,
   buildPostHogUserProperties,
+  buildPostHogCommonProperties,
   buildPostHogGroupProperties,
   buildPostHogGroupSignature,
   shouldUpdatePostHogGroup,
