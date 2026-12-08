@@ -1909,4 +1909,31 @@ const monitarEnterprise = {
     'monitarEnterprise.error.desc.scan': 'The installed patrol plug-in was not detected',
 }
 
-export default Object.assign({}, enterpriseOverview, applicationMarket, enterpriseTeamManagement, enterpriseColony, enterpriseUser, enterpriseSetting, otherEnterprise, LogEnterprise, extensionEnterprise, platformUpgrade, auditEnterprise, containerLog, monitarEnterprise);
+const identityOAuth = {
+  "identity.auth0.domain": "Auth0 domain",
+  "identity.auth0.domain.placeholder": "https://your-tenant.auth0.com",
+  "identity.auth0.domain.help": "Use your Auth0 tenant or configured custom domain with HTTPS and no path.",
+  "identity.httpsOrigin": "Enter an HTTPS origin without a path, query or user information",
+  "identity.feishu.tenant": "Allowed Feishu enterprise (tenant_key)",
+  "identity.feishu.tenant.required": "Enter the Feishu enterprise identifier",
+  "identity.feishu.tenant.help": "Only members of this enterprise can sign in. Confirm its tenant_key in Feishu, publish the app and set member visibility.",
+  "identity.secret.keep": "Leave blank to keep the current secret; enter a new value to replace it",
+  "identity.secret.help": "Secrets are write-only. Leave this field blank when editing to keep the current value.",
+  "identity.secret.configured": "Configured",
+  "identity.secret.missing": "Not configured",
+  "identity.auth0.provision.help": "Create an ordinary account only with an unused, verified Auth0 email. No team or administrator permissions are granted. Sign in and bind existing accounts first.",
+  "identity.feishu.provision.help": "New accounts require a managed enterprise mailbox returned by Feishu. Enable employee information permission and publish the app. Contact email or missing email requires explicit binding.",
+  "identity.bind": "Bind account",
+  "identity.failed": "Identity authentication incomplete",
+  "identity.bound": "Account bound",
+  "identity.bound.help": "This identity is bound to your current Rainbond account. You can return to your profile.",
+  "identity.return": "Return",
+  "identity.returnLogin": "Back to sign in",
+  "identity.error.binding_required": "Sign in to your existing Rainbond account and bind this identity in your profile. Automatic creation requires a trusted, unused email.",
+  "identity.error.identity_conflict": "The identity or account has another binding. Contact your administrator.",
+  "identity.error.identity_unavailable": "The identity service or linked account is unavailable. Contact your administrator.",
+  "identity.error.invalid_flow": "This authentication flow has expired. Start sign-in or binding again.",
+  "identity.error.authentication_failed": "Authentication failed. Retry or check the identity service configuration."
+};
+
+export default Object.assign({}, identityOAuth, enterpriseOverview, applicationMarket, enterpriseTeamManagement, enterpriseColony, enterpriseUser, enterpriseSetting, otherEnterprise, LogEnterprise, extensionEnterprise, platformUpgrade, auditEnterprise, containerLog, monitarEnterprise);

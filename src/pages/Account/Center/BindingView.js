@@ -5,6 +5,7 @@ import { formatMessage } from '@/utils/intl';
 import oauthUtil from '../../../utils/oauth';
 import OauthForm from '../../../components/OauthForm';
 import rainbondUtil from '../../../utils/rainbond';
+import { isIdentityType, privateOAuthRecords, providerLabel, providerAuthorizeUrl, identityErrorCode } from '../../../utils/identityOauth';
 const { confirm } = Modal;
 
 @connect(({ user, global, appControl }) => ({
@@ -20,6 +21,7 @@ class BindingView extends Component {
       visible: false,
       oauthTable: [],
       loading: false,
+      bindingService: null,
       oauthInfo: false,
       isClone: false,
       isOpen: false
@@ -80,15 +82,16 @@ class BindingView extends Component {
   handelRequest = (obj = {}, isclone) => {
     const { dispatch, currUser } = this.props;
     const { oauthInfo, oauthTable, isOpen } = this.state;
-    const arr = [...oauthTable];
+    const privateTable = privateOAuthRecords(oauthTable);
+    const arr = [...privateTable];
     obj.eid = currUser.enterprise_id;
     oauthInfo
       ? (obj.service_id = oauthInfo.service_id)
       : (obj.service_id = null);
     isclone ? (obj.enable = false) : (obj.enable = true);
 
-    if (oauthTable && oauthTable.length > 0) {
-      oauthTable.map((item, index) => {
+    if (privateTable.length > 0) {
+      privateTable.map((item, index) => {
         const { service_id } = item;
         arr[index].is_console = true;
         if (oauthInfo && service_id === obj.service_id) {
@@ -124,6 +127,31 @@ class BindingView extends Component {
           
         }
       }
+    });
+  };
+
+  handleIdentityBinding = record => {
+    if (this.bindingPending) return;
+    this.bindingPending = true;
+    this.setState({ bindingService: record.service_id });
+    const fail = error => {
+      this.bindingPending = false;
+      this.setState({ bindingService: null });
+      notification.error({
+        message: formatMessage({ id: 'identity.failed' }),
+        description: formatMessage({ id: 'identity.error.' + identityErrorCode(error) })
+      });
+    };
+    this.props.dispatch({
+      type: 'user/startIdentityBinding',
+      payload: { service_id: record.service_id },
+      callback: response => {
+        const url = providerAuthorizeUrl(response.bean && response.bean.authorize_url);
+        if (!url) { fail(); return; }
+        window.localStorage.setItem('redirect', window.location.href);
+        window.location.assign(url);
+      },
+      handleError: fail
     });
   };
 
@@ -176,6 +204,7 @@ class BindingView extends Component {
       {
         title: formatMessage({ id: 'versionUpdata_6_1.oauth_type' }),
         dataIndex: 'oauth_type',
+        render: providerLabel,
         key: 'oauth_type'
       },
       {
@@ -189,7 +218,7 @@ class BindingView extends Component {
         dataIndex: 'system',
         key: 'system',
         render: (text, record) => {
-          return <span>{!text ? formatMessage({ id: 'versionUpdata_6_1.oauth_scope.private' }) : formatMessage({ id: 'versionUpdata_6_1.oauth_scope.public' })}</span>
+          return <span>{!(text || isIdentityType(record.oauth_type)) ? formatMessage({ id: 'versionUpdata_6_1.oauth_scope.private' }) : formatMessage({ id: 'versionUpdata_6_1.oauth_scope.public' })}</span>
         }
       },
       {
@@ -221,12 +250,20 @@ class BindingView extends Component {
 
           return (
             <span>
-              {!isSystem && (
+              {!isSystem && !isIdentityType(record.oauth_type) && (
                 <a onClick={() => this.handleDelete(record)} style={{ marginRight: 10 }}>
                   删除
                 </a>
               )}
-              {authURL && (!isAuthenticated || isExpired || record.is_git) && (
+              {isIdentityType(record.oauth_type) && (!isAuthenticated || isExpired) && (
+                <Button type="link"
+                  loading={this.state.bindingService === record.service_id}
+                  disabled={this.state.bindingService !== null}
+                  onClick={() => this.handleIdentityBinding(record)}>
+                  {formatMessage({ id: 'identity.bind' })}
+                </Button>
+              )}
+              {!isIdentityType(record.oauth_type) && authURL && (!isAuthenticated || isExpired || record.is_git) && (
                 <a
                   onClick={() => window.localStorage.setItem('redirect', window.location.href)}
                   title={record.is_git ? formatMessage({ id: 'otherEnterprise.BindingView.ReauthorizeHint' }) : undefined}

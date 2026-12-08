@@ -8,6 +8,25 @@ import request from '../utils/request';
 
 const userDetailRequests = {};
 
+// Browser-bound identity flows use server-owned authorization state.
+export async function startIdentityBinding(body = {}, handleError) {
+  return request(apiconfig.baseUrl + '/console/oauth/identity/' + encodeURIComponent(body.service_id) + '/bind', {
+    method: 'post',
+    data: {},
+    showMessage: false,
+    handleError
+  });
+}
+
+export async function completeIdentityLogin(body = {}, handleError) {
+  return request(apiconfig.baseUrl + '/console/oauth/identity/complete', {
+    method: 'post',
+    data: {},
+    showMessage: false,
+    handleError
+  });
+}
+
 /* Gets the access token data */
 export async function fetchAccessToken() {
   return request(`${apiconfig.baseUrl}/console/users/access-token`, {

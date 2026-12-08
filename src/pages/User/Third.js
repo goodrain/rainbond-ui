@@ -1,6 +1,6 @@
 /* eslint-disable no-underscore-dangle */
 /* eslint-disable camelcase */
-import { message } from 'antd';
+import { Button, message } from 'antd';
 import { connect } from 'dva';
 import { routerRedux } from 'dva/router';
 import React, { Component } from 'react';
@@ -11,6 +11,7 @@ import handleAPIError from '../../utils/error';
 import globalUtil from '../../utils/global';
 import rainbondUtil from '../../utils/rainbond';
 import { getSafeRedirect } from '../../utils/authorizationRedirect';
+import { identityErrorCode } from '../../utils/identityOauth';
 
 const loginUrl = '/user/login?disable_auto_login=true';
 
@@ -28,6 +29,10 @@ export default class ThirdLogin extends Component {
   }
   // eslint-disable-next-line consistent-return
   componentWillMount() {
+    if (rainbondUtil.OauthParameter('identity_result') === '1') {
+      this.completeIdentity();
+      return null;
+    }
     const code = rainbondUtil.OauthParameter('code');
     const service_id = rainbondUtil.OauthParameter('service_id');
     const state = rainbondUtil.OauthParameter('state');
@@ -168,6 +173,39 @@ export default class ThirdLogin extends Component {
     }
   }
 
+  completeIdentity = () => {
+    if (this.identityCompleting) return;
+    this.identityCompleting = true;
+    this.setState({ identityMode: true });
+    const fail = error => {
+      this.setState({
+        resultState: 'error',
+        title: formatMessage({ id: 'identity.failed' }),
+        desc: formatMessage({ id: 'identity.error.' + identityErrorCode(error) })
+      });
+    };
+    this.props.dispatch({
+      type: 'user/completeIdentityLogin',
+      payload: {},
+      callback: response => {
+        const bean = response.bean || {};
+        if (bean.result === 'bound') {
+          this.setState({
+            resultState: 'success',
+            title: formatMessage({ id: 'identity.bound' }),
+            desc: formatMessage({ id: 'identity.bound.help' })
+          });
+        } else if (typeof bean.token === 'string' && bean.token) {
+          cookie.set('token', bean.token);
+          this.handleSuccess();
+        } else {
+          fail();
+        }
+      },
+      handleError: fail
+    });
+  };
+
   handleThirdRegister = (code, service_id, oauth_user_id, data) => {
     const { dispatch } = this.props;
 
@@ -250,6 +288,14 @@ export default class ThirdLogin extends Component {
           type={resultState}
           title={title}
           description={desc}
+          actions={this.state.identityMode && resultState !== 'ing' ? (
+            <Button type="primary" onClick={() => {
+              if (resultState === 'success') this.handleSuccess();
+              else this.handleLoginUrl();
+            }}>
+              {formatMessage({ id: resultState === 'success' ? 'identity.return' : 'identity.returnLogin' })}
+            </Button>
+          ) : undefined}
         />
       </div>
     );

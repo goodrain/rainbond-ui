@@ -1932,4 +1932,31 @@ const monitarEnterprise = {
     'monitarEnterprise.error.desc.scan': '未检测到安装巡检插件',
 }
 
-export default Object.assign({}, enterpriseOverview, applicationMarket, enterpriseTeamManagement, enterpriseColony, enterpriseUser, enterpriseSetting, otherEnterprise, LogEnterprise, extensionEnterprise, platformUpgrade, auditEnterprise, containerLog, monitarEnterprise);
+const identityOAuth = {
+  "identity.auth0.domain": "Auth0 域名",
+  "identity.auth0.domain.placeholder": "https://你的租户.auth0.com",
+  "identity.auth0.domain.help": "填写 Auth0 租户域名或已配置的自定义域名，使用 HTTPS，不包含路径。",
+  "identity.httpsOrigin": "请输入不含路径、参数或用户信息的 HTTPS 地址",
+  "identity.feishu.tenant": "允许登录的飞书企业标识（tenant_key）",
+  "identity.feishu.tenant.required": "请填写飞书企业标识",
+  "identity.feishu.tenant.help": "仅允许此企业的成员登录。请在飞书开放平台确认企业标识，并发布应用、设置成员可见范围。",
+  "identity.secret.keep": "留空保留现有密钥，填写新值可更换",
+  "identity.secret.help": "密钥仅用于保存，不会回显。修改时留空保留现有值。",
+  "identity.secret.configured": "已配置",
+  "identity.secret.missing": "未配置",
+  "identity.auth0.provision.help": "开启后，未绑定的用户可凭 Auth0 已验证且未被占用的邮箱创建普通账号，不会获得团队或管理员权限。已有账号请先登录并绑定。",
+  "identity.feishu.provision.help": "开启后，仅使用飞书返回的企业邮箱创建普通账号。飞书应用需开通员工信息权限并发布；普通联系邮箱或无邮箱时，请先登录已有账号并绑定。",
+  "identity.bind": "绑定账号",
+  "identity.failed": "身份认证未完成",
+  "identity.bound": "账号绑定成功",
+  "identity.bound.help": "已绑定到当前 Rainbond 账号，可以返回个人中心。",
+  "identity.return": "返回",
+  "identity.returnLogin": "返回登录页",
+  "identity.error.binding_required": "请先登录已有 Rainbond 账号，在个人中心绑定此身份。自动建号需要可信且未被占用的邮箱。",
+  "identity.error.identity_conflict": "该身份或账号已有其他绑定，请联系管理员处理。",
+  "identity.error.identity_unavailable": "认证服务或关联账号不可用，请联系管理员。",
+  "identity.error.invalid_flow": "认证流程已失效，请重新发起登录或绑定。",
+  "identity.error.authentication_failed": "身份认证失败，请重试或检查认证服务配置。"
+};
+
+export default Object.assign({}, identityOAuth, enterpriseOverview, applicationMarket, enterpriseTeamManagement, enterpriseColony, enterpriseUser, enterpriseSetting, otherEnterprise, LogEnterprise, extensionEnterprise, platformUpgrade, auditEnterprise, containerLog, monitarEnterprise);
