@@ -1,16 +1,28 @@
-const assert = require('assert');
-const fs = require('fs');
+const assert = require('assert/strict');
 const path = require('path');
+const { buildSync } = require('esbuild');
+const { renderToStaticMarkup } = require('react-dom/server');
 
-const source = fs.readFileSync(path.join(__dirname, 'getMenuSvg.js'), 'utf8');
+// Render the same JSX adapter used by team, enterprise and application menus.
+const build = buildSync({
+  entryPoints: [path.join(__dirname, 'getMenuSvg.js')],
+  bundle: true,
+  write: false,
+  platform: 'node',
+  format: 'cjs',
+  loader: { '.js': 'jsx' },
+  external: ['react']
+});
+const compiled = { exports: {} };
+new Function('module', 'exports', 'require', build.outputFiles[0].text)(compiled, compiled.exports, require);
+const { getSvg } = compiled.exports.default;
 
-assert.ok(
-  /aiEngine:\s*\([\s\S]*?<svg t="1780628224361"[\s\S]*?p-id="5323"/m.test(source),
-  'getMenuSvg should expose the AI model sidebar icon'
-);
-
-const aiEngineBlock = source.match(/aiEngine:\s*\([\s\S]*?\n\s*\),\n\s*bill:/m);
-
-assert.ok(aiEngineBlock && !/fill=/.test(aiEngineBlock[0]), 'AI model icon should not hardcode fill color');
-
-console.log('menu svg tests passed');
+const agent = renderToStaticMarkup(getSvg('aiEngine', 16));
+assert.match(agent, /data-rbd-icon="agent"/);
+assert.match(agent, /width="16" height="16"/);
+assert.match(agent, /stroke="currentColor"/);
+assert.match(agent, /stroke-width="1.75"/);
+assert.match(agent, /vector-effect="non-scaling-stroke"/);
+assert.doesNotMatch(agent, /fill="(?!none")/);
+assert.equal(getSvg('custom-plugin-icon'), 'custom-plugin-icon');
+console.log('Navigation icons preserve menu keys, sizing and stroke inheritance');

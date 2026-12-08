@@ -2,7 +2,7 @@
 
 // ==================== Mixin 定义 ====================
 .svgColorChange(@color) {
-  svg {
+  svg:not([data-rbd-icon]) {
     path {
       fill: @color !important;
     }
@@ -384,6 +384,8 @@
     width: 18px;
     height: 18px;
   }
+
+  svg[data-rbd-icon] { width: 18px; height: 18px; }
 
   // antd Icon
   :global(.anticon) {

@@ -43,7 +43,7 @@ function buildCommandItems({
       title: translate('menu.switcher.workspace', '工作空间'),
       subtitle: `${activeTeamName} / ${activeRegionName}`,
       path: `/team/${activeTeamName}/region/${activeRegionName}/index`,
-      icon: 'appstore',
+      icon: 'apps',
       keywords: ['workspace', 'team', '工作空间', '团队', '首页', 'overview']
     });
   }
@@ -58,7 +58,7 @@ function buildCommandItems({
       path: activeTeamName
         ? `/explore/${eid}/index?teamName=${activeTeamName}`
         : `/explore/${eid}/index`,
-      icon: 'shop',
+      icon: 'market',
       keywords: ['explore', 'market', 'appmarket', '应用市场', '商店', '模板']
     });
   }
@@ -71,7 +71,7 @@ function buildCommandItems({
       title: translate('menu.switcher.platform', '平台管理'),
       subtitle: translate('header.command.desc.platform', '企业总览与全局运维控制台'),
       path: `/enterprise/${eid}/index`,
-      icon: 'control',
+      icon: 'overview',
       keywords: ['enterprise', 'platform', 'admin', '平台管理', '平台总览', '企业总览']
     });
   }
@@ -95,7 +95,7 @@ function buildCommandItems({
       title: translate('header.command.action.agent', '打开 AI 助手'),
       subtitle: translate('header.command.desc.agent', '唤起智能部署与诊断助手'),
       action: 'openAgent',
-      icon: 'robot',
+      icon: 'agent',
       keywords: ['ai', 'agent', 'copilot', 'assistant', '智能助手', 'ai助手']
     });
   }
@@ -126,7 +126,7 @@ function buildCommandItems({
         title: groupName,
         subtitle: `${activeTeamName} · ${activeRegionName}`,
         path: `/team/${activeTeamName}/region/${activeRegionName}/apps/${group.group_id}/overview`,
-        icon: 'deployment-unit',
+        icon: 'apps',
         keywords: [groupName, String(group.group_id), 'app', 'application', '应用']
       });
     });
@@ -176,7 +176,7 @@ function buildCommandItems({
       title: translate('menu.team.setting', '团队设置'),
       subtitle: activeTeamName,
       path: `/team/${activeTeamName}/region/${activeRegionName}/team`,
-      icon: 'setting',
+      icon: 'settings',
       keywords: ['team setting', 'member', 'role', '团队设置', '成员', '权限']
     });
   }
@@ -208,21 +208,21 @@ function buildCommandItems({
         id: 'ent-shared',
         title: translate('menu.enterprise.share', '应用模版'),
         path: `/enterprise/${eid}/shared/local`,
-        icon: 'appstore',
+        icon: 'apps',
         keywords: ['shared', 'library', 'template', '应用模版', '组件库']
       },
       {
         id: 'ent-extension',
         title: translate('menu.enterprise.extension', '扩展中心'),
         path: `/enterprise/${eid}/extension`,
-        icon: 'api',
+        icon: 'plugin',
         keywords: ['extension', 'plugin', '扩展', '插件']
       },
       {
         id: 'ent-setting',
         title: translate('menu.enterprise.setting', '平台设置'),
         path: `/enterprise/${eid}/setting`,
-        icon: 'setting',
+        icon: 'settings',
         keywords: ['setting', 'oauth', 'upgrade', '平台设置', '配置']
       }
     ];

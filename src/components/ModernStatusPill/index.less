@@ -10,12 +10,12 @@
   border-radius: var(--rbd-radius-pill);
 }
 
-.dot {
+.indicator {
   position: relative;
-  width: 6px;
-  height: 6px;
-  border-radius: var(--rbd-radius-pill);
-  background: currentColor;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
 }
 
 .tone(@name) {
@@ -31,11 +31,11 @@
 .neutral { .tone(neutral); }
 
 @media (prefers-reduced-motion: no-preference) {
-  .running .dot::after, .progress .dot::after {
+  .running .indicator::after, .progress .indicator::after {
     content: '';
     position: absolute;
-    inset: 0;
-    border-radius: inherit;
+    inset: 3px;
+    border-radius: var(--rbd-radius-pill);
     background: currentColor;
     animation: breathe 2.4s var(--rbd-ease-out) infinite;
   }

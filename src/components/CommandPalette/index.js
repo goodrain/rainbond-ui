@@ -1,5 +1,6 @@
 import React, { PureComponent } from 'react';
-import { Icon, Modal } from 'antd';
+import ModernIcon from '../ModernIcon';
+import { Modal } from 'antd';
 import { connect } from 'dva';
 import { routerRedux } from 'dva/router';
 import { formatMessage, getLocale } from '@/utils/intl';
@@ -146,7 +147,7 @@ class CommandPalette extends PureComponent {
       >
         <div className={styles.paletteContainer}>
           <div className={styles.searchBar}>
-            <Icon type="search" className={styles.searchIcon} />
+            <ModernIcon name="search" size={18} className={styles.searchIcon} />
             <input
               ref={this.inputRef}
               type="text"
@@ -197,7 +198,7 @@ class CommandPalette extends PureComponent {
                         onClick={() => this.executeItem(item)}
                       >
                         <span className={styles.itemIcon}>
-                          <Icon type={item.icon || 'link'} />
+                          <ModernIcon name={item.icon} />
                         </span>
                         <div className={styles.itemMain}>
                           <span className={styles.itemTitle}>{item.title}</span>

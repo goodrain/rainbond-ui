@@ -1,5 +1,6 @@
 /* eslint-disable react/jsx-no-target-blank */
 /* eslint-disable no-console */
+import ModernIcon from '../ModernIcon';
 import { Icon, Tooltip, Popover } from 'antd';
 import { connect } from 'dva';
 import { Link, routerRedux } from 'dva/router';
@@ -22,44 +23,16 @@ const getIcon = icon => {
   if (typeof icon === 'string' && icon.indexOf('http') === 0) {
     return <img src={icon} alt="icon" className={styles.menuIcon} />;
   }
-  // antd Icon 类型字符串
+  if (icon === 'dashboard') {
+    return <span className={styles.menuIcon}><ModernIcon name="overview" size={18} /></span>;
+  }
+  // Preserve third-party Antd icon names.
   if (typeof icon === 'string') {
     return <Icon type={icon} className={styles.menuIcon} />;
   }
   // React 组件（SVG 等）
   return <span className={styles.menuIcon}>{icon}</span>;
 };
-
-const UpgradeStatusIcon = ({ className }) => (
-  <svg
-    className={className}
-    viewBox="0 0 1024 1024"
-    version="1.1"
-    xmlns="http://www.w3.org/2000/svg"
-    aria-hidden="true"
-  >
-    <path
-      d="M462.937651 886.528c0.512 0.8192 1.1776 1.5872 1.8432 2.4064 3.9936 4.7616 25.088 16.4352 62.1056 19.7632 24.0128 2.0992 85.0944 2.6624 132.1984-37.6832 56.7808-48.6912 77.3632-111.104 62.9248-190.5664l-2.6624-14.592 10.5984-10.3424c187.5456-182.4768 157.3888-413.2864 138.1376-497.9712-26.8288-6.656-88.9344-18.9952-166.144-13.824-129.3824 8.4992-240.896 59.6992-331.1104 152.3712L360.486451 306.688l-14.592-2.6624c-79.5136-14.4896-141.8752 6.0928-190.5664 62.9248-40.4992 47.104-39.8336 108.1856-37.6832 132.1984 3.328 37.1712 15.0016 58.2656 19.7632 62.1056 0.9216 0.8192 1.7408 1.3312 2.4064 1.8432l0.6656-1.7408 111.104-71.936-12.0832 63.8464c-6.912 36.608-12.8512 82.176-11.6736 98.2016l147.8656 147.8656c14.1824 1.7408 57.088-3.84 96.3584-12.5952l66.3552-14.7456-73.5232 113.6128-1.8432 0.9216z"
-      fill="#009162"
-    />
-    <path
-      d="M545.625651 965.2736c-7.8336 0-15.6672-0.4096-23.6032-1.0752-45.6704-3.9936-83.2-18.9952-100.352-39.936-18.432-22.5792-18.688-41.5232-15.6672-53.504 1.8432-7.168 5.0688-13.0048 8.7552-17.664-41.6768 4.9152-62.5152 1.8432-75.008-10.752l-156.0576-155.9552c-10.496-10.496-15.0016-25.6-9.1648-76.288-4.9152 4.2496-11.1616 7.9872-19.0976 9.9328-11.9296 3.072-30.7712 2.7648-53.504-15.6672-20.992-17.1008-35.9424-54.6816-39.936-100.352-5.8368-65.6896 12.7488-128.8704 50.8416-173.312 58.7776-68.608 135.5264-96.768 228.2496-83.8656 97.28-95.0272 220.4672-149.8624 357.12-158.72 115.712-7.5776 200.8064 20.1728 201.728 20.5824l14.4896 4.7616 4.2496 16.9984c17.408 67.0208 23.5008 139.4688 17.5104 209.7152-5.1712 61.44-19.5072 120.2176-42.752 174.6432-26.6752 62.5152-65.024 119.7056-114.2784 170.1376 12.8512 92.7744-15.2576 169.472-83.8656 228.2496-38.8608 33.5872-92.6208 52.0192-149.7088 52.0192z m-82.688-78.6944c0.512 0.8192 1.1776 1.5872 1.8432 2.4064 3.9936 4.7616 25.088 16.4352 62.1056 19.7632 24.0128 2.0992 85.0944 2.6624 132.1984-37.6832 56.7808-48.6912 77.3632-111.104 62.9248-190.5664l-2.6624-14.592 10.5984-10.3424c187.5456-182.4768 157.3888-413.2864 138.1376-497.9712-26.8288-6.656-88.9344-18.9952-166.144-13.824-129.3824 8.4992-240.896 59.6992-331.1104 152.3712l-10.3424 10.5984-14.592-2.6624c-79.5136-14.4896-141.8752 6.0928-190.5664 62.9248-40.4992 47.104-39.8336 108.1856-37.6832 132.1984 3.328 37.1712 15.0016 58.2656 19.7632 62.1056 0.9216 0.8192 1.7408 1.3312 2.4064 1.8432l0.6656-1.7408 111.104-71.936-12.0832 63.8464c-6.912 36.608-12.8512 82.176-11.6736 98.2016l147.8656 147.8656c14.1824 1.7408 57.088-3.84 96.3584-12.5952l66.3552-14.7456-73.5232 113.6128-1.8432 0.9216z"
-      fill="#4AD991"
-    />
-    <path
-      d="M27.840051 880.5888c-7.168 0-14.1824-2.6624-19.6608-8.0896a27.84256 27.84256 0 0 1 0-39.424l119.296-119.296c10.9056-10.9056 28.5184-10.9056 39.424 0s10.9056 28.5184 0 39.424l-119.296 119.296a28.3392 28.3392 0 0 1-19.7632 8.0896z m60.3648 117.6064c-7.168 0-14.1824-2.6624-19.6608-8.0896a27.84256 27.84256 0 0 1 0-39.424l147.8656-147.8656c10.9056-10.9056 28.5184-10.9056 39.424 0s10.9056 28.5184 0 39.424l-147.8656 147.712a27.97056 27.97056 0 0 1-19.7632 8.2432z m154.624 23.5008c-7.168 0-14.1824-2.6624-19.6608-8.0896a27.84256 27.84256 0 0 1 0-39.424l82.2784-82.2784c10.9056-10.9056 28.5184-10.9056 39.424 0s10.9056 28.5184 0 39.424l-82.2784 82.2784a28.3392 28.3392 0 0 1-19.7632 8.0896z"
-      fill="#009162"
-    />
-    <path
-      d="M639.168051 536.832c-39.936 0-77.6192-15.5136-105.9328-43.9296-28.2624-28.2624-43.9296-65.9456-43.9296-105.9328s15.5136-77.6192 43.9296-105.9328c28.2624-28.2624 65.9456-43.9296 105.9328-43.9296s77.6192 15.5136 105.9328 43.9296c28.2624 28.2624 43.9296 65.9456 43.9296 105.9328s-15.5136 77.6192-43.9296 105.9328c-28.2624 28.416-65.8432 43.9296-105.9328 43.9296z m0-243.9168c-25.088 0-48.6912 9.8304-66.5088 27.5968-17.7664 17.7664-27.5968 41.4208-27.5968 66.5088s9.8304 48.6912 27.5968 66.5088 41.4208 27.5968 66.5088 27.5968 48.6912-9.8304 66.5088-27.5968c17.7664-17.7664 27.5968-41.4208 27.5968-66.5088s-9.8304-48.6912-27.5968-66.5088c-17.7664-17.7664-41.2672-27.5968-66.5088-27.5968z"
-      fill="#FFFFFF"
-    />
-    <path
-      d="M156.352051 175.3088c-7.168 0-14.1824-2.6624-19.6608-8.0896a27.84256 27.84256 0 0 1 0-39.424L256.038451 8.4992c10.9056-10.9056 28.5184-10.9056 39.424 0s10.9056 28.5184 0 39.424l-119.296 119.296a28.24704 28.24704 0 0 1-19.7632 8.0896zM876.787251 697.2928c-7.168 0-14.1824-2.6624-19.6608-8.0896a27.84256 27.84256 0 0 1 0-39.424l119.296-119.296c10.9056-10.9056 28.5184-10.9056 39.424 0s10.9056 28.5184 0 39.424l-119.296 119.296a28.5184 28.5184 0 0 1-19.7632 8.0896zM871.052851 1017.3952c-7.168 0-14.1824-2.6624-19.6608-8.0896a27.84256 27.84256 0 0 1 0-39.424l119.296-119.296c10.9056-10.9056 28.5184-10.9056 39.424 0s10.9056 28.5184 0 39.424l-119.296 119.296c-5.4272 5.4272-12.7488 8.0896-19.7632 8.0896z"
-      fill="#009162"
-    />
-  </svg>
-);
 
 const PLATFORM_UPDATE_DELAY_MS = 5000;
 
@@ -323,6 +296,7 @@ export default class GlobalRouter extends PureComponent {
           href={itemPath}
           target={item.target}
           className={itemClass}
+          aria-label={collapsed ? item.name : undefined}
           onClick={handleClick}
         >
           {content}
@@ -334,6 +308,7 @@ export default class GlobalRouter extends PureComponent {
           key={item.path}
           to={itemPath}
           className={itemClass}
+          aria-label={collapsed ? item.name : undefined}
           onClick={handleClick}
         >
           {content}
@@ -393,7 +368,7 @@ export default class GlobalRouter extends PureComponent {
           placement="right"
           overlayClassName={styles.subMenuPopover}
         >
-          <div className={`${styles.subMenuTitle} ${styles.collapsed}`}>
+          <div aria-label={item.name} className={`${styles.subMenuTitle} ${styles.collapsed}`}>
             {getIcon(item.icon)}
           </div>
         </Popover>
@@ -408,8 +383,8 @@ export default class GlobalRouter extends PureComponent {
         >
           {getIcon(item.icon)}
           <span className={styles.menuText}>{item.name}</span>
-          <Icon
-            type="down"
+          <ModernIcon
+            name="chevron" size={12}
             className={`${styles.arrow} ${isExpanded ? styles.expanded : ''}`}
           />
         </div>
@@ -468,8 +443,9 @@ export default class GlobalRouter extends PureComponent {
 
     const button = (
       <div className={`${styles.collapseButton} ${collapsed ? styles.collapsed : ''}`} onClick={this.toggleCollapsed}>
-        <Icon
-          type={collapsed ? 'menu-unfold' : 'menu-fold'}
+        <ModernIcon
+          name="panel"
+          style={{ transform: collapsed ? 'scaleX(-1)' : undefined }}
           className={styles.collapseIcon}
         />
         {!collapsed && (
@@ -512,7 +488,7 @@ export default class GlobalRouter extends PureComponent {
             className={styles.upgradeShortcut}
             onClick={this.handleUpgradeNavigation}
           >
-            <UpgradeStatusIcon className={styles.upgradeStatusIcon} />
+            <ModernIcon name="refresh" size={18} className={styles.upgradeStatusIcon} />
           </div>
         </Tooltip>
       );
@@ -524,7 +500,7 @@ export default class GlobalRouter extends PureComponent {
         onClick={this.handleUpgradeNavigation}
       >
         <div className={styles.upgradeCardIcon}>
-          <UpgradeStatusIcon className={styles.upgradeStatusIcon} />
+          <ModernIcon name="refresh" size={18} className={styles.upgradeStatusIcon} />
         </div>
         <div className={styles.upgradeCardContent}>
           <div className={styles.upgradeCardTitle}>

@@ -36,11 +36,11 @@ test('guide is rendered as a distinct AI creation card', () => {
   assert.match(source, /type="right"/);
 });
 
-test('guide reuses the same Agent entry icon as the global header', () => {
+test('guide keeps its illustration while the header uses the navigation icon', () => {
   assert.match(source, /import AgentEntryIcon from '..\/AgentEntryIcon'/);
   assert.match(source, /<AgentEntryIcon \/>/);
-  assert.match(globalHeaderSource, /import AgentEntryIcon from '..\/AgentEntryIcon'/);
-  assert.match(globalHeaderSource, /<AgentEntryIcon \/>/);
+  assert.match(globalHeaderSource, /import ModernIcon from '..\/ModernIcon'/);
+  assert.match(globalHeaderSource, /<ModernIcon name="agent" \/>/);
 });
 
 test('AI action uses deployment wording in both locales', () => {
