@@ -1,9 +1,10 @@
 import React, { Component } from 'react';
 import { connect } from 'dva';
-import { Alert, Breadcrumb, Button, Checkbox, Icon, Input, Modal, Select, Table, Tooltip, notification } from 'antd';
+import { Alert, Breadcrumb, Button, Checkbox, Icon, Input, Modal, Progress, Select, Table, Tooltip, notification } from 'antd';
 import { formatMessage } from '@/utils/intl';
 import globalUtil from '../../utils/global';
 import styles from './index.less';
+import { TransferControl } from '../../services/fileTransfer';
 
 const text = (key, values) => formatMessage({ id: `fileManager.${key}` }, values);
 const childPath = (root, relative) => `${root.replace(/\/+$/, '')}${relative ? `/${relative}` : ''}`;
@@ -19,7 +20,7 @@ class DirectoryPersistence extends Component {
   state = {
     pods: [], pod: '', container: '', namespace: '', directory: '', entries: [], selected: [],
     loading: true, busy: false, readOnly: true, error: '', search: '', showHidden: false,
-    folderVisible: false, folderName: '',
+    folderVisible: false, folderName: '', maxFileBytes: 0, transfer: null, paused: false, downloadResult: null, retryFiles: null,
   };
 
   generation = 0;
@@ -36,6 +37,7 @@ class DirectoryPersistence extends Component {
   componentWillUnmount() {
     this.mounted = false;
     this.generation += 1;
+    if (this.transferControl) this.transferControl.cancel();
   }
 
   fetchPods = () => {
@@ -63,7 +65,7 @@ class DirectoryPersistence extends Component {
   changeTarget = (pod, container) => {
     if (this.state.busy) return;
     const generation = ++this.generation;
-    this.setState({ pod, container, directory: '', namespace: '', entries: [], selected: [], readOnly: true, loading: true, error: '' });
+    this.setState({ retryFiles: null, downloadResult: null, pod, container, directory: '', namespace: '', entries: [], selected: [], readOnly: true, loading: true, error: '' });
     // Preserve the existing Console namespace resolution for custom namespaces.
     this.props.dispatch({
       type: 'appControl/getListFiles',
@@ -105,13 +107,13 @@ class DirectoryPersistence extends Component {
   loadDirectory = async (directory = this.state.directory) => {
     if (!this.mounted) return;
     const generation = ++this.generation;
-    this.setState({ loading: true, error: '', selected: [] });
+    this.setState({ loading: true, error: '', selected: [], ...(directory !== this.state.directory ? { retryFiles: null, downloadResult: null } : {}) });
     try {
       const response = await this.request('list', { path: childPath(this.props.hostPath, directory) });
       if (!this.mounted || generation !== this.generation) return;
       const bean = response.bean;
       if (!bean || !bean.scope || !Array.isArray(bean.entries)) throw new Error(text('loadFailed'));
-      this.setState({ directory, entries: bean.entries, readOnly: bean.scope.read_only, loading: false });
+      this.setState({ directory, entries: bean.entries, readOnly: bean.scope.read_only, maxFileBytes: (bean.limits && bean.limits.max_file_bytes) || 0, loading: false });
     } catch (error) {
       if (this.mounted && generation === this.generation) this.setState({ entries: [], loading: false, error: error.message || text('loadFailed') });
     }
@@ -124,7 +126,7 @@ class DirectoryPersistence extends Component {
     try {
       await action();
     } catch (error) {
-      if (this.mounted) notification.error({ message: text('operationFailed'), description: error.message });
+      if (this.mounted && error.code !== 'TRANSFER_CANCELLED') notification.error({ message: text('operationFailed'), description: error.fileName ? `${error.fileName}: ${error.message}` : error.message });
     } finally {
       this.pending = false;
       if (this.mounted) this.setState({ busy: false });
@@ -145,20 +147,68 @@ class DirectoryPersistence extends Component {
     }
   };
 
-  download = entries => this.run(async () => {
-    if (!entries.length || entries.length > 100) throw new Error(text('selectionLimit'));
-    const single = entries.length === 1 && entries[0].type === 'file';
-    const blob = await this.request(single ? 'download' : 'archive', single ? { name: entries[0].name } : { names: entries.map(entry => entry.name) });
-    if (!this.mounted) return;
-    if (!(blob instanceof Blob)) throw new Error(text('operationFailed'));
-    const url = URL.createObjectURL(blob);
+  transferScope = () => ({
+    teamName: globalUtil.getCurrTeamName(), regionName: globalUtil.getCurrRegionName(), appAlias: this.props.appAlias,
+    params: {
+      pod_name: this.state.pod, container_name: this.state.container, namespace: this.state.namespace,
+      volume_name: this.props.volumeName, path: childPath(this.props.hostPath, this.state.directory),
+    },
+  });
+
+  startTransfer = payload => new Promise((resolve, reject) => {
+    this.transferControl = new TransferControl();
+    this.setState({ transfer: { phase: payload.kind === 'upload' ? 'hashing' : 'preparing' }, paused: false });
+    this.props.dispatch({
+      type: 'appControl/fileTransfer',
+      payload: {
+        ...payload, scope: this.transferScope(), control: this.transferControl,
+        onProgress: transfer => { if (this.mounted) this.setState({ transfer }); },
+      },
+      callback: resolve, onError: reject,
+    });
+  });
+
+  saveDownload = result => {
     const link = document.createElement('a');
-    link.href = url;
-    link.download = single ? entries[0].name : 'files.zip';
+    link.href = result.url;
+    link.download = result.name;
+    link.rel = 'noreferrer';
     document.body.appendChild(link);
     link.click();
     link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 30000);
+  };
+
+  download = entries => this.run(async () => {
+    if (!entries.length || entries.length > 100) throw new Error(text('selectionLimit'));
+    if (entries.length === 1 && entries[0].type === 'file' && this.state.maxFileBytes && entries[0].size > this.state.maxFileBytes) {
+      throw new Error(text('fileTooLarge', { size: sizeText(this.state.maxFileBytes) }));
+    }
+    try {
+      const result = await this.startTransfer({ kind: 'download', entries });
+      if (!this.mounted) return;
+      this.setState({ downloadResult: result });
+      this.saveDownload(result);
+    } finally { if (this.mounted) this.setState({ transfer: null, paused: false }); }
+  });
+
+  pauseTransfer = () => {
+    if (this.state.paused) this.transferControl.resume();
+    else this.transferControl.pause();
+    this.setState(({ paused }) => ({ paused: !paused }));
+  };
+
+  uploadFiles = files => this.run(async () => {
+    if (this.state.maxFileBytes && files.some(file => file.size > this.state.maxFileBytes)) {
+      throw new Error(text('fileTooLarge', { size: sizeText(this.state.maxFileBytes) }));
+    }
+    this.setState({ retryFiles: files });
+    try {
+      const results = await this.startTransfer({ kind: 'upload', files });
+      if (!this.mounted) return;
+      this.showResults(results);
+      this.setState({ retryFiles: null });
+      await this.loadDirectory();
+    } finally { if (this.mounted) this.setState({ transfer: null, paused: false }); }
   });
 
   confirmDelete = entries => {
@@ -193,16 +243,15 @@ class DirectoryPersistence extends Component {
     const files = Array.from(event.target.files || []);
     event.target.value = '';
     if (!files.length) return;
-    await this.run(async () => {
-      if (files.length > 10000 || files.reduce((sum, file) => sum + file.size, 0) > 256 * 1024 * 1024) throw new Error(text('transferLimit'));
-      const response = await this.request('upload', {}, files);
-      this.showResults(response.list);
-      await this.loadDirectory();
-    });
+    if (files.length > 10000) {
+      notification.warning({ message: text('transferLimit') });
+      return;
+    }
+    await this.uploadFiles(files);
   };
 
   render() {
-    const { pods, pod, container, directory, entries, selected, loading, busy, error, readOnly, search, showHidden, folderVisible, folderName } = this.state;
+    const { pods, pod, container, directory, entries, selected, loading, busy, error, readOnly, search, showHidden, folderVisible, folderName, transfer, paused, downloadResult, retryFiles } = this.state;
     const currentPod = pods.find(item => item.pod_name === pod);
     const containers = (currentPod && currentPod.container) || [];
     const selectedEntries = entries.filter(entry => selected.includes(entry.name));
@@ -269,6 +318,21 @@ class DirectoryPersistence extends Component {
         </span>
         <Checkbox checked={showHidden} disabled={busy} onChange={event => this.setState({ showHidden: event.target.checked, selected: [] })}>{text('showHidden')}</Checkbox>
       </div>
+      {transfer && <div className={styles.transfer}>
+        <div className={styles.transferHeader}>
+          <span>{text(paused ? 'paused' : transfer.phase)} {transfer.name}</span>
+          <span>
+            {transfer.phase !== 'preparing' && <Button size="small" onClick={this.pauseTransfer}>{text(paused ? 'resume' : 'pause')}</Button>}
+            <Button size="small" onClick={() => this.transferControl.cancel()}>{text('stopTransfer')}</Button>
+          </span>
+        </div>
+        {transfer.phase !== 'preparing' && <Progress status={paused ? 'normal' : 'active'} percent={Math.min(100, Math.round(
+          transfer.phase === 'hashing' ? (transfer.hashed || 0) / (transfer.fileSize || 1) * 100 : (transfer.bytes || 0) / (transfer.total || 1) * 100
+        ))} />}
+        {transfer.count && <span>{transfer.index} / {transfer.count} · {sizeText(transfer.bytes)} / {sizeText(transfer.total)}</span>}
+      </div>}
+      {downloadResult && <Alert type="info" showIcon message={<span>{text('nativeDownloadHint')} <a href={downloadResult.url} download={downloadResult.name}>{text('downloadAgain')}</a></span>} />}
+      {!busy && retryFiles && <Alert type="warning" showIcon message={<span>{text('resumeHint')} <Button size="small" onClick={() => this.uploadFiles(retryFiles)}>{text('retryUpload')}</Button></span>} />}
       {error ? <Alert type="error" showIcon message={text('loadFailed')} description={error} /> : <Table rowKey="name" size="small" loading={loading || busy} columns={columns} dataSource={visibleEntries}
         rowSelection={{
           selectedRowKeys: selected,
