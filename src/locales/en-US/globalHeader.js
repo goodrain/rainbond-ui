@@ -16,6 +16,20 @@ const headerOverview = {
     'header.component.name':'Component',
     'header.component.search':'Filters components by component name',
     'header.component.getall':'View all components of an application',
-    'header.component.noselect': 'Component not selected'
+    'header.component.noselect': 'Component not selected',
+    'header.command.trigger': 'Search or jump...',
+    'header.command.placeholder': 'Search teams, applications, or pages...',
+    'header.command.empty': 'No matching teams, applications, or pages',
+    'header.command.group.quick': 'Quick Jump',
+    'header.command.group.apps': 'Applications',
+    'header.command.group.teams': 'Teams & Clusters',
+    'header.command.group.pages': 'Common Pages',
+    'header.command.desc.market': 'Browse and install app templates',
+    'header.command.desc.platform': 'Enterprise overview and cluster ops',
+    'header.command.desc.agent': 'Launch AI deployment and diagnostics assistant',
+    'header.command.action.agent': 'Open AI Assistant',
+    'header.command.hint.navigate': 'Navigate',
+    'header.command.hint.open': 'Open',
+    'header.command.hint.close': 'Close'
 };
 export default Object.assign({}, headerOverview);

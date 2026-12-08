@@ -1,0 +1,32 @@
+.bar {
+  position: fixed;
+  inset: 0 0 auto;
+  height: 2px;
+  z-index: 1000;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--rbd-duration-fast) var(--rbd-ease-out);
+
+  &::after {
+    content: '';
+    display: block;
+    width: 40%;
+    height: 100%;
+    background: var(--rbd-primary-color);
+  }
+}
+
+.busy {
+  opacity: 1;
+  transition-delay: var(--rbd-duration-base);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .busy::after { animation: progress 1.4s var(--rbd-ease-out) infinite; }
+}
+
+@keyframes progress {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(250%); }
+}

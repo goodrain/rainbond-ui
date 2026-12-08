@@ -6,6 +6,8 @@ import { stringify } from 'querystring';
 import cookie from '../utils/cookie';
 import globalUtil from '../utils/global';
 import { getSafeRedirect } from '../utils/authorizationRedirect';
+import CommandPalette from '../components/CommandPalette';
+import RequestProgress from '../components/RequestProgress';
 import ErrorBoundary from './ErrorBoundary';
 
 class SecurityLayout extends React.PureComponent {
@@ -149,7 +151,13 @@ class SecurityLayout extends React.PureComponent {
     }
 
     const resetKey = location && `${location.pathname}${location.search || ''}`;
-    return <ErrorBoundary resetKey={resetKey} children={children} />;
+    return (
+      <>
+        <RequestProgress />
+        <CommandPalette pathname={location && location.pathname} />
+        <ErrorBoundary resetKey={resetKey} children={children} />
+      </>
+    );
   }
 }
 

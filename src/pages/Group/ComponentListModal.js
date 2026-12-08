@@ -1,7 +1,6 @@
 /* eslint-disable no-nested-ternary */
 /* eslint-disable prettier/prettier */
 import {
-  Badge,
   Button,
   Card,
   Dropdown,
@@ -24,7 +23,7 @@ import MoveGroup from '../../components/AppMoveGroup';
 import BatchDelete from '../../components/BatchDelete';
 import { batchOperation } from '../../services/app';
 import { buildApp } from '../../services/createApp';
-import appUtil from '../../utils/app';
+import ModernStatusPill from '../../components/ModernStatusPill';
 import cookie from '@/utils/cookie';
 import globalUtil from '../../utils/global';
 import styles from './ComponentList.less';
@@ -517,9 +516,7 @@ export default class ComponentListModal extends Component {
         sorter: true,
         render: (val, data) =>
           data.service_source && data.service_source === 'third_party' ? (
-            <Badge
-              status={appUtil.appStatusToBadgeStatus(data.status)}
-              text={
+            <ModernStatusPill status={data.status}>{
                 val === '运行中'
                   ? this.titleCase(formatMessage({ id: 'status.component.health' }))
                   : val === '运行异常'
@@ -527,13 +524,9 @@ export default class ComponentListModal extends Component {
                     : val === '已关闭'
                       ? this.titleCase(formatMessage({ id: 'status.component.off_line' }))
                       : this.titleCase(val)
-              }
-            />
+              }</ModernStatusPill>
           ) : (
-            <Badge
-              status={appUtil.appStatusToBadgeStatus(data.status)}
-              text={this.titleCase(val)}
-            />
+            <ModernStatusPill status={data.status}>{this.titleCase(val)}</ModernStatusPill>
           )
       },
       {
@@ -548,6 +541,7 @@ export default class ComponentListModal extends Component {
       {
         title: formatMessage({ id: 'appOverview.list.table.operate' }),
         dataIndex: 'action',
+        className: 'rbd-table-actions',
         render: (val, data) => (
           <Fragment>
             {isAccess && (

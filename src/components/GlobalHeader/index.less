@@ -439,6 +439,62 @@ i.trigger {
   margin-left: 12px;
 }
 
+.commandTrigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 30px;
+  padding: 0 8px 0 10px;
+  border-radius: var(--rbd-radius-pill);
+  border: 1px solid var(--rbd-border-default);
+  background: var(--rbd-surface-1);
+  color: var(--rbd-text-color-secondary);
+  font-size: var(--rbd-auxiliary-size);
+  line-height: 1;
+  cursor: pointer;
+  transition: background var(--rbd-duration-fast) var(--rbd-ease-out), border-color var(--rbd-duration-fast) var(--rbd-ease-out), color var(--rbd-duration-fast) var(--rbd-ease-out);
+
+  &:hover {
+    background: var(--rbd-surface-hover);
+    border-color: var(--rbd-border-strong);
+    color: var(--rbd-heading-color);
+  }
+
+  &:focus {
+    outline: none;
+    border-color: var(--rbd-primary-color);
+  }
+}
+
+.commandTriggerIcon {
+  font-size: 13px;
+  color: var(--rbd-label-color);
+}
+
+.commandTriggerText {
+  white-space: nowrap;
+
+  @media screen and (max-width: 1180px) {
+    display: none;
+  }
+}
+
+.commandTriggerKbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: var(--rbd-radius-sm);
+  background: var(--rbd-surface-0);
+  border: 1px solid var(--rbd-border-default);
+  color: var(--rbd-text-color-secondary);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1;
+}
+
 .agentEntry {
   position: relative;
   display: inline-flex;

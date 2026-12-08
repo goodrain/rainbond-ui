@@ -1,3 +1,4 @@
+import ModernStatusPill from '../../components/ModernStatusPill';
 /* eslint-disable camelcase */
 /* eslint-disable no-param-reassign */
 /* eslint-disable react/sort-comp */
@@ -5,7 +6,6 @@
 import NewbieGuiding from '@/components/NewbieGuiding';
 import {
   Alert,
-  Badge,
   Button,
   Icon,
   Modal,
@@ -460,15 +460,6 @@ export default class EnterpriseClusters extends PureComponent {
         />
       </svg>
     );
-    const colorbj = (color, bg) => {
-      return {
-        color,
-        background: bg,
-        borderRadius: '15px',
-        padding: '2px 0'
-      };
-    };
-
     const columns = [
       {
         // title: '名称',
@@ -586,69 +577,28 @@ export default class EnterpriseClusters extends PureComponent {
         align: 'center',
         width: 120,
         render: (val, data) => {
-          if (data.health_status === 'failure') {
-            return <span style={{ color: 'red' }}>
-              {/* 通信异常 */}
-              <FormattedMessage id='enterpriseColony.table.state.err' />
-            </span>;
-          }
-          switch (val) {
-            case '0':
-              return (
-                <div style={colorbj('#1890ff', '#e6f7ff')}>
-                  <Badge color="#1890ff" />
-                  {/* 编辑中 */}
-                  <FormattedMessage id='enterpriseColony.table.state.edit' />
-                </div>
-              );
-            case '1':
-              return (
-                <div style={colorbj('#52c41a', '#e9f8e2')}>
-                  <Badge color="#52c41a" />
-                  {/* 运行中 */}
-                  <FormattedMessage id='enterpriseColony.table.state.run' />
-                </div>
-              );
-            case '2':
-              return (
-                <div style={colorbj('#b7b7b7', '#f5f5f5')}>
-                  <Badge color="#b7b7b7" />
-                  {/* 已下线 */}
-                  <FormattedMessage id='enterpriseColony.table.state.down' />
-                </div>
-              );
-
-            case '3':
-              return (
-                <div style={colorbj('#1890ff', '#e6f7ff')}>
-                  <Badge color="#1890ff" />
-                  {/* 维护中 */}
-                  <FormattedMessage id='enterpriseColony.table.state.maintain' />
-                </div>
-              );
-            case '5':
-              return (
-                <div style={colorbj('#fff', '#f54545')}>
-                  <Badge color="#fff" />
-                  {/* 异常 */}
-                  <FormattedMessage id='enterpriseColony.table.state.abnormal' />
-                </div>
-              );
-            default:
-              return (
-                <div style={colorbj('#fff', '#ffac38')}>
-                  <Badge color="#fff" />
-                  {/* 未知 */}
-                  <FormattedMessage id='enterpriseColony.table.state.unknown' />
-                </div>
-              );
-          }
+          const states = {
+            '0': ['starting', 'edit'],
+            '1': ['running', 'run'],
+            '2': ['closed', 'down'],
+            '3': ['warning', 'maintain'],
+            '5': ['abnormal', 'abnormal']
+          };
+          const [status, label] = data.health_status === 'failure'
+            ? ['error', 'err']
+            : states[val] || ['warning', 'unknown'];
+          return (
+            <ModernStatusPill status={status}>
+              <FormattedMessage id={`enterpriseColony.table.state.${label}`} />
+            </ModernStatusPill>
+          );
         }
       },
       {
         // title: '操作',
         title: formatMessage({ id: 'table.tr.handle' }),
         dataIndex: 'method',
+        className: 'rbd-table-actions',
         align: 'center',
         width: 90,
         fixed: 'right',

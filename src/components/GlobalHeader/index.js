@@ -1136,6 +1136,32 @@ class GlobalHeader extends PureComponent {
     });
   };
 
+  renderCommandTrigger = () => {
+    const isMac = /mac|iphone|ipad/i.test(navigator.platform || navigator.userAgent || '');
+    return (
+      <button
+        type="button"
+        className={styles.commandTrigger}
+        onClick={() => this.props.dispatch({ type: 'global/setCommandPaletteOpen', payload: true })}
+        title={formatMessage({
+          id: 'header.command.placeholder',
+          defaultMessage: '搜索团队、应用或快速跳转页面...'
+        })}
+      >
+        <Icon type="search" className={styles.commandTriggerIcon} />
+        <span className={styles.commandTriggerText}>
+          {formatMessage({
+            id: 'header.command.trigger',
+            defaultMessage: '搜索或跳转...'
+          })}
+        </span>
+        <kbd className={styles.commandTriggerKbd}>
+          {isMac ? '⌘K' : 'Ctrl K'}
+        </kbd>
+      </button>
+    );
+  };
+
   requestAgentOpen = () => {
     this.props.dispatch({
       type: 'agent/requestOpen',
@@ -1446,6 +1472,7 @@ class GlobalHeader extends PureComponent {
             )}
 
             <div className={styles.iconContainer}>
+              {this.renderCommandTrigger()}
               {showBill && balance != null && (
                 <div
                   onClick={this.handleBalanceBill}

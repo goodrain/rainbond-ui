@@ -43,6 +43,7 @@ test('the connected security boundary recovers on route changes without remounti
       antd: { Button: ({ children, onClick }) => React.createElement('button', { onClick }, children) },
       '../components/Result/index': ({ title }) => React.createElement('div', { role: 'alert' }, title),
       '../posthog': { captureErrorViewed() {} }, '../sentry': { captureException() {} },
+      '../components/CommandPalette': () => null, '../components/RequestProgress': () => null,
       umi: { Redirect: box }, '../components/PageLoading': box,
       querystring: require('querystring'),
       '../utils/cookie': { get: () => '$TOKEN' },

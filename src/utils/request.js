@@ -294,11 +294,11 @@ export default function request(url, options) {
     checkStatus,
     isCancel: error => axios.isCancel(error)
   })
+    .finally(() => {
+      if (showLoading) handleStoreDispatch('global/hiddenLoading');
+    })
     .then(response => {
       updateRenewedTokenFromResponse(response);
-      if (showLoading) {
-        handleStoreDispatch('global/hiddenLoading');
-      }
       return handleData(response);
     })
     .catch(error => {
@@ -308,9 +308,6 @@ export default function request(url, options) {
         status: error && error.response && error.response.status,
         stage: 'request'
       });
-      if (showLoading) {
-        handleStoreDispatch('global/hiddenLoading');
-      }
 
       if (error.response) {
         const { response } = error;

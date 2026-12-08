@@ -172,6 +172,8 @@ export default {
     isPubCloud: null,
     // 当前团队和集群的群组
     groups: null,
+    groupsScope: null,
+    commandPaletteOpen: false,
     novices: null,
     noviceGuide: null,
     currTeam: '',
@@ -540,7 +542,11 @@ export default {
       const canApply = () => (!shouldApply || shouldApply()) &&
         (!initialGroupsLoader || initialGroupsLoader.isCurrent(response));
       if (response && canApply()) {
-        yield put({ type: 'saveGroups', payload: response.list || [] });
+        yield put({
+          type: 'saveGroups',
+          payload: response.list || [],
+          scope: { team: payload.team_name, region: payload.region_name }
+        });
         if (onResponse && canApply()) onResponse(response);
         if (callback) {
           setTimeout(() => { if (canApply()) callback(response.list); });
@@ -1437,10 +1443,15 @@ export default {
         noviceGuide: payload
       };
     },
-    saveGroups(state, { payload }) {
+    setCommandPaletteOpen(state, { payload }) {
+      return { ...state, commandPaletteOpen: payload };
+    },
+
+    saveGroups(state, { payload, scope }) {
       return {
         ...state,
-        groups: payload
+        groups: payload,
+        groupsScope: scope
       };
     },
 

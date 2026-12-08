@@ -493,3 +493,18 @@ body {
     }
   }
 }
+
+body .ant-table-tbody > tr {
+  .rbd-table-actions {
+    a:not([disabled]), .ant-btn-link:not([disabled]) {
+      color: var(--rbd-text-color-secondary);
+      transition: color var(--rbd-duration-fast) var(--rbd-ease-out);
+    }
+  }
+
+  &:hover, &:focus-within, &.ant-table-row-hover {
+    .rbd-table-actions a:not([disabled]), .rbd-table-actions .ant-btn-link:not([disabled]) {
+      color: var(--rbd-primary-color);
+    }
+  }
+}
