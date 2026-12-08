@@ -40,3 +40,19 @@
 .limitHint { margin: 12px 0 0; color: @text-color-secondary; font-size: @font-size-sm; }
 .resultList { max-height: 240px; overflow: auto; overflow-wrap: anywhere; }
 .confirmPath { margin-top: 12px; padding: 8px; background: @background-color-light; overflow-wrap: anywhere; }
+.transfer {
+  padding: @padding-sm;
+  margin-bottom: @padding-sm;
+  background: @background-color-light;
+  border: @border-width-base @border-style-base @border-color-split;
+  border-radius: @border-radius-base;
+  overflow-wrap: anywhere;
+  > span { color: @text-color-secondary; font-size: @font-size-sm; }
+}
+.transferHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: @padding-xs;
+  :global(.ant-btn) { margin-left: @padding-xs; }
+}

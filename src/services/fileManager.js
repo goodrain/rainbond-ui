@@ -1,14 +1,16 @@
 import apiconfig from '../../config/api.config';
 import request from '../utils/request';
 
-export async function fileManagerRequest({ teamName, regionName, appAlias, operation, params, files }) {
-  const base = `${apiconfig.baseUrl}/console/regions/${encodeURIComponent(regionName)}/teams/${encodeURIComponent(teamName)}/apps/${encodeURIComponent(appAlias)}/file-proxy/v2/file-operate`;
+export const fileManagerBase = ({ teamName, regionName, appAlias }) => `${apiconfig.baseUrl}/console/regions/${encodeURIComponent(regionName)}/teams/${encodeURIComponent(teamName)}/apps/${encodeURIComponent(appAlias)}/file-proxy/v2/file-operate`;
+
+export async function fileManagerRequest({ teamName, regionName, appAlias, operation, params = {}, files, cancelToken, onUploadProgress }) {
+  const base = fileManagerBase({ teamName, regionName, appAlias });
   const options = {
-    showLoading: false, showMessage: false, noModels: true,
+    showLoading: false, showMessage: false, noModels: true, cancelToken, onUploadProgress,
     handleError: error => { throw error; },
   };
   let endpoint = operation;
-  if (operation === 'list' || operation === 'download') {
+  if (operation === 'list' || operation === 'download' || /^transfers\/[a-f0-9]{32}$/.test(operation)) {
     options.method = 'get';
     options.params = { ...params };
     if (operation === 'download') {
@@ -23,7 +25,9 @@ export async function fileManagerRequest({ teamName, regionName, appAlias, opera
       values.forEach(value => data.append(key, value));
     });
     if (files) {
-      files.forEach(file => data.append('files', file, file.webkitRelativePath || file.name));
+      // Authorize chunk requests before the backend reads their multipart body.
+      if (operation.endsWith('/chunk')) options.params = { ...params };
+      files.forEach(file => data.append('files', file, file.webkitRelativePath || file.name || 'chunk'));
       options.data = data;
       options.headers = { 'Content-Type': undefined };
     } else {
@@ -42,6 +46,8 @@ export async function fileManagerRequest({ teamName, regionName, appAlias, opera
     if (data instanceof Blob) {
       try { data = JSON.parse(await data.text()); } catch (_) { data = null; }
     }
-    throw new Error((data && (data.msg_show || data.msg || data.message)) || error.message);
+    const failure = new Error((data && (data.msg_show || data.msg || data.message)) || error.message);
+    failure.status = error.response && error.response.status;
+    throw failure;
   }
 }
