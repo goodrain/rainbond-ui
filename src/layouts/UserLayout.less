@@ -1,379 +1,113 @@
-.headers {
-  width: 1200px;
-  height: 15%;
-  margin: 0 auto;
-}
-
-.content {
-  width: 80%;
-  height: 70%;
-  margin: 0px auto;
-  background-color: #fff;
-  // background-image: linear-gradient(to bottom right, #d6e4ff 10%, #f0f5ff 20%, #fff 40%, #f0f5ff 80%, #d6e4ff 90%);
-  box-shadow: #00000080 2px 4px 10px 0px;
-  border: 10px;
-  display: flex;
-  align-items: center;
-  border-radius: 10px;
-
-  .left {
-    width: 64%;
-    height: 100%;
-    border-right: 1px solid rgba(0, 0, 0, 0.2);
-    position: relative;
-    padding: 12px;
-
-    img {
-      width: 100%;
-      height: 100%;
-    }
-  }
-
-  .right {
-    width: 36%;
-    height: 100%;
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    overflow-y: auto;
-    z-index: 10;
-  }
-}
-
+// OAuth callback and authentication pages share the same canvas.
 .container {
-  width: 100%;
-  height: 100%;
-  background-repeat: no-repeat;
-  background-size: 100% 100%;
-  background-image: linear-gradient(to bottom right, #d6e4ff 10%, #f0f5ff 20%, #fff 40%, #f0f5ff 80%, #d6e4ff 90%);
+  min-height: 100%;
+  background: var(--rbd-surface-1);
 }
 
+.normalContainer,
 .saasContainer {
   display: flex;
-  width: 100%;
-  height: 100vh;
-
-  :global {
-    .ant-input-lg {
-      height: 48px;
-      font-size: 16px;
-    }
-
-    .ant-input-affix-wrapper .ant-input:not(:first-child) {
-      padding-left: 40px;
-    }
-
-    .ant-input-prefix>i {
-      font-size: 16px !important;
-    }
-
-    .ant-input-prefix>i>svg {
-      fill: @text-color !important;
-    }
-
-    .ant-input {
-      border-radius: 12px !important;
-
-    }
-  }
+  min-height: 100vh;
+  background: var(--rbd-surface-1);
 }
 
-.saasLeft {
-  flex: 1;
-  padding: 60px;
-  background: linear-gradient(-35deg, #020617 0%, #1e293b 100%);
-  color: #fff;
+.normalLeft {
+  flex: 0 0 50%;
+  min-width: 0;
   display: flex;
-  align-items: center;
-  justify-content: center;
-  position: relative;
-
-  &::after {
-    content: '';
-    position: absolute;
-    top: -100px;
-    right: -100px;
-    width: 300px;
-    height: 300px;
-    background: radial-gradient(circle, rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0) 70%);
-    border-radius: 50%;
-    pointer-events: none;
-  }
-
-  .saasLeftContent {
-    width: 100%;
-    // .logoSection {
-    //   margin-bottom: 80px;
-
-    //   .appLogo {
-    //     width: 64px;
-    //     height: 64px;
-    //   }
-    // }
-
-    .introSection {
-      margin-bottom: 80px;
-
-      h1 {
-        font-size: 36px;
-        font-weight: 700;
-        line-height: 1.4;
-        margin-bottom: 16px;
-        color: #fff;
-      }
-
-      .subTitle {
-        font-size: 30px;
-        line-height: 1.6;
-        color:#fff;
-
-      }
-    }
-
-    .featureList {
-      .featureItem {
-        display: flex;
-        align-items: flex-start;
-        margin-bottom: 32px;
-
-        .iconWrapper {
-          width: 48px;
-          height: 48px;
-          border-radius: 24px;
-          background: rgba(59, 130, 246, 0.2);
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          margin-right: 16px;
-
-          .featureIcon {
-            font-size: 24px;
-            color: #fff;
-          }
-        }
-
-        .featureContent {
-          h3 {
-            font-size: 22px;
-            font-weight: 500;
-            color: #fff;
-            margin-bottom: 8px;
-          }
-
-          p {
-            font-size: 16px;
-            color: @text-color-secondary;
-            margin: 0;
-            line-height: 1.6;
-          }
-        }
-      }
-    }
-  }
-
+  padding: clamp(24px, 5vw, 64px);
+  color: var(--rbd-surface-0);
+  background: linear-gradient(145deg, var(--rbd-primary-color), var(--rbd-info-text));
 }
 
+.normalLeftContent {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 32px;
+  overflow-wrap: anywhere;
+}
+
+.logoSection { display: flex; align-items: center; }
+
+.mainSection { max-width: 40em; }
+
+.logoText {
+  font: bold 24px 'Now', var(--rbd-font-sans);
+}
+
+.titleSection h1 {
+  margin: 0;
+  font-size: clamp(24px, 3vw, 40px);
+  font-weight: 650;
+  line-height: 1.3;
+  color: inherit;
+}
+
+.description {
+  max-width: 34em;
+  margin: 20px 0 0;
+  color: var(--rbd-info-bg);
+  font-size: var(--rbd-sub-title-size);
+  line-height: 1.75;
+}
+
+.companyInfo {
+  color: var(--rbd-info-bg);
+  font-size: var(--rbd-auxiliary-size);
+}
+
+.normalRight,
 .saasRight {
   flex: 1;
+  min-width: 0;
   display: flex;
-  align-items: center;
-  justify-content: center;
-  background: #fff;
+  padding: clamp(16px, 3vw, 40px);
 }
 
+.normalLoginBox,
 .saasLoginBox {
   width: 100%;
-  padding: 0 20px;
+  max-width: 464px;
+  margin: auto;
+  padding: clamp(20px, 3vw, 32px);
+  background: var(--rbd-surface-0);
+  border: 1px solid var(--rbd-border-subtle);
+  border-radius: var(--rbd-radius-xl);
+  box-shadow: var(--rbd-shadow-sm);
+
+  :global(.ant-input-lg) {
+    height: 48px;
+    font-size: var(--rbd-sub-title-size);
+  }
+
+  :global(.ant-input-affix-wrapper .ant-input:not(:first-child)) {
+    padding-left: 40px;
+  }
 }
 
 .loginForm {
   display: flex;
   justify-content: center;
 
-  :global {
-    .ant-input {
-      height: 40px;
-      border-radius: 12px;
-    }
-
-    .ant-btn {
-      width: 100%;
-      height: 40px;
-      border-radius: 12px;
-    }
-
-    .ant-checkbox-wrapper {
-      color: @text-color-secondary;
-      font-size: 14px;
-    }
-  }
-}
-
-.loginLinks {
-  margin-top: 16px;
-  text-align: center;
-  font-size: 14px;
-
-  span {
-    color: @text-color-secondary;
-  }
-  a {
-    color: @primary-color;
-    margin-left: 4px;
-  }
+  :global(.ant-input), :global(.ant-btn) { height: 40px; }
+  :global(.ant-btn) { width: 100%; }
 }
 
 .loginFooter {
-  margin-top: 24px;
+  margin-top: 20px;
   text-align: center;
-  font-size: 14px;
-    color: @text-color-secondary;
+  color: var(--rbd-text-color-secondary);
+  font-size: var(--rbd-auxiliary-size);
 
-  a {
-    color: @primary-color;
-  }
+  a { color: var(--rbd-primary-color); }
 }
 
-// Normal (non-SaaS) login layout - 左右各占一半
-.normalContainer {
-  display: flex;
-  width: 100%;
-  height: 100vh;
-}
-
-.normalLeft {
-  width: 50%;
-  background: @primary-color;
-  color: #fff;
-  padding: 60px;
-  box-sizing: border-box;
-  position: relative;
-  overflow: hidden;
-
-  // 网格背景效果，从右往左渐变淡出
-  &::before {
-    content: '';
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    background-image:
-      linear-gradient(rgba(255, 255, 255, 0.1) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(255, 255, 255, 0.1) 1px, transparent 1px);
-    background-size: 40px 40px;
-    background-position: right top;
-    mask-image: linear-gradient(to left, rgba(0, 0, 0, 0.6) 0%, rgba(0, 0, 0, 0) 70%);
-    -webkit-mask-image: linear-gradient(to left, rgba(0, 0, 0, 0.6) 0%, rgba(0, 0, 0, 0) 70%);
-    pointer-events: none;
-  }
-}
-
-.normalLeftContent {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  height: 100%;
-
-  .logoSection {
-    display: flex;
-    align-items: center;
-
-    .logoImg {
-      width: 32px;
-      height: 32px;
-      border-radius: 10px;
-      margin-right: 12px;
-    }
-
-    .logoText {
-      font-size: 22px;
-      font-family: "Now", "Montserrat", sans-serif;
-      font-weight: bold;
-      color: #fff;
-    }
-  }
-
-  .mainSection {
-    .titleSection {
-      margin-bottom: 60px;
-
-      h1 {
-        font-size: 36px;
-        font-weight: 700;
-        line-height: 1.3;
-        margin: 0;
-        color: #fff;
-      }
-    }
-
-    .description {
-      font-size: 18px;
-      line-height: 1.8;
-      color: rgba(255, 255, 255, 0.85);
-      margin: 0;
-    }
-  }
-
-  .companyInfo {
-    font-size: 14px;
-    color: rgba(255, 255, 255, 0.6);
-  }
-}
-
-.normalRight {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: #fff;
-  position: relative;
-  overflow: hidden;
-
-  // 网格背景效果，从左往右渐变淡出
-  &::before {
-    content: '';
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    background-image:
-      linear-gradient(fade(@primary-color, 10%) 1px, transparent 1px),
-      linear-gradient(90deg, fade(@primary-color, 10%) 1px, transparent 1px);
-    background-size: 40px 40px;
-    background-position: left top;
-    mask-image: linear-gradient(to right, rgba(0, 0, 0, 0.8) 0%, rgba(0, 0, 0, 0) 60%);
-    -webkit-mask-image: linear-gradient(to right, rgba(0, 0, 0, 0.8) 0%, rgba(0, 0, 0, 0) 60%);
-    pointer-events: none;
-  }
-}
-
-.normalLoginBox {
-  width: 100%;
-  max-width: 400px;
-
-  :global {
-    .ant-input-lg {
-      height: 48px;
-      font-size: 16px;
-    }
-
-    .ant-input-affix-wrapper .ant-input:not(:first-child) {
-      padding-left: 40px;
-    }
-
-    .ant-input-prefix>i {
-      font-size: 16px !important;
-    }
-
-    .ant-input-prefix>i>svg {
-      fill: @text-color !important;
-    }
-
-    .ant-input {
-      border-radius: 12px;
-
-    }
-  }
+@media (max-width: 767px) {
+  .normalContainer, .saasContainer { flex-direction: column; }
+  .normalLeft { flex: none; padding: 20px; }
+  .normalLeftContent { gap: 16px; }
+  .normalRight, .saasRight { padding: 16px; }
+  .description { margin-top: 8px; }
 }

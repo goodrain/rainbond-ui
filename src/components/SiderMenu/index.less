@@ -1,157 +1,89 @@
-@import "~antd/lib/style/themes/default.less";
-@ease-in-out-circ: cubic-bezier(.78, .14, .15, .86);
-
-.siderLeft{
-  width: 300px;
-  height: 100%;
-  overflow-y: auto;
-  overflow-x: hidden;
-}
-.addCollection {
-  display: none;
-  float: right;
-}
-.checkIcon {
-  float: right;
-  margin-top: -2px;
+.sider:global(.ant-layout-sider) {
+  position: relative;
+  z-index: 10;
+  overflow: hidden;
+  background: var(--rbd-surface-0);
+  box-shadow: var(--rbd-shadow-sm);
 }
 
-.viewContent {
+.siderLeft {
   width: 100%;
-  padding-top : 1rem;
-  .tit {
-    padding : 5px 2rem;
-    font-family    : PingFangSC-Medium;
-    font-size      : 16px;
-    color          : #BCC7D2;
-    letter-spacing : 0.5px;
-    margin-bottom  : 10px;
-    display        : flex;
-    align-items    : center;
-    justify-content: space-between;
-    background: #374551;
-    .addCollection{
-      display: inline-block;
-    }
-  }
-  .con:hover {
-    background: #475164;
-    // 475164 5a6fd3
-    .addCollection{
-      display: inline-block;
-    }
-  }
-  .con {
-    font-weight: 600;
-    padding : 6px 2rem;
-    font-family   : PingFangSC-Regular;
-    font-size     : 14px;
-    color         : #FFFFFF;
-    letter-spacing: 0.88px;
-    margin-bottom : 15px;
-    cursor        : pointer;
-    .addCollection{
-     margin-top: 4px;
-    }
+  height: 100%;
+  overflow: hidden auto;
+  border-right: 1px solid var(--rbd-border-subtle);
+}
+
+.logo {
+  width: 80%;
+  height: 64px;
+  margin: auto;
+  display: flex;
+  align-items: center;
+
+  img {
+    width: 100%;
+    height: 55%;
+    object-fit: contain;
   }
 }
 
 .gtitle {
-  width: 100%;
-  height      : 32px;
-  position    : relative;
-  line-height : 32px;
-  padding-left: 2rem;
-  margin-top: 1rem;
-  transition  : all 0.3s;
-  overflow    : hidden;
+  padding: 8px 20px;
+  color: var(--rbd-heading-color);
+}
 
-  .viewTit {
-    font-family   : PingFangSC-Regular;
+.viewTit {
+  font-size: var(--rbd-title-size);
+  font-weight: 600;
+}
+
+.viewContent {
+  padding: 0 12px 20px;
+
+  .tit {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 16px;
+    padding: 4px 8px;
+    color: var(--rbd-text-color-secondary);
+    font-size: var(--rbd-auxiliary-size);
     font-weight: 600;
-    font-size     : 18px;
-    color         : #FFFFFF;
-    letter-spacing: 0.56px;
   }
 
-
-  img {
-    display       : inline-block;
-    vertical-align: middle;
-    max-height    : 50px;
+  .con {
+    position: relative;
+    margin: 2px 0;
+    padding: 8px 12px;
+    border-radius: var(--rbd-radius-md);
+    color: var(--rbd-text-color);
+    font-size: var(--rbd-content-size);
+    line-height: 20px;
+    overflow-wrap: anywhere;
+    transition: background-color var(--rbd-duration-fast) var(--rbd-ease-out),
+      color var(--rbd-duration-fast) var(--rbd-ease-out);
   }
 
-  h1 {
-    color         : white;
-    display       : inline-block;
-    vertical-align: middle;
-    font-size     : 20px;
-    margin        : 0 0 0 12px;
-    font-family   : 'Myriad Pro', 'Helvetica Neue', Arial, Helvetica, sans-serif;
-    font-weight   : 600;
+  a:hover .con, a:focus-visible .con {
+    background: var(--rbd-surface-hover);
+    color: var(--rbd-heading-color);
   }
-}
 
-.sider {
-  min-height: 100vh;
-  box-shadow: 2px 0 6px rgba(0, 21, 41, .35);
-  position  : relative;
-  z-index   : 10;
-}
-
-
-
-.icon {
-  width       : 14px;
-  margin-right: 10px;
-}
-.logo {
-  height: 64px;
-  line-height: 64px;
-  width: 236px;
-  margin: 0 auto;
-  img{
-    height: 55%;
-    width: 100%;
+  a:active .con, .con:has(.checkIcon) {
+    background: var(--rbd-surface-active);
+    color: var(--rbd-primary-color);
   }
+
+  .con .addCollection { visibility: hidden; float: right; }
+  a:hover .addCollection, a:focus-within .addCollection { visibility: visible; }
 }
+
+.checkIcon {
+  float: right;
+  color: var(--rbd-primary-color);
+}
+
 .searchTeam {
-  padding: 0 2rem;
-  margin-bottom: 11px;
-
-  :global {
-    .ant-input-search-icon {
-      display: none !important;
-    }
-    .ant-input-affix-wrapper .ant-input:not(:last-child) {
-      padding-right: 0 !important;
-    }
-
-    .ant-input {
-      opacity       : 0.55;
-      font-family   : PingFangSC-Regular;
-      font-size     : 12px;
-      letter-spacing: 0.75px;
-      background    : #2E3440 !important;
-      color         : #FFFFFF !important;
-    }
-  }
-
-}
-
-:global {
-
-  .drawer .drawer-content,
-  .ant-layout-sider {
-    background: #2b3844 !important;
-  }
-
-  .ant-menu-sub {
-    max-height: 600px;
-    overflow-y: auto;
-
-    .ant-menu-sub {
-      max-height: none;
-    }
-  }
+  margin: 4px 0 8px;
+  padding: 0 8px;
 }

@@ -16,7 +16,7 @@ assert.ok(
 );
 
 assert.ok(
-  /\.teamHotAppItem\s*\{[\s\S]*?transition:\s*box-shadow 0\.2s ease,\s*transform 0\.2s ease;[\s\S]*?&:hover\s*\{[\s\S]*?box-shadow:\s*@rbd-card-shadow-hover;[\s\S]*?transform:\s*translateY\(-2px\);/m.test(lessSource),
+  /\.teamHotAppItem\s*\{[\s\S]*?transition:\s*box-shadow var\(--rbd-duration-fast\) var\(--rbd-ease-out\),\s*transform var\(--rbd-duration-fast\) var\(--rbd-ease-out\);[\s\S]*?&:hover\s*\{[\s\S]*?box-shadow:\s*var\(--rbd-shadow-sm\);[\s\S]*?transform:\s*translateY\(-2px\);/m.test(lessSource),
   'app cards should keep hover shadow and slight upward movement'
 );
 

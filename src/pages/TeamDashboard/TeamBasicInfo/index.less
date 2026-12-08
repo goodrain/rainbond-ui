@@ -24,7 +24,7 @@
     height: 188px;
 
     .teamHotAppItemEmpty {
-      background: #fcfcfd;
+      background: var(--rbd-surface-0);
       width: 100%;
       height: 188px;
       border-radius: 12px;
@@ -58,16 +58,16 @@
     }
 
     .teamHotAppItem {
-      background: #fcfcfd;
+      background: var(--rbd-surface-0);
       width: 100%;
       height: 188px;
       border-radius: 12px;
-      border: 1px solid #e3e3e3;
+      border: 1px solid var(--rbd-border-default);
       display: flex;
       flex-direction: column;
       position: relative;
       cursor: pointer;
-      transition: box-shadow 0.2s ease, transform 0.2s ease;
+      transition: box-shadow var(--rbd-duration-fast) var(--rbd-ease-out), transform var(--rbd-duration-fast) var(--rbd-ease-out);
       overflow: hidden;
 
       // 顶部状态条
@@ -184,6 +184,7 @@
         }
 
         .appMetaRow {
+          font-variant-numeric: tabular-nums;
           display: flex;
           align-items: center;
           // flex-wrap: wrap;
@@ -266,7 +267,7 @@
       }
 
       &:hover {
-        box-shadow: @rbd-card-shadow-hover;
+        box-shadow: var(--rbd-shadow-sm);
         transform: translateY(-2px);
       }
     }
@@ -573,9 +574,9 @@
   align-items: center;
   min-height: 300px;
   width: 100%;
-  background: #fafafa;
+  background: var(--rbd-surface-1);
   border-radius: 12px;
-  border: 1px dashed #e8e8e8;
+  border: 1px dashed var(--rbd-border-subtle);
 }
 
 // 图标抖动放大动画
@@ -589,13 +590,6 @@
 
 // 新建应用卡片
 .addNewAppCard {
-  border-radius: 12px !important;
-  display: flex !important;
-  flex-direction: column !important;
-  background: #fcfcfd !important;
-  overflow: hidden;
-  position: relative;
-
   .addNewAppContent {
     flex: 1;
     display: flex;
@@ -612,18 +606,18 @@
         width: 48px;
         height: 48px;
         border-radius: 12px;
-        border: 2px dashed #d9d9d9;
+        border: 2px dashed var(--rbd-border-strong);
         display: flex;
         align-items: center;
         justify-content: center;
         margin-right: 12px;
         flex-shrink: 0;
-        transition: border-color 0.3s ease;
+        transition: border-color var(--rbd-duration-fast) var(--rbd-ease-out);
 
         i {
           font-size: 24px;
-          color: #d9d9d9;
-          transition: color 0.3s ease;
+          color: var(--rbd-label-color);
+          transition: color var(--rbd-duration-fast) var(--rbd-ease-out);
         }
       }
 
@@ -659,7 +653,7 @@
         display: flex;
         align-items: center;
         justify-content: center;
-        transition: transform 0.3s ease;
+        transition: transform var(--rbd-duration-fast) var(--rbd-ease-out);
         cursor: pointer;
 
         svg {
@@ -686,7 +680,7 @@
         color: @primary-color;
         opacity: 0;
         transform: translateX(10px);
-        transition: opacity 0.3s ease, transform 0.3s ease;
+        transition: opacity var(--rbd-duration-fast) var(--rbd-ease-out), transform var(--rbd-duration-fast) var(--rbd-ease-out);
         display: flex;
         align-items: center;
 
@@ -699,9 +693,6 @@
   }
 
   &:hover {
-    box-shadow: @rbd-card-shadow-hover !important;
-    transform: translateY(-2px);
-
     .addNewAppContent .addNewAppHeader .addNewAppIcon {
       border-color: @primary-color !important;
 
@@ -737,26 +728,6 @@
 .appListToolbar {
   display: flex;
   align-items: center;
-  :global{
-    .ant-input-suffix{
-      color: #495464;
-    }
-    .ant-input-search> .ant-input{
-      background-color: #e8e9ef;
-      border: 0;
-      border-radius: 8px;
-      
-    }
-    .ant-input-search> .ant-input:focus{
-      background-color: #fff;
-    }
-    .ant-select-selection{
-            background-color: #e8e9ef;
-      border: 0;
-      border-radius: 8px;
-    }
-
-  }
 }
 
 .startCreateTextCompact {

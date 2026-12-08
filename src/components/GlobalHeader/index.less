@@ -3,7 +3,7 @@
 .header {
   padding: 0 12px 0 0;
   background: @rbd-background-color;
-  // background: #fff;
+  // background: var(--rbd-surface-0);
 
   position: relative;
 }
@@ -12,7 +12,7 @@
   display: flex;
   align-items: center;
   margin: 0;
-  color: #333;
+  color: var(--rbd-heading-color);
   font-size: 18px;
   padding-left: 1.5em;
   padding-right: .5em;
@@ -32,7 +32,7 @@
   }
 
   a {
-    color: #333;
+    color: var(--rbd-heading-color);
     font-size: 18px;
     text-decoration: none;
   }
@@ -46,7 +46,7 @@
   height: 56px;
   margin-right: 40px;
   cursor: pointer;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: all var(--rbd-duration-fast) var(--rbd-ease-out);
   white-space: nowrap;
   overflow: hidden;
 
@@ -55,7 +55,7 @@
     height: 32px;
     object-fit: contain;
     flex-shrink: 0;
-    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    transition: all var(--rbd-duration-fast) var(--rbd-ease-out);
   }
 
   &:hover {
@@ -81,10 +81,10 @@
   font-size: 22px;
   font-family: "Now", "Montserrat", sans-serif;
   font-weight: bold;
-  color: #3399ff;
+  color: var(--rbd-primary-color);
   max-width: 160px;
   opacity: 1;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: all var(--rbd-duration-fast) var(--rbd-ease-out);
 }
 
 .select {
@@ -94,7 +94,7 @@
 
 .itemBox {
   float: left;
-  color: #333;
+  color: var(--rbd-heading-color);
   line-height: 56px;
 }
 
@@ -103,7 +103,7 @@
   display: flex;
   align-items: center;
   font-size: 16px;
-  color: #333;
+  color: var(--rbd-heading-color);
 
   svg {
     margin-right: 10px;
@@ -119,7 +119,7 @@
 }
 
 .itemlink {
-  color: rgba(51, 51, 51, 0.85);
+  color: var(--rbd-text-color);
 }
 
 .breadCrumb {
@@ -131,7 +131,7 @@
 
 .itemseparator {
   margin: 0 8px;
-  color: rgba(51, 51, 51, 0.85);
+  color: var(--rbd-text-color);
 }
 
 .select:first {
@@ -140,57 +140,17 @@
 
 .uesrInfo {
   padding: 12px;
-  background: #fff;
+  background: var(--rbd-surface-0);
   border-radius: 4px;
   outline: none;
-  -webkit-box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
-  -webkit-transition: background .3s, width .2s;
-  transition: background .3s, width .2s;
+  box-shadow: var(--rbd-shadow-sm);
+  transition: background var(--rbd-duration-fast) var(--rbd-ease-out), width var(--rbd-duration-fast) var(--rbd-ease-out);
   zoom: 1;
-
-  :global {
-
-    .ant-menu-inline,
-    .ant-menu-vertical,
-    .ant-menu-vertical-left {
-      border: none !important;
-    }
-  }
-
-  :global {
-    .ant-menu-item>.anticon {
-      svg>path {
-        fill: rgba(51, 51, 51, 1) !important;
-      }
-    }
-
-    .ant-menu-item:hover {
-      .anticon {
-        svg>path {
-          fill: @primary-color !important;
-        }
-      }
-    }
-  }
-
-  li {
-    font-size: @rbd-content-size !important;
-    color: @rbd-content-color;
-    line-height: @rbd-content-line-height !important;
-    font-family: PingFangSC-Regular, PingFang SC;
-    color: rgba(51, 51, 51, 1);
-    height: @rbd-content-line-height !important;
-
-    i {
-      font-size: @rbd-content-size !important;
-    }
-  }
 }
 
 .noticeIcon {
   i {
-    color: #333
+    color: var(--rbd-heading-color)
   }
 }
 
@@ -229,11 +189,11 @@
 .platform {
   backdrop-filter: blur(10px);
   border-radius: 6px;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: all var(--rbd-duration-fast) var(--rbd-ease-out);
 
   &:hover {
-    background: rgba(0, 0, 0, 0.05);
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+    background: var(--rbd-surface-hover);
+    box-shadow: var(--rbd-shadow-sm);
   }
 }
 
@@ -241,7 +201,7 @@ i.trigger {
   font-size: 20px;
   line-height: 56px;
   cursor: pointer;
-  transition: all .3s, padding 0s;
+  transition: all var(--rbd-duration-fast) var(--rbd-ease-out), padding 0s;
   vertical-align: middle;
   padding: 0 24px;
 
@@ -258,11 +218,11 @@ i.trigger {
 
   .tit {
     margin-right: 10px;
-    color: #333;
+    color: var(--rbd-heading-color);
   }
 
   .dropdown {
-    color: #333;
+    color: var(--rbd-heading-color);
     cursor: pointer;
   }
 }
@@ -311,11 +271,11 @@ i.trigger {
   justify-content: center;
   width: 36px;
   height: 36px;
-  color: #333;
+  color: var(--rbd-heading-color);
   cursor: pointer;
   margin-left: 8px;
   margin-right: 12px;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: all var(--rbd-duration-fast) var(--rbd-ease-out);
   border-radius: 6px;
 
   svg {
@@ -324,13 +284,13 @@ i.trigger {
   }
 
   &:hover {
-    background: rgba(0, 0, 0, 0.05);
+    background: var(--rbd-surface-hover);
     color: @primary-color;
   }
 
   &:active {
     transform: scale(0.95);
-    background: rgba(0, 0, 0, 0.1);
+    background: var(--rbd-border-default);
   }
 }
 
@@ -345,24 +305,24 @@ i.trigger {
     align-items: center;
     cursor: pointer;
     padding: 6px 12px;
-    transition: all .3s;
+    transition: all var(--rbd-duration-fast) var(--rbd-ease-out);
     backdrop-filter: blur(10px);
     border-radius: 6px;
-    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    transition: all var(--rbd-duration-fast) var(--rbd-ease-out);
 
     &:hover {
-      background: rgba(0, 0, 0, 0.05);
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+      background: var(--rbd-surface-hover);
+      box-shadow: var(--rbd-shadow-sm);
     }
 
     >i {
       font-size: 16px;
       padding: 4px;
-      color: #333;
+      color: var(--rbd-heading-color);
     }
 
     .name {
-      color: #333;
+      color: var(--rbd-heading-color);
     }
 
   }
@@ -379,7 +339,7 @@ i.trigger {
   .account {
     .avatar {
       margin: 0px 8px;
-      color: #fff;
+      color: var(--rbd-surface-0);
       background: @primary-color;
       vertical-align: middle;
     }
@@ -393,29 +353,28 @@ i.trigger {
   line-height: 30px;
 }
 
-:global {
-  .ant-layout-header {
-    height: 56px;
-    line-height: 0px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    border-bottom: 1px solid @border-color-base;
-    background-color: @rbd-background-color !important;
-    padding: 0 !important;
-    height: 56px !important;
-    line-height: 56px !important;
-  }
+.header:global(.ant-layout-header) {
+  height: 56px;
+  line-height: 0px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid @border-color-base;
+  background-color: @rbd-background-color;
+  padding: 0;
+  height: 56px;
+  line-height: 56px;
 }
 
 .balance {
-  background-color: rgba(0, 0, 0, 0.05);
+  font-variant-numeric: tabular-nums;
+  background-color: var(--rbd-surface-hover);
   margin-right: 12px;
   font-size: 12px;
   cursor: pointer;
   padding: 0px 14px;
   border-radius: 5px;
-  color: #333;
+  color: var(--rbd-heading-color);
 
   .balanceTitle {
     line-height: 20px;
@@ -428,7 +387,7 @@ i.trigger {
 }
 
 .balance:hover {
-  background-color: rgba(0, 0, 0, 0.1);
+  background-color: var(--rbd-border-default);
 }
 
 .iconContainer {
@@ -505,31 +464,31 @@ i.trigger {
   margin-right: 12px;
   border: none;
   border-radius: 999px;
-  background: linear-gradient(90deg, #1B5DFB 0%, #503BF6 100%);
-  color: #fff;
+  background: linear-gradient(90deg, var(--rbd-primary-color), var(--rbd-purple-text));
+  color: var(--rbd-surface-0);
   cursor: pointer;
-  box-shadow: 0 8px 20px rgba(59, 88, 248, 0.2);
-  transition: transform 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease;
+  box-shadow: var(--rbd-shadow-xs);
+  transition: transform var(--rbd-duration-fast) var(--rbd-ease-out), box-shadow var(--rbd-duration-fast) var(--rbd-ease-out), opacity var(--rbd-duration-fast) var(--rbd-ease-out);
 
   &:hover {
-    color: #fff;
+    color: var(--rbd-surface-0);
     transform: translateY(-1px);
-    box-shadow: 0 10px 24px rgba(59, 88, 248, 0.26);
+    box-shadow: var(--rbd-shadow-sm);
   }
 
-  &:focus {
-    outline: none;
+  &:focus-visible {
+    outline: 2px solid var(--rbd-primary-color);
+    outline-offset: 2px;
   }
 
   &:active {
     transform: translateY(0);
-    box-shadow: 0 6px 16px rgba(59, 88, 248, 0.2);
+    box-shadow: var(--rbd-shadow-xs);
   }
 }
 
 .agentEntryRestricted {
   padding-right: 16px;
-  background: linear-gradient(90deg, #2f63f5 0%, #5a47ee 100%);
 }
 
 .agentEntryBadge {
@@ -541,14 +500,14 @@ i.trigger {
   justify-content: center;
   width: 18px;
   height: 18px;
-  border: 2px solid #fff;
+  border: 2px solid var(--rbd-surface-0);
   border-radius: 50%;
-  background: #fadb14;
-  color: #5c3b00;
+  background: var(--rbd-warning-bg);
+  color: var(--rbd-warning-text);
   font-size: 11px;
   font-weight: 700;
   line-height: 1;
-  box-shadow: 0 4px 10px rgba(250, 173, 20, 0.28);
+  box-shadow: var(--rbd-shadow-xs);
   pointer-events: none;
 }
 
@@ -559,7 +518,7 @@ i.trigger {
   right: -2px;
   width: 10px;
   height: 10px;
-  border: 2px solid #fff;
+  border: 2px solid var(--rbd-surface-0);
   border-radius: 50%;
   background: @error-color;
   box-shadow: 0 0 0 0 rgba(252, 72, 27, 0.5);
@@ -585,7 +544,7 @@ i.trigger {
   justify-content: center;
   width: 16px;
   height: 16px;
-  color: #fff;
+  color: var(--rbd-surface-0);
   font-size: 12px;
 
   svg {
@@ -596,7 +555,7 @@ i.trigger {
 }
 
 .agentEntryText {
-  color: #fff;
+  color: var(--rbd-surface-0);
   font-size: 13px;
   line-height: 1;
   font-weight: 600;
@@ -625,7 +584,7 @@ i.trigger {
 .switcherInner {
   position: relative;
   display: flex;
-  background: #f0f2f5;
+  background: var(--rbd-surface-2);
   border-radius: 8px;
   padding: 3px;
   height: 36px;
@@ -640,10 +599,10 @@ i.trigger {
   padding: 0 16px;
   cursor: pointer;
   border-radius: 6px;
-  color: #676f83;
+  color: var(--rbd-text-color-secondary);
   font-weight: 500;
   white-space: nowrap;
-  transition: color 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: color var(--rbd-duration-fast) var(--rbd-ease-out);
 
   &.active {
     color: @primary-color;
@@ -666,32 +625,33 @@ i.trigger {
   z-index: 1;
   top: 3px;
   height: calc(100% - 6px);
-  background: #fff;
+  background: var(--rbd-surface-0);
   border-radius: 6px;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
-  transition: left 0.3s cubic-bezier(0.4, 0, 0.2, 1), width 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  box-shadow: 0 1px 3px var(--rbd-border-default);
+  transition: left var(--rbd-duration-fast) var(--rbd-ease-out), width var(--rbd-duration-fast) var(--rbd-ease-out);
 }
 
 // ==================== 用户下拉菜单 ====================
 .userDropdown {
-  background: #fff;
-  border-radius: 8px;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.12);
-  min-width: 240px;
+  min-width: 232px;
   overflow: hidden;
+  background: var(--rbd-surface-0);
+  border: 1px solid var(--rbd-border-subtle);
+  border-radius: var(--rbd-radius-lg);
+  box-shadow: var(--rbd-shadow-md);
 }
 
 .userHeader {
   display: flex;
   align-items: center;
   padding: 16px;
-  border-bottom: 1px solid #f0f0f0;
+  border-bottom: 1px solid var(--rbd-border-subtle);
 }
 
 .userAvatar {
   flex-shrink: 0;
-  background: linear-gradient(135deg, #ff9a44 0%, #fc6076 100%);
-  color: #fff;
+  background: var(--rbd-brand-hover);
+  color: var(--rbd-surface-0);
   font-size: 18px;
   font-weight: 500;
 }
@@ -704,7 +664,7 @@ i.trigger {
 .userName {
   font-size: 16px;
   font-weight: 600;
-  color: #333;
+  color: var(--rbd-heading-color);
   line-height: 1.4;
   white-space: nowrap;
   overflow: hidden;
@@ -713,7 +673,7 @@ i.trigger {
 
 .userEmail {
   font-size: 13px;
-  color: #999;
+  color: var(--rbd-label-color);
   line-height: 1.4;
   margin-top: 2px;
   white-space: nowrap;
@@ -722,24 +682,25 @@ i.trigger {
 }
 
 .menuList {
-  padding: 8px 0;
+  padding: 4px;
 }
 
 .menuItem {
   display: flex;
   align-items: center;
-  padding: 12px 16px;
+  padding: 8px 12px;
+  border-radius: var(--rbd-radius-sm);
   cursor: pointer;
-  transition: background 0.2s;
+  transition: background var(--rbd-duration-fast) var(--rbd-ease-out);
 
   &:hover {
-    background: #f5f5f5;
+    background: var(--rbd-surface-hover);
   }
 }
 
 .menuIcon {
   font-size: 18px;
-  color: #666;
+  color: var(--rbd-text-color-secondary);
   margin-right: 12px;
   display: flex;
   align-items: center;
@@ -754,19 +715,20 @@ i.trigger {
 
 .menuText {
   font-size: 14px;
-  color: #333;
+  color: var(--rbd-heading-color);
   flex: 1;
 }
 
 .menuItemLanguage {
   display: flex;
   align-items: center;
-  padding: 12px 16px;
+  padding: 8px 12px;
+  border-radius: var(--rbd-radius-sm);
   cursor: pointer;
-  transition: background 0.2s;
+  transition: background var(--rbd-duration-fast) var(--rbd-ease-out);
 
   &:hover {
-    background: #f5f5f5;
+    background: var(--rbd-surface-hover);
   }
 
   .menuIcon {
@@ -779,41 +741,42 @@ i.trigger {
 
 .languageValue {
   font-size: 14px;
-  color: #999;
+  color: var(--rbd-label-color);
   margin-left: auto;
   margin-right: 4px;
 }
 
 .menuArrow {
   font-size: 12px;
-  color: #ccc;
+  color: var(--rbd-label-color);
 }
 
 .menuItemLogout {
   display: flex;
   align-items: center;
-  padding: 12px 16px;
+  padding: 8px 12px;
+  border-radius: var(--rbd-radius-sm);
   cursor: pointer;
-  transition: background 0.2s;
+  transition: background var(--rbd-duration-fast) var(--rbd-ease-out);
 
   &:hover {
-    background: #fff5f5;
+    background: var(--rbd-error-bg);
   }
 
   .menuIcon {
-    color: #ff4d4f;
+    color: var(--rbd-error-text);
 
     svg path {
-      fill: #ff4d4f;
+      fill: var(--rbd-error-text);
     }
   }
 
   .menuText {
-    color: #ff4d4f;
+    color: var(--rbd-error-text);
   }
 }
 
 .menuFooter {
-  border-top: 1px solid #f0f0f0;
-  padding: 8px 0;
+  border-top: 1px solid var(--rbd-border-subtle);
+  padding: 4px;
 }

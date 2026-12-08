@@ -2,7 +2,7 @@
 @import "../../utils/utils.less";
 .activitiesList {
   .username {
-    color: @text-color;
+    color: var(--rbd-text-color);
   }
   .event {
     font-weight: normal;
@@ -26,13 +26,13 @@
     top: 4px;
     margin-left: 24px;
     flex: 1 1 auto;
-    color: @text-color-secondary;
+    color: var(--rbd-text-color-secondary);
     line-height: 22px;
     .contentTitle {
-      font-size: 20px;
-      line-height: 28px;
+      font-size: var(--rbd-title-size);
+      line-height: 26px;
       font-weight: 500;
-      color: @heading-color;
+      color: var(--rbd-heading-color);
       margin-bottom: 12px;
     }
   }
@@ -43,27 +43,28 @@
   float: right;
   white-space: nowrap;
   .statItem {
-    padding: 0 32px;
+    font-variant-numeric: tabular-nums;
+    padding: 0 20px;
     position: relative;
     display: inline-block;
     > p:first-child {
-      color: @text-color-secondary;
-      font-size: @font-size-base;
+      color: var(--rbd-text-color-secondary);
+      font-size: var(--rbd-content-size);
       line-height: 22px;
       margin-bottom: 4px;
     }
     > p {
-      color: @heading-color;
+      color: var(--rbd-heading-color);
       font-size: 30px;
       line-height: 38px;
       margin: 0;
       > span {
-        color: @text-color-secondary;
+        color: var(--rbd-text-color-secondary);
         font-size: 20px;
       }
     }
     &:after {
-      background-color: @border-color-split;
+      background-color: var(--rbd-border-subtle);
       position: absolute;
       top: 8px;
       right: 0;
@@ -79,7 +80,7 @@
     }
   }
   .extraBtns {
-    margin-top: 35px;
+    margin-top: 20px;
     button {
       margin: 0 5px;
     }
@@ -94,19 +95,19 @@
     height: 24px;
     .textOverflow();
     .member {
-      font-size: @font-size-base;
-      color: @text-color;
+      font-size: var(--rbd-content-size);
+      color: var(--rbd-text-color);
       line-height: 24px;
       max-width: 100px;
       vertical-align: top;
       margin-left: 12px;
-      transition: all 0.3s;
+      transition: all var(--rbd-duration-fast) var(--rbd-ease-out);
       display: inline-block;
       .textOverflow();
     }
     &:hover {
       span {
-        color: @primary-color;
+        color: var(--rbd-primary-color);
       }
     }
   }
@@ -115,7 +116,7 @@
 .projectList {
   :global {
     .ant-card-meta-description {
-      color: @text-color-secondary;
+      color: var(--rbd-text-color-secondary);
       height: 44px;
       line-height: 22px;
       overflow: hidden;
@@ -124,15 +125,15 @@
   .cardTitle {
     font-size: 0;
     a {
-      color: @heading-color;
+      color: var(--rbd-heading-color);
       margin-left: 12px;
       line-height: 24px;
       height: 24px;
       display: inline-block;
       vertical-align: top;
-      font-size: @font-size-base;
+      font-size: var(--rbd-content-size);
       &:hover {
-        color: @primary-color;
+        color: var(--rbd-primary-color);
       }
     }
   }
@@ -149,16 +150,16 @@
     line-height: 20px;
     .textOverflow();
     a {
-      color: @text-color-secondary;
+      color: var(--rbd-text-color-secondary);
       display: inline-block;
       flex: 1 1 0;
       .textOverflow();
       &:hover {
-        color: @primary-color;
+        color: var(--rbd-primary-color);
       }
     }
     .datetime {
-      color: @disabled-color;
+      color: var(--rbd-label-color);
       display: block;
       float: right;
     }
@@ -166,17 +167,17 @@
 }
 
 .eventStatus {
-  color: @disabled-color;
+  color: var(--rbd-label-color);
 }
 
 .datetime {
-  color: @disabled-color;
+  color: var(--rbd-label-color);
   float: right;
 }
 
 @media screen and (max-width: @screen-xl) and (min-width: @screen-lg) {
   .activeCard {
-    margin-bottom: 24px;
+    margin-bottom: 16px;
   }
   .members {
     margin-bottom: 0;
@@ -191,7 +192,7 @@
 
 @media screen and (max-width: @screen-lg) {
   .activeCard {
-    margin-bottom: 24px;
+    margin-bottom: 16px;
   }
   .members {
     margin-bottom: 0;
@@ -254,7 +255,7 @@
 .tableListForm {
   :global {
     .ant-form-item {
-      margin-bottom: 24px;
+      margin-bottom: 16px;
       margin-right: 0;
       display: flex;
       > .ant-form-item-label {
@@ -272,7 +273,7 @@
   }
   .submitButtons {
     white-space: nowrap;
-    margin-bottom: 24px;
+    margin-bottom: 16px;
   }
 }
 
@@ -289,10 +290,9 @@
 }
 
 .conformDesc {
-  font-size: 10px;
-  font-family: PingFangSC-Regular, PingFang SC;
+  font-size: var(--rbd-auxiliary-size);
   font-weight: 400;
-  color: rgba(153, 153, 153, 1);
+  color: var(--rbd-text-color-secondary);
   line-height: 14px;
   width: 300px;
 }
