@@ -2,6 +2,7 @@ import downLoadTools from '@/utils/downLoadTools';
 import { Button, Modal } from 'antd';
 import { connect } from 'dva';
 import React from 'react';
+import { formatMessage } from 'umi';
 import Ansi from '../../../../components/Ansi';
 import dateUtil from '../../../../utils/date-util';
 import globalUtil from '../../../../utils/global';
@@ -30,7 +31,8 @@ class Index extends React.Component {
       logs: [],
       dockerprogress: null,
       status: null,
-      dynamic: false
+      dynamic: false,
+      logConnection: null
     };
     this.state.dockerprogress = new Map();
     // 仅供需要保留历史行为的独立 WebSocket 日志去重
@@ -82,6 +84,9 @@ class Index extends React.Component {
         eventID: EventID
       },
       callback: res => {
+        if (this.unmounted) {
+          return;
+        }
         if (res) {
           this.setState(this.mergeHistoryLogs(res.list), this.startRealtimeLog);
         } else {
@@ -179,11 +184,24 @@ class Index extends React.Component {
     this.closeEventSource();
     const eventSource = new EventSource(url, { withCredentials: true });
     this.eventSource = eventSource;
+    this.setState({ logConnection: 'connecting' });
     eventSource.onopen = () => {
       if (this.eventSource !== eventSource) {
         return;
       }
+      this.setState({ logConnection: 'connected' });
       this.eventLogReplayBudget = buildEventLogReplayBudget(this.state.logs);
+    };
+    eventSource.onerror = () => {
+      if (this.eventSource !== eventSource || this.unmounted) {
+        return;
+      }
+      this.setState({
+        logConnection:
+          eventSource.readyState === EventSource.CLOSED
+            ? 'disconnected'
+            : 'reconnecting'
+      });
     };
     eventSource.addEventListener('replay-complete', () => {
       if (this.eventSource !== eventSource) {
@@ -271,11 +289,23 @@ class Index extends React.Component {
 
   render() {
     const { title, onOk, onCancel, width } = this.props;
-    const { logs, status, dockerprogress, dynamic } = this.state;
+    const { logs, status, dockerprogress, dynamic, logConnection } = this.state;
     let lineNumber = 0;
     let bodyText = '';
     const box = (
       <div>
+        {logConnection && !status && (
+          <div className={styles.connectionBar} role="status" aria-live="polite">
+            <span className={logConnection === 'connected' ? styles.connected : styles.connectionWarning}>
+              {formatMessage({ id: `eventLog.connection.${logConnection}` })}
+            </span>
+            {logConnection === 'disconnected' && (
+              <Button size="small" onClick={this.openEventStream}>
+                {formatMessage({ id: 'eventLog.connection.retry' })}
+              </Button>
+            )}
+          </div>
+        )}
         <div className={styles.logsss} ref="box">
           {logs &&
             logs.map(log => {
@@ -287,15 +317,13 @@ class Index extends React.Component {
                     return this.getLineHtml(lineNumber, m.stream);
                   }
                 }
-                if (
-                  log.message.indexOf('status') != -1 ||
-                  log.message.indexOf('progress') != -1
-                ) {
+                const progress = this.parseProgressMessage(log.message);
+                if (progress && (progress.status !== undefined || progress.progress !== undefined)) {
                   if (!dynamic) {
                     lineNumber -= 1;
                     return null;
                   }
-                  const m = JSON.parse(log.message);
+                  const m = progress;
                   if (m && m.status !== undefined && m.id !== undefined) {
                     const dp = dockerprogress.get(m.id);
                     if (dp && dp.progress !== undefined) {

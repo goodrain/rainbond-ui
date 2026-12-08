@@ -1,6 +1,11 @@
 // 组件下的信息
 
 const componentOverview = {
+  'eventLog.connection.connecting': 'Connecting to live logs',
+  'eventLog.connection.connected': 'Live logs connected',
+  'eventLog.connection.reconnecting': 'Live logs interrupted; reconnecting. The final result determines the build outcome.',
+  'eventLog.connection.disconnected': 'Live logs disconnected; the latest build progress is unavailable.',
+  'eventLog.connection.retry': 'Reconnect logs',
   'kubeblocks.database.restore.pending': 'Restore is in progress. Connection synchronization will retry when ready. Do not create another restore.',
   'kubeblocks.database.restore.terminal': 'Restore failed. The cluster and restore association have been retained. Check its events.',
   'kubeblocks.engine.topology': 'Deployment topology',

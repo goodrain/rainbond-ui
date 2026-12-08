@@ -1,6 +1,11 @@
 // 组件下的信息
 
 const componentOverview = {
+  'eventLog.connection.connecting': '正在连接实时日志',
+  'eventLog.connection.connected': '实时日志已连接',
+  'eventLog.connection.reconnecting': '实时日志连接中断，正在重连；构建状态请以最终结果为准',
+  'eventLog.connection.disconnected': '实时日志连接已断开，当前无法确认最新构建进度',
+  'eventLog.connection.retry': '重新连接日志',
   'kubeblocks.database.restore.pending': '恢复处理中，连接信息同步将在就绪后重试。请勿重复创建恢复集群。',
   'kubeblocks.database.restore.terminal': '恢复失败，集群与关联已保留。请检查事件。',
   'kubeblocks.engine.topology': '部署拓扑',
