@@ -21,6 +21,7 @@ import { formatMessage } from '@/utils/intl';
 import ConfirmModal from '../../components/ConfirmModal';
 import styles from '../../components/CreateTeam/index.less';
 import OauthForm from '../../components/OauthForm';
+import { platformOAuthPayload, isIdentityType, providerLabel } from '../../utils/identityOauth';
 
 const { confirm } = Modal;
 
@@ -97,38 +98,7 @@ export default class OauthTable extends PureComponent {
   };
 
   handleCreatOauth = values => {
-    let {
-      name,
-      client_id,
-      client_secret,
-      oauth_type,
-      home_url,
-      redirect_domain,
-      is_auto_login,
-      auto_create_user
-    } = values;
-    oauth_type = oauth_type.toLowerCase();
-    if (oauth_type === 'github') {
-      home_url = 'https://github.com';
-    }
-    if (oauth_type === 'aliyun') {
-      home_url = 'https://oauth.aliyun.com';
-    }
-    if (oauth_type === 'dingtalk') {
-      home_url = 'https://oapi.dingtalk.com';
-    }
-    const obj = {
-      name,
-      client_id,
-      client_secret,
-      is_auto_login,
-      auto_create_user: oauth_type === 'gitlab' && auto_create_user === true,
-      oauth_type,
-      redirect_uri: `${redirect_domain}/console/oauth/redirect`,
-      home_url,
-      is_console: true,
-      system: true
-    };
+    const obj = platformOAuthPayload(values);
     this.handelRequest(obj);
   };
   handelRequest = (obj = {}, isclone) => {
@@ -300,6 +270,7 @@ export default class OauthTable extends PureComponent {
               {
                 title: formatMessage({id:'enterpriseSetting.basicsSetting.serve.Modal.table.oauth_type'}),
                 dataIndex: 'oauth_type',
+                render: providerLabel,
                 key: '1',
                 width: '10%'
               },
@@ -321,7 +292,9 @@ export default class OauthTable extends PureComponent {
                 dataIndex: 'client_secret',
                 key: '4',
                 width: '15%',
-                render: data => this.handleDiv(data)
+                render: (data, record) => isIdentityType(record.oauth_type)
+                  ? formatMessage({ id: record.has_client_secret ? 'identity.secret.configured' : 'identity.secret.missing' })
+                  : this.handleDiv(data)
               },
               {
                 title: formatMessage({id:'enterpriseSetting.basicsSetting.serve.Modal.table.home_url'}),

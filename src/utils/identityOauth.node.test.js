@@ -1,0 +1,45 @@
+const assert = require('assert');
+const {
+  callbackPath, callbackDomain, platformOAuthPayload, privateOAuthRecords,
+  identityErrorCode, providerAuthorizeUrl
+} = require('./identityOauth');
+
+const base = {
+  name: 'Enterprise login', oauth_type: 'auth0', client_id: '$CLIENT_ID',
+  redirect_domain: 'https://console.example.com/', home_url: 'https://tenant.auth0.com',
+  client_secret: '', auto_create_user: true
+};
+const auth0 = platformOAuthPayload(base);
+assert.strictEqual(auth0.redirect_uri, 'https://console.example.com/console/oauth/identity/callback');
+assert.strictEqual(auth0.auto_create_user, true);
+assert.strictEqual(auth0.system, true);
+assert.strictEqual(auth0.is_git, false);
+assert.strictEqual('client_secret' in auth0, false, 'blank secret must preserve the stored credential');
+assert.deepStrictEqual(auth0.provider_config, {});
+assert.strictEqual(platformOAuthPayload({ ...base, client_secret: '$NEW_SECRET' }).client_secret, '$NEW_SECRET');
+const feishu = platformOAuthPayload({ ...base, oauth_type: 'feishu', tenant_key: 'allowed-enterprise' });
+assert.strictEqual(feishu.home_url, 'https://open.feishu.cn');
+assert.deepStrictEqual(feishu.provider_config, { tenant_key: 'allowed-enterprise' });
+assert.strictEqual('tenant_key' in feishu, false);
+assert.strictEqual(callbackDomain(feishu.redirect_uri), 'https://console.example.com');
+assert.strictEqual(callbackDomain('https://console.example.com/console/oauth/redirect'), 'https://console.example.com');
+assert.strictEqual(callbackPath('gitlab'), '/console/oauth/redirect');
+assert.strictEqual(platformOAuthPayload({ ...base, oauth_type: 'gitlab' }).auto_create_user, true);
+assert.strictEqual(platformOAuthPayload({ ...base, oauth_type: 'github' }).auto_create_user, false);
+
+const privateGit = { service_id: 3, oauth_type: 'gitlab', system: false };
+const rows = [{ service_id: 1, oauth_type: 'auth0' }, { service_id: 2, oauth_type: 'feishu', system: true },
+  privateGit, { service_id: 4, oauth_type: 'gitlab', system: true }];
+assert.deepStrictEqual(privateOAuthRecords(rows), [privateGit], 'personal changes must not resend managed identity services');
+assert.notStrictEqual(privateOAuthRecords(rows)[0], privateGit, 'private edits must not mutate fetched records');
+
+for (const code of ['binding_required', 'identity_conflict', 'identity_unavailable', 'invalid_flow', 'authentication_failed']) {
+  assert.strictEqual(identityErrorCode({ response: { data: { identity_error: code } } }), code);
+}
+assert.strictEqual(identityErrorCode({ response: { data: { identity_error: '<untrusted>' } } }), 'authentication_failed');
+assert.strictEqual(identityErrorCode(), 'authentication_failed');
+assert.strictEqual(providerAuthorizeUrl('javascript:alert(1)'), null);
+assert.strictEqual(providerAuthorizeUrl('https://user:password@example.com/authorize'), null);
+assert.strictEqual(providerAuthorizeUrl('http://example.com/authorize'), null);
+assert.strictEqual(providerAuthorizeUrl('https://tenant.auth0.com/authorize?state=placeholder'), 'https://tenant.auth0.com/authorize?state=placeholder');
+console.log('identity OAuth payload, privacy and error contract tests passed');

@@ -7,6 +7,7 @@ import Application from '../../../public/images/application.svg';
 import Branches from '../../../public/images/branches.svg';
 import styless from '../CreateTeam/index.less';
 import styles from './Index.less';
+import { isIdentityType, callbackPath, callbackDomain, providerLabel } from '../../utils/identityOauth';
 
 const { Option } = Select;
 
@@ -60,7 +61,7 @@ class CreateOAuthForm extends PureComponent {
         this.props.onOk({
           ...values,
           auto_create_user: this.props.type !== 'private' &&
-            values.oauth_type === 'gitlab' && values.auto_create_user === true
+            (values.oauth_type === 'gitlab' || isIdentityType(values.oauth_type)) && values.auto_create_user === true
         });
       }
     });
@@ -79,6 +80,19 @@ class CreateOAuthForm extends PureComponent {
       }
     };
     const oauthType = getFieldValue('oauth_type') || (oauthInfo && oauthInfo.oauth_type) || 'github';
+    const identity = isIdentityType(oauthType);
+    const httpsOriginRule = {
+      validator: (_rule, value, done) => {
+        try {
+          const url = new URL(value);
+          if (url.protocol !== 'https:' || url.username || url.password ||
+              url.search || url.hash || !['', '/'].includes(url.pathname)) throw new Error();
+          done();
+        } catch (error) {
+          done(formatMessage({ id: 'identity.httpsOrigin' }));
+        }
+      }
+    };
     return (
       <Modal
         visible
@@ -113,14 +127,14 @@ class CreateOAuthForm extends PureComponent {
                   oauthList&&
                   privateList.map(item => (
                     <Option key={item} value={item}>
-                      {item}
+                      {providerLabel(item)}
                     </Option>
                   ))
                 ) : (
                   oauthList &&
                   oauthList.map(item => (
                     <Option key={item} value={item}>
-                      {item}
+                      {providerLabel(item)}
                     </Option>
                   ))
                 )}
@@ -152,27 +166,36 @@ class CreateOAuthForm extends PureComponent {
 
           {oauthType !== 'github' &&
             oauthType !== 'aliyun' &&
-            oauthType !== 'dingtalk' && (
+            oauthType !== 'dingtalk' && oauthType !== 'feishu' && (
               <Form.Item
                 className={styles.clearConform}
                 {...formItemLayout}
-                label={formatMessage({ id: 'enterpriseSetting.basicsSetting.serve.form.label.home_url' })}
+                label={formatMessage({ id: oauthType === 'auth0' ? 'identity.auth0.domain' : 'enterpriseSetting.basicsSetting.serve.form.label.home_url' })}
               >
                 {getFieldDecorator('home_url', {
                   initialValue: oauthInfo ? oauthInfo.home_url : '',
                   rules: [
-                    { required: true, message: formatMessage({ id: 'placeholder.oauth.home_url' }) },
-                    { type: 'url', message: formatMessage({ id: 'placeholder.oauth.not_url' }) },
+                    { required: true, message: formatMessage({ id: identity ? 'identity.httpsOrigin' : 'placeholder.oauth.home_url' }) },
+                    identity ? httpsOriginRule : { type: 'url', message: formatMessage({ id: 'placeholder.oauth.not_url' }) },
                     {
                       max: 255,
                       message: formatMessage({ id: 'placeholder.max255' })
                     }
                   ]
-                })(<Input disabled={edit} placeholder={formatMessage({ id: 'placeholder.oauth.home_url' })} />)}
-                <div className={styles.conformDesc}>{formatMessage({ id: 'enterpriseSetting.basicsSetting.serve.form.label.home_url.desc' })}</div>
+                })(<Input disabled={edit && !identity} placeholder={formatMessage({ id: oauthType === 'auth0' ? 'identity.auth0.domain.placeholder' : 'placeholder.oauth.home_url' })} />)}
+                <div className={styles.conformDesc}>{formatMessage({ id: oauthType === 'auth0' ? 'identity.auth0.domain.help' : 'enterpriseSetting.basicsSetting.serve.form.label.home_url.desc' })}</div>
               </Form.Item>
             )}
 
+          {oauthType === 'feishu' && (
+            <Form.Item {...formItemLayout} label={formatMessage({ id: 'identity.feishu.tenant' })}>
+              {getFieldDecorator('tenant_key', {
+                initialValue: oauthInfo && oauthInfo.provider_config ? oauthInfo.provider_config.tenant_key : '',
+                rules: [{ required: true, whitespace: true, message: formatMessage({ id: 'identity.feishu.tenant.required' }) }, { max: 255 }]
+              })(<Input autoComplete="off" />)}
+              <div className={styles.conformDesc}>{formatMessage({ id: 'identity.feishu.tenant.help' })}</div>
+            </Form.Item>
+          )}
           <Form.Item
             className={styles.clearConform}
             {...formItemLayout}
@@ -187,7 +210,7 @@ class CreateOAuthForm extends PureComponent {
                   message: formatMessage({ id: 'placeholder.appShare.max255' })
                 }
               ]
-            })(<Input disabled={edit} placeholder={formatMessage({ id: 'placeholder.oauth.client_id' })} />)}
+            })(<Input disabled={edit && !identity} placeholder={formatMessage({ id: 'placeholder.oauth.client_id' })} />)}
             <div className={styles.conformDesc}>{formatMessage({ id: 'enterpriseSetting.basicsSetting.serve.form.label.client_id.desc' })}</div>
           </Form.Item>
           <Form.Item
@@ -196,16 +219,18 @@ class CreateOAuthForm extends PureComponent {
             label={formatMessage({ id: 'enterpriseSetting.basicsSetting.serve.form.label.client_secret' })}
           >
             {getFieldDecorator('client_secret', {
-              initialValue: oauthInfo ? oauthInfo.client_secret : '',
+              initialValue: identity ? '' : (oauthInfo ? oauthInfo.client_secret : ''),
               rules: [
-                { required: true, message: formatMessage({ id: 'placeholder.oauth.client_secret' }) },
+                { required: !(identity && edit && oauthInfo.has_client_secret), message: formatMessage({ id: 'placeholder.oauth.client_secret' }) },
                 {
                   max: 255,
                   message: formatMessage({ id: 'placeholder.appShare.max255' })
                 }
               ]
-            })(<Input disabled={edit} placeholder={formatMessage({ id: 'placeholder.oauth.client_secret' })} />)}
-            <div className={styles.conformDesc}>{formatMessage({ id: 'enterpriseSetting.basicsSetting.serve.form.label.client_secret.desc' })}</div>
+            })(identity
+              ? <Input.Password autoComplete="new-password" placeholder={formatMessage({ id: edit ? 'identity.secret.keep' : 'placeholder.oauth.client_secret' })} />
+              : <Input disabled={edit} placeholder={formatMessage({ id: 'placeholder.oauth.client_secret' })} />)}
+            <div className={styles.conformDesc}>{formatMessage({ id: identity ? 'identity.secret.help' : 'enterpriseSetting.basicsSetting.serve.form.label.client_secret.desc' })}</div>
           </Form.Item>
           <Form.Item
             className={styles.clearConform}
@@ -214,10 +239,11 @@ class CreateOAuthForm extends PureComponent {
           >
             {getFieldDecorator('redirect_domain', {
               initialValue: oauthInfo
-                ? oauthInfo.redirect_uri.replace('/console/oauth/redirect', '')
+                ? callbackDomain(oauthInfo.redirect_uri)
                 : `${window.location.protocol}//${window.location.host}`,
               rules: [
                 { required: true, message: formatMessage({ id: 'placeholder.oauth.redirect_domain' }) },
+                ...(identity ? [httpsOriginRule] : []),
                 {
                   max: 255,
                   message: formatMessage({ id: 'placeholder.max255' })
@@ -226,7 +252,7 @@ class CreateOAuthForm extends PureComponent {
             })(
               <Input
                 placeholder={formatMessage({ id: 'placeholder.oauth.redirect_domains' })}
-                addonAfter="/console/oauth/redirect"
+                addonAfter={callbackPath(oauthType)}
                 disabled={type == 'private'}
               />
             )}
@@ -235,7 +261,7 @@ class CreateOAuthForm extends PureComponent {
               {formatMessage({ id: 'enterpriseSetting.basicsSetting.serve.form.label.redirect_domain.desc' })}
             </div>
           </Form.Item>
-          {type !== 'private' && oauthType === 'gitlab' && (
+          {type !== 'private' && (oauthType === 'gitlab' || identity) && (
             <Form.Item
               className={styles.clearConform}
               {...formItemLayout}
@@ -251,7 +277,7 @@ class CreateOAuthForm extends PureComponent {
                 />
               )}
               <div className={styles.conformDesc}>
-                {formatMessage({ id: 'enterpriseSetting.basicsSetting.serve.form.label.auto_create_user.desc' })}
+                {formatMessage({ id: identity ? (oauthType === 'feishu' ? 'identity.feishu.provision.help' : 'identity.auth0.provision.help') : 'enterpriseSetting.basicsSetting.serve.form.label.auto_create_user.desc' })}
               </div>
             </Form.Item>
           )}
