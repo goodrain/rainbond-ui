@@ -31,8 +31,8 @@ const LOKI_DATASOURCE = {
 };
 
 // 优化的日志项组件，使用React.memo避免不必要的重新渲染
-const LogItem = React.memo(({ item, index }) => (
-  <div style={{ 
+const LogItem = React.memo(({ item }) => (
+  <div title={`${item.formattedTime}\n${item.msg}`} style={{
     padding: '2px 8px', 
     backgroundColor: '#212121',
     color: '#fff',
@@ -42,22 +42,6 @@ const LogItem = React.memo(({ item, index }) => (
     wordBreak: 'break-word',
     whiteSpace: 'pre-wrap',
   }}>
-    <span style={{ 
-      color: '#666666',
-      marginRight: 12,
-      fontWeight: 'normal',
-      display: 'inline-block',
-      textAlign: 'right'
-    }}>
-      {index + 1}
-    </span>
-    <span style={{ 
-      color: '#666666',
-      marginRight: 12,
-      fontWeight: 'normal'
-    }}>
-      {item.formattedTime}
-    </span>
     <span style={{ color: '#FFF' }}>
       {item.msg}
     </span>
@@ -380,7 +364,7 @@ export default class HistoryLog extends PureComponent {
 
     // 生成文件内容
     const content = list.map(item => {
-      return `[${item.formattedTime}] ${item.msg}`;
+      return item.msg;
     }).join('\n');
 
     // 创建并下载文件
@@ -638,15 +622,15 @@ export default class HistoryLog extends PureComponent {
                         width: '100%'
                       }}
                     >
-                      {visibleItems.map((item, index) => (
-                        <LogItem key={item.id} item={item} index={visibleStartIndex + index} />
+                      {visibleItems.map(item => (
+                        <LogItem key={item.id} item={item} />
                       ))}
                     </div>
                   </div>
                 ) : (
                   // 正常渲染（数据量小时）
-                  visibleItems.map((item, index) => (
-                    <LogItem key={item.id} item={item} index={index} />
+                  visibleItems.map(item => (
+                    <LogItem key={item.id} item={item} />
                   ))
                 )}
               </div>
