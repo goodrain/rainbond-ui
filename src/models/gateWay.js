@@ -44,6 +44,7 @@ import {
     fetchGetServiceAddress,
     fetchGetTcpService,
     fetchEditTcpService,
+    configureTCPClientIP,
     fetchDeleteTcpService,
     getTeamGatewayData,
     getAutomaticIssuanceCertList,
@@ -384,6 +385,10 @@ export default {
             if (callback) {
                 callback(response)
             }
+        },
+        *configureTCPClientIP({ callback, payload, handleError }, { call }) {
+            const response = yield call(configureTCPClientIP, payload, handleError);
+            if (callback) callback(response);
         },
         *fetchDeleteTcpService({ callback, payload, handleError }, { call }) {
             const response = yield call(fetchDeleteTcpService, payload, handleError);

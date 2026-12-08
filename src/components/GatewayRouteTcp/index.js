@@ -13,6 +13,8 @@ import {
 } from 'antd';
 import { formatMessage } from '@/utils/intl';
 import RouteDrawerTcp from '../RouteDrawerTcp';
+import TCPClientIP, { TCPIngressNodes } from '../TCPClientIP';
+import { Popover } from 'antd';
 import globalUtil from '../../utils/global';
 import styles from './index.less';
 
@@ -264,7 +266,11 @@ export default class index extends Component {
                 title: formatMessage({ id: 'teamGateway.strategy.table.accessAddress' }),
                 dataIndex: 'address',
                 key: 'address',
-                render: (text, record) => (
+                render: (text, record) => record.externalTrafficPolicy === 'Local' || record.configuredExternalTrafficPolicy === 'Local' ? (
+                    <Popover trigger="click" title={formatMessage({ id: 'tcpClientIP.nodes' })} content={<TCPIngressNodes record={record} />}>
+                        <Button type="link">{formatMessage({ id: 'tcpClientIP.nodes' })}</Button>
+                    </Popover>
+                ) : (
                     <a href={`http://${outer_url}:${record.nodePort}`} target="_blank">
                         {outer_url}:{record.nodePort}
                     </a>
@@ -289,9 +295,13 @@ export default class index extends Component {
                 render: text => String(text || '').toLowerCase(),
             },
             {
+                title: formatMessage({ id: 'tcpClientIP.label' }),
+                key: 'clientIP',
+                render: (text, record) => <TCPClientIP record={record} editable={isEdit} appID={appID} showNodes={false} onSaved={this.getTableData} />,
+            },
+            {
                 title: formatMessage({ id: 'teamNewGateway.NewGateway.TCP.handle' }),
-                dataIndex: 'address',
-                key: 'address',
+                key: 'actions',
                 render: (text, record) => (
                     <span>
                         {/* {isEdit &&
@@ -326,6 +336,7 @@ export default class index extends Component {
         return (
             <div className={styles.gatewayContainer}>
                 <div className={styles.gatewayHeader}>
+                    <Button icon="reload" onClick={this.getTableData}>{formatMessage({ id: 'tcpClientIP.refresh' })}</Button>
                     {isCreate && (
                         <Button
                             icon="plus"
@@ -337,6 +348,7 @@ export default class index extends Component {
                     )}
                 </div>
                 <Table
+                    rowKey="name"
                     dataSource={dataSource}
                     columns={columns}
                     loading={tableLoading}

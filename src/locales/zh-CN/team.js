@@ -1175,4 +1175,27 @@ const CustomerFloat = {
   'CustomerFloat.wechat_desc': '联系客服获取支持!',
   'CustomerFloat.community_desc': '加入用户交流群!',
 }
-export default Object.assign({}, teamOverview, teamApply, teamAdd, teamGateway, teamPlugin, teamManage, teamOther, Vm, gatewayplugin, CustomerFloat);
+export default Object.assign({
+  'tcpClientIP.creationAddress': '保存后请查看接入节点，使用有就绪后端的节点地址。',
+  'tcpClientIP.label': "保留客户端 IP",
+  'tcpClientIP.enabled': "已开启",
+  'tcpClientIP.disabled': "未开启",
+  'tcpClientIP.settings': "访问设置",
+  'tcpClientIP.nodes': "查看接入节点",
+  'tcpClientIP.nodesUnavailable': "节点信息获取失败，请刷新后重试",
+  'tcpClientIP.noReadyNodes': "暂无就绪接入节点",
+  'tcpClientIP.externalAddress': "外部地址",
+  'tcpClientIP.internalAddress': "内网地址",
+  'tcpClientIP.nodeHint': "节点地址需从客户端网络可达。Pod 迁移后请刷新节点列表。",
+  'tcpClientIP.saved': "访问设置已保存",
+  'tcpClientIP.saveFailed': "保存失败，请刷新查看实际状态后重试",
+  'tcpClientIP.policyUnavailable': "无法读取已保存配置，请刷新后重试",
+  'tcpClientIP.unmanaged': "当前为手工配置，保存一次后由平台持久管理",
+  'tcpClientIP.pending': "配置已保存，尚未生效，请重新保存重试",
+  'tcpClientIP.mapping': "对外映射",
+  'tcpClientIP.save': "保存",
+  'tcpClientIP.cancel': "取消",
+  'tcpClientIP.vmDefault': "虚拟机默认保留客户端 IP，保持开启。",
+  'tcpClientIP.hint': "开启后，仅有就绪后端的节点接收连接。前置代理或负载均衡也需要保留来源 IP。",
+  'tcpClientIP.refresh': "刷新",
+}, teamOverview, teamApply, teamAdd, teamGateway, teamPlugin, teamManage, teamOther, Vm, gatewayplugin, CustomerFloat);
