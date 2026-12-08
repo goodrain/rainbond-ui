@@ -1656,7 +1656,6 @@ export default class Index extends PureComponent {
           showHorizontalScalingControls &&
           <Card
             style={{ marginTop: 16 }}
-            className={styles.clearCard}
             title={<FormattedMessage id='componentOverview.body.Expansion.flex' />}
             extra={
               automaticTelescopic && this.state.showBill &&
@@ -1740,7 +1739,6 @@ export default class Index extends PureComponent {
                     <div className={styles.automaTictelescopingContent}>
                       <Switch
                         disabled={notAllowScaling || horizontalScalingDisabled}
-                        className={styles.automaTictelescopingSwitch}
                         checked={automaticTelescopic}
                         onClick={() => {
                           this.onChangeAutomaticTelescopic();
@@ -1933,7 +1931,6 @@ export default class Index extends PureComponent {
         {
           horizontalScalingSupported &&
           <Card
-            className={styles.clearCard}
             style={{ marginTop: 16 }}
             title={<FormattedMessage id='componentOverview.body.Expansion.horizontal' />}
           >

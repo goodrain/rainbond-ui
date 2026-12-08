@@ -231,7 +231,7 @@ class PodDetail extends PureComponent {
               <div className={styles.infoLabel}>{t('resourceCenter.common.createdAt', '创建时间')}</div>
               <div className={styles.infoValue}>{formatBrowserLocalTime(summary.created_at)}</div>
               <div className={styles.infoLabel}>{t('resourceCenter.common.ports', '端口')}</div>
-              <div className={styles.infoValue}>{formatPorts((pod || {}).spec && pod.spec.containers)}</div>
+              <div className={`${styles.infoValue} rbd-mono`}>{formatPorts((pod || {}).spec && pod.spec.containers)}</div>
             </div>
           </Card>
           <Card bordered={false} className={styles.infoCard} title={<span className={styles.cardTitle}>{t('resourceCenter.detail.labels', '标签')}</span>}>
@@ -249,8 +249,8 @@ class PodDetail extends PureComponent {
   renderContainersTab() {
     const containers = (this.props.podDetail && this.props.podDetail.containers) || [];
     const columns = [
-      { title: t('resourceCenter.detail.containerName', '容器名称'), dataIndex: 'name', key: 'name' },
-      { title: t('resourceCenter.detail.image', '镜像'), dataIndex: 'image', key: 'image' },
+      { title: t('resourceCenter.detail.containerName', '容器名称'), dataIndex: 'name', key: 'name', render: value => <span className="rbd-mono">{value}</span> },
+      { title: t('resourceCenter.detail.image', '镜像'), dataIndex: 'image', key: 'image', render: value => <span className="rbd-mono">{value}</span> },
       { title: t('resourceCenter.detail.containerReady', '就绪'), dataIndex: 'ready', key: 'ready', width: 100, render: value => value ? t('platformResources.common.yes', '是') : t('platformResources.common.no', '否') },
       { title: t('resourceCenter.common.restarts', '重启次数'), dataIndex: 'restart_count', key: 'restart_count', width: 100 },
     ];

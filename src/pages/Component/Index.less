@@ -3,30 +3,8 @@
 
 .hiddeninput {
   :global {
-    .ant-input {
-      border: none !important;
-      background: none !important;
-      outline: none !important;
-      padding-left: 0 !important;
-
-      &:focus {
-        box-shadow: none !important;
-      }
-    }
-
-    input:-internal-autofill-selected {
-      background-color: #fff !important;
-    }
-
-    .ant-input-group-addon {
-      border: none !important;
-      background: none !important;
-    }
-
-    input:-webkit-autofill {
-      -webkit-text-fill-color: #333;
-      -webkit-box-shadow: 0 0 0px 1000px white inset !important;
-      outline: none;
+    .ant-input, .ant-input-group-addon {
+      background: var(--rbd-surface-0);
     }
 
     span {
@@ -39,38 +17,8 @@
   }
 }
 
-.InstancesCard {
-  :global {
-    .ant-card-head {
-      border: none !important;
-    }
-
-    .ant-card-head-title {
-      font-size: @rbd-sub-title-size;
-      color: @rbd-sub-title-color;
-      line-height: @rbd-sub-title-line-height;
-      font-weight: 500;
-    }
-
-    .ant-divider-horizontal {
-      margin: 0 !important;
-      background: #fff !important;
-    }
-
-    .ant-card-body {
-      padding: 0 !important;
-    }
-  }
-}
-
-.automaTictelescopingSwitch {
-  :global {
-    .ant-switch::after {
-      background: #c8c8c8 !important;
-      width: 20px !important;
-      height: 20px !important;
-    }
-  }
+.InstancesCard:global(.ant-card) > :global(.ant-card-body) {
+  padding: 0;
 }
 
 .errorDesc {
@@ -78,7 +26,7 @@
   height: 12px;
   line-height: 12px;
   font-size: 12px;
-  color: @rbd-error-status !important;
+  color: var(--rbd-error-text);
 }
 
 .errorDescBox {
@@ -87,16 +35,16 @@
   &>div:nth-of-type(2) {
     &>div:nth-of-type(1) {
       padding-left: 17%;
-      width: 45% !important;
+      width: 45%;
     }
 
     &>div:nth-of-type(2) {
       padding-left: 10%;
-      width: 45% !important;
+      width: 45%;
     }
 
     &>div:nth-of-type(3) {
-      width: 10% !important;
+      width: 10%;
     }
   }
 }
@@ -121,16 +69,16 @@
   &>div:nth-of-type(2) {
     &>div:nth-of-type(1) {
       padding-left: 18%;
-      width: 45% !important;
+      width: 45%;
     }
 
     &>div:nth-of-type(2) {
       padding-left: 12%;
-      width: 45% !important;
+      width: 45%;
     }
 
     &>div:nth-of-type(3) {
-      width: 10% !important;
+      width: 10%;
     }
   }
 }
@@ -185,29 +133,16 @@
   width: 100% !important;
 
   :global {
-    .ant-input-group-addon .ant-select .ant-select-selection {
-      border: 1px solid #e3e3e3;
-    }
-
-    .ant-form-item-label>label {
-      font-size: 14px;
-      font-family: PingFangSC-Regular, PingFang SC;
-      font-weight: 400;
-      color: rgba(22, 22, 22, 1) !important;
-      line-height: 20px;
-    }
-
     .ant-select-selection {
       text-align: center;
-      background: #f9fafc !important;
     }
 
     .ant-select-selection-selected-value {
-      width: 100% !important;
+      width: 100%;
     }
 
     .ant-form-item-label {
-      text-align: left !important;
+      text-align: left;
     }
   }
 }
@@ -223,12 +158,6 @@
 
 .clerBorder {
   margin-top: 16px;
-
-  :global {
-    .ant-card-head {
-      border: none !important;
-    }
-  }
 }
 
 .automaTictelescoping {
@@ -257,16 +186,16 @@
   &>div:nth-of-type(2) {
     &>div:nth-of-type(1) {
       padding-left: 16.5%;
-      width: 45% !important;
+      width: 45%;
     }
 
     &>div:nth-of-type(2) {
       padding-left: 9.5%;
-      width: 45% !important;
+      width: 45%;
     }
 
     &>div:nth-of-type(3) {
-      width: 10% !important;
+      width: 10%;
     }
   }
 
@@ -287,28 +216,8 @@
   }
 }
 
-.clearCard {
-  :global {
-    .ant-card-head {
-      border: none !important;
-    }
-  }
-}
-
-.horizontalExpansionRecordTable {
-  :global {
-    .ant-table-thead>tr>th {
-      text-align: center !important;
-      border-bottom: none !important;
-    }
-
-    .ant-table-tbody>tr>td {
-      border-bottom: none !important;
-      font-size: @rbd-content-size;
-      color: @rbd-content-color !important;
-      line-height: @rbd-content-line-height;
-    }
-  }
+.horizontalExpansionRecordTable :global(.ant-table-thead) > tr > th {
+  text-align: center;
 }
 
 .automaTictelescopingContent {
@@ -321,41 +230,6 @@
     width: 113px;
     height: 56px;
     border-radius: 3px;
-  }
-
-  :global {
-    .ant-switch {
-      min-width: 32px !important;
-      width: 32px !important;
-      height: 14px !important;
-      background: rgba(234, 234, 234, 1) !important;
-      border-radius: 7px !important;
-    }
-
-    .ant-switch::after {
-      box-shadow: none !important;
-      background: #c8c8c8 !important;
-      width: 20px !important;
-      height: 20px !important;
-      top: -5px !important;
-      left: -5px !important;
-    }
-
-    .ant-input-disabled {
-      background: #e9e9e9 !important;
-    }
-
-    .ant-switch-checked {
-      background-color: #a8f3b7 !important;
-    }
-
-    .ant-switch-checked::after {
-      left: 118% !important;
-      margin-left: -1px !important;
-      -webkit-transform: translateX(-100%) !important;
-      transform: translateX(-100%) !important;
-      background-color: @rbd-success-status !important;
-    }
   }
 }
 
@@ -382,48 +256,67 @@
   margin-left: 4px;
 }
 
-:global {
-  td a {
-    margin: 0 3px;
-  }
+.componentIdentity {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
+}
+
+.componentIdentityText { min-width: 0; }
+
+.componentHeading {
+  padding-block: 4px;
+}
+
+// PageHeader renders the tab strip immediately after its heading.
+.componentHeading + div:has(> :global(.ant-tabs)) {
+  margin-block: 12px 16px;
+}
+
+.componentActions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  row-gap: 8px;
 }
 
 .contentTitle {
-  font-size: @rbd-title-big-size;
-  color: @rbd-title-big-color;
-  line-height: @rbd-title-big-line-height;
-  font-weight: 500;
-  margin-bottom: 12px;
-  letter-spacing: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  color: var(--rbd-heading-color);
+  font-size: var(--rbd-title-size);
+  line-height: @rbd-title-line-height;
+  font-weight: 600;
+  overflow-wrap: anywhere;
 }
 
-.content_Box a {
-  font-size: 14px;
-  font-weight: 400 !important;
-  font-size: @rbd-content-size;
-  color: @rbd-content-color-secondary;
+.content_Box {
+  margin-top: 4px;
+  font-size: var(--rbd-content-size);
+  font-weight: 400;
   line-height: @rbd-content-line-height;
-  margin-bottom: 4px;
-}
 
-.content_Box a:hover {
-  color: @primary-color !important;
+  a { color: var(--rbd-text-color-secondary); }
+  a:hover, a:focus-visible { color: var(--rbd-primary-color); }
 }
 
 .logModal {
   :global {
     .ant-modal-close-x {
-      color: #fff;
+      color: var(--rbd-surface-0);
     }
 
     .ant-modal-header {
       background: #444;
-      color: #fff;
+      color: var(--rbd-surface-0);
       border-bottom: none;
     }
 
     .ant-modal-title {
-      color: #fff;
+      color: var(--rbd-surface-0);
     }
   }
 }
@@ -667,8 +560,8 @@
   background: linear-gradient(to right,
       #00D777 0,
       #00D777 10px,
-      #fff 10px,
-      #fff 100%) no-repeat;
+      var(--rbd-surface-0) 10px,
+      var(--rbd-surface-0) 100%) no-repeat;
   border-radius: 2px;
   border: 1px solid #eaeaea;
   font-size: @rbd-sub-title-size;
@@ -775,7 +668,7 @@
 
 // 横向三行布局卡片
 .basicCard {
-  background: linear-gradient(to right, #00D777 0px, #fff 60px, #fff 100%);
+  background: linear-gradient(to right, #00D777 0px, var(--rbd-surface-0) 60px, var(--rbd-surface-0) 100%);
   border-radius: 12px;
   border: 1px solid;
   border-color: #00D777;
@@ -896,7 +789,7 @@
   flex-direction: column;
   gap: 4px;
   padding-left: 16px;
-  border-left: 1px solid #f0f0f0;
+  border-left: 1px solid var(--rbd-border-subtle);
 }
 
 // 构建历史列表样式
@@ -911,31 +804,31 @@
   border: none;
   padding: 8px 16px 8px 20px;
   transition: box-shadow 0.3s ease;
-  border: 1px solid #e3e3e3;
+  border: 1px solid var(--rbd-border-default);
 }
 
 .historyCardSuccess {
   background: linear-gradient(to right,
       #00D777 0,
       #00D777 5px,
-      #fff 5px,
-      #fff  100%) no-repeat;
+      var(--rbd-surface-0) 5px,
+      var(--rbd-surface-0)  100%) no-repeat;
 }
 
 .historyCardFailure {
   background: linear-gradient(to right,
       #CD0200 0,
       #CD0200 5px,
-      #fff 5px,
-      #fff 100%) no-repeat;
+      var(--rbd-surface-0) 5px,
+      var(--rbd-surface-0) 100%) no-repeat;
 }
 
 .historyCardUnknown {
   background: linear-gradient(to right,
       #9d9d9d 0,
       #9d9d9d 5px,
-      #fff 5px,
-      #fff 100%) no-repeat;
+      var(--rbd-surface-0) 5px,
+      var(--rbd-surface-0) 100%) no-repeat;
 }
 
 .historyRow {
@@ -1019,7 +912,7 @@
   flex-wrap: wrap;
   gap: 8px 16px;
   padding-left: 16px;
-  border-left: 1px solid #f0f0f0;
+  border-left: 1px solid var(--rbd-border-subtle);
 }
 
 .historyInfoItem {
@@ -1050,32 +943,32 @@
   background: linear-gradient(to right,
       #00D777 0,
       #00D777 5px,
-      #fff 5px,
-      #fff 100%) no-repeat;
+      var(--rbd-surface-0) 5px,
+      var(--rbd-surface-0) 100%) no-repeat;
 }
 
 .logfailed {
   background: linear-gradient(to right,
       #CD0200 0,
       #CD0200 5px,
-      #fff 5px,
-      #fff 100%) no-repeat;
+      var(--rbd-surface-0) 5px,
+      var(--rbd-surface-0) 100%) no-repeat;
 }
 
 .logfored {
   background: linear-gradient(to right,
       #F69D4A 0,
       #F69D4A 5px,
-      #fff 5px,
-      #fff 100%) no-repeat;
+      var(--rbd-surface-0) 5px,
+      var(--rbd-surface-0) 100%) no-repeat;
 }
 
 .logcanceled {
   background: linear-gradient(to right,
       #9d9d9d 0,
       #9d9d9d 5px,
-      #fff 5px,
-      #fff 100%) no-repeat;
+      var(--rbd-surface-0) 5px,
+      var(--rbd-surface-0) 100%) no-repeat;
 }
 
 .loginfo {
@@ -1095,7 +988,7 @@
       height: 20px;
       line-height: 20px;
       text-align: center;
-      color: #fff;
+      color: var(--rbd-surface-0);
       border-radius: 50%;
       margin-right: 8px;
     }
@@ -1170,7 +1063,7 @@ font {
   overflow: visible;
   outline: 0;
   text-align: center;
-  color: #fff;
+  color: var(--rbd-surface-0);
   background-color: #d8d8d8;
   display: inline-block;
   padding: 0.7em 0.8rem;
@@ -1185,11 +1078,11 @@ font {
   font-size: 14px;
 
   .icon {
-    color: #fff;
+    color: var(--rbd-surface-0);
   }
 
   font {
-    color: #fff;
+    color: var(--rbd-surface-0);
   }
 }
 
@@ -1277,24 +1170,24 @@ font {
   background: linear-gradient(to right,
       #00D777 0,
       #00D777 10px,
-      #fff 10px,
-      #fff 100%) no-repeat;
+      var(--rbd-surface-0) 10px,
+      var(--rbd-surface-0) 100%) no-repeat;
 }
 
 .failed {
   background: linear-gradient(to right,
       #CD0200 0,
       #CD0200 10px,
-      #fff 10px,
-      #fff 100%) no-repeat;
+      var(--rbd-surface-0) 10px,
+      var(--rbd-surface-0) 100%) no-repeat;
 }
 
 .canceled {
   background: linear-gradient(to right,
       #9d9d9d 0,
       #9d9d9d 10px,
-      #fff 10px,
-      #fff 100%) no-repeat;
+      var(--rbd-surface-0) 10px,
+      var(--rbd-surface-0) 100%) no-repeat;
 }
 
 .rowLi {
@@ -1426,7 +1319,7 @@ font {
       width: 2em;
       height: 100%;
       background: linear-gradient(-90deg,
-          #fff 30%,
+          var(--rbd-surface-0) 30%,
           rgba(255, 255, 255, 0) 100%);
     }
 
@@ -1729,7 +1622,7 @@ font {
     top: 0;
     bottom: -10000px;
     width: 2px;
-    background: #e8e8e8;
+    background: var(--rbd-surface-2);
   }
 
   .logItemDate:before {
@@ -1740,15 +1633,15 @@ font {
     top: 13px;
     right: -24px;
     border-radius: 50%;
-    background: #e8e8e8;
-    border: 2px solid #fff;
-    box-shadow: 0 0 0 1px #e8e8e8;
+    background: var(--rbd-surface-2);
+    border: 2px solid var(--rbd-surface-0);
+    box-shadow: 0 0 0 1px var(--rbd-border-subtle);
     z-index: 9;
   }
 
   .logItemMain {
     overflow: hidden;
-    border: 1px solid #e8e8e8;
+    border: 1px solid var(--rbd-border-subtle);
     border-radius: 4px;
     padding: 10px 15px;
 
@@ -1861,7 +1754,7 @@ font {
     span.active {
       //background-color: @primary-color;
       background-color: #314659;
-      color: #fff;
+      color: var(--rbd-surface-0);
     }
 
     span:last-child {
@@ -1913,9 +1806,6 @@ font {
       line-height: 55px;
     }
 
-    .ant-card-head {
-      position: relative;
-    }
   }
 }
 
@@ -1931,14 +1821,6 @@ font {
 
 .offlineCard {
   :global {
-    .ant-tabs-ink-bar {
-      bottom: auto;
-    }
-
-    .ant-tabs-bar {
-      border-bottom: none;
-    }
-
     .ant-tabs-nav-container-scrolling {
       padding-left: 40px;
       padding-right: 40px;
@@ -2115,16 +1997,16 @@ font {
     &>div:nth-of-type(2) {
       &>div:nth-of-type(1) {
         padding-left: 18.5%;
-        width: 45% !important;
+        width: 45%;
       }
 
       &>div:nth-of-type(2) {
         padding-left: 11.5%;
-        width: 45% !important;
+        width: 45%;
       }
 
       &>div:nth-of-type(3) {
-        width: 10% !important;
+        width: 10%;
       }
     }
   }
@@ -2165,16 +2047,16 @@ font {
     &>div:nth-of-type(2) {
       &>div:nth-of-type(1) {
         padding-left: 19%;
-        width: 45% !important;
+        width: 45%;
       }
 
       &>div:nth-of-type(2) {
         padding-left: 12%;
-        width: 45% !important;
+        width: 45%;
       }
 
       &>div:nth-of-type(3) {
-        width: 10% !important;
+        width: 10%;
       }
     }
   }

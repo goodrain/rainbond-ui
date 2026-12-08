@@ -175,7 +175,7 @@ class Index extends PureComponent {
                     <li>
                       <span><FormattedMessage id='componentOverview.body.tab.overview.instance.node'/></span>
                       <Tooltip title={instanceInfo.node_ip}>
-                        <span>{instanceInfo.node_ip || '-'}</span>
+                        <span className="rbd-mono">{instanceInfo.node_ip || '-'}</span>
                       </Tooltip>
                     </li>
                     <li>
@@ -190,7 +190,7 @@ class Index extends PureComponent {
                     <li>
                       <span><FormattedMessage id='componentOverview.body.tab.overview.instance.ip'/></span>
                       <Tooltip title={instanceInfo.ip}>
-                        <span>{instanceInfo.ip || '-'}</span>
+                        <span className="rbd-mono">{instanceInfo.ip || '-'}</span>
                       </Tooltip>
                     </li>
 
@@ -214,7 +214,7 @@ class Index extends PureComponent {
                     </li>
                     <li>
                       <span><FormattedMessage id='componentOverview.body.tab.overview.instance.namespace'/></span>
-                      <span>{instanceInfo.namespace || ''}</span>
+                      <span className="rbd-mono">{instanceInfo.namespace || ''}</span>
                     </li>
                     {instanceInfo.status.reason && (
                       <li style={{ width: '100%' }}>
@@ -276,7 +276,7 @@ class Index extends PureComponent {
                         width: '40%',
                         render: image => (
                           <Tooltip title={image}>
-                            <span className={styles.wordText}>{image}</span>
+                            <span className={`${styles.wordText} rbd-mono`}>{image}</span>
                           </Tooltip>
                         )
                       },

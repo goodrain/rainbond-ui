@@ -20,7 +20,7 @@ assert.ok(
 );
 
 assert.ok(
-  /<Row>\s*<ResourceShow \/>\s*<\/Row>/m.test(source),
+  /<Row\b[^>]*>\s*<ResourceShow \/>\s*<\/Row>/m.test(source),
   'component monitor should render resource monitoring directly'
 );
 

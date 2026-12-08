@@ -20,7 +20,7 @@ const renderTagList = (values, className) => {
     return <span className={styles.resourceLinkMuted}>-</span>;
   }
   return list.map(value => (
-    <Tag key={value} className={`${styles.smallTag} ${className || styles.tagInfo}`}>{value}</Tag>
+    <Tag key={value} className={`${styles.smallTag} ${className || styles.tagInfo} rbd-mono`}>{value}</Tag>
   ));
 };
 
@@ -30,7 +30,7 @@ const renderServicePorts = (record) => {
     return <span className={styles.resourceLinkMuted}>-</span>;
   }
   return ports.map((port, index) => (
-    <Tag key={index} className={`${styles.smallTag} ${styles.tagPrimary}`}>{port.port}/{port.protocol || 'TCP'}</Tag>
+    <Tag key={index} className={`${styles.smallTag} ${styles.tagPrimary} rbd-mono`}>{port.port}/{port.protocol || 'TCP'}</Tag>
   ));
 };
 

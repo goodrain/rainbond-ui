@@ -124,6 +124,7 @@ class EditableCell extends React.Component {
               initialValue: record[dataIndex]
             })(
               <Input
+                className={restProps.className}
                 // disabled={!addVariable && dataIndex === 'attr_name'}
                 data-testid={
                   dataIndex === 'attr_name'
@@ -992,6 +993,7 @@ class EnvironmentVariable extends React.Component {
           form,
           addVariable,
           inputType: 'text',
+          className: ['attr_name', 'attr_value'].includes(col.dataIndex) ? 'rbd-mono' : undefined,
           dataIndex: col.dataIndex,
           title: col.title,
           autoQuery,

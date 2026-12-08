@@ -63,13 +63,13 @@ export default class PageHeader extends PureComponent {
               <div onClick={this.handleClose} className={styles.close} >
                 <Icon type="close" style={{ fontSize: 16 }} />
               </div>
-              <Row style={{ marginBottom: '4px' }}>
-                <Col span={12} style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-start', minHeight: 32 }}>
+              <Row className={styles.headerRow}>
+                <Col xs={24} md={12} style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-start', minHeight: 32 }}>
                   {titleSvg && <div className={styles.title_svg}>{titleSvg}</div>}
                   {title && <div className={styles.title_style}>{title}</div>}
                   {status && <AppState AppStatus={status} />}
                 </Col>
-                <Col span={12} style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end' }}>
+                <Col xs={24} md={12} style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end' }}>
                   {action && <div className={styles.action}>{action}</div>}
                 </Col>
               </Row>

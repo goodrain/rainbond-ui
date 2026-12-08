@@ -1,11 +1,6 @@
 @import '~antd/lib/style/themes/default.less';
 @import '../../utils/utils.less';
 
-:global {
-  td a {
-    margin: 0 3px;
-  }
-}
 .groupnote {
   margin-bottom: 0;
   color: #999999;
@@ -26,7 +21,7 @@
 .customGroup {
   :global {
     .ant-checkbox-wrapper-checked .ant-card-bordered {
-      border-color: #1890ff !important;
+      border-color: var(--rbd-primary-color);
     }
     .ant-form-item label {
       width: 100%;
@@ -47,12 +42,8 @@
   margin: 12px auto;
 }
 
-.ClearCard {
-  :global {
-    .ant-card-body {
-      padding: 0 !important;
-    }
-  }
+.ClearCard:global(.ant-card) > :global(.ant-card-body) {
+  padding: 0;
 }
 
 .pageHeaderContent {
@@ -300,7 +291,7 @@
     top: 0;
     bottom: -10000px;
     width: 2px;
-    background: #e8e8e8;
+    background: var(--rbd-surface-2);
   }
 
   .logItemDate:before {
@@ -311,15 +302,15 @@
     top: 13px;
     right: -24px;
     border-radius: 50%;
-    background: #e8e8e8;
-    border: 2px solid #fff;
-    box-shadow: 0 0 0 1px #e8e8e8;
+    background: var(--rbd-surface-2);
+    border: 2px solid var(--rbd-surface-0);
+    box-shadow: 0 0 0 1px var(--rbd-border-subtle);
     z-index: 9;
   }
 
   .logItemMain {
     overflow: hidden;
-    border: 1px solid #e8e8e8;
+    border: 1px solid var(--rbd-border-subtle);
     border-radius: 4px;
     padding: 10px 15px;
 
@@ -435,7 +426,7 @@
     span.active {
       //background-color: @primary-color;
       background-color: #314659;
-      color: #fff;
+      color: var(--rbd-surface-0);
     }
 
     span:last-child {
@@ -487,9 +478,6 @@
       line-height: 55px;
     }
 
-    .ant-card-head {
-      position: relative;
-    }
   }
 }
 
@@ -505,14 +493,6 @@
 
 .offlineCard {
   :global {
-    .ant-tabs-ink-bar {
-      bottom: auto;
-    }
-
-    .ant-tabs-bar {
-      border-bottom: none;
-    }
-
     .ant-tabs-nav-container-scrolling {
       padding-left: 40px;
       padding-right: 40px;

@@ -29,56 +29,24 @@
   line-height: 98px;
   text-align: center;
 }
-.tabsStyle{
-  margin: 10px 0px 0;
-  background: #fff;
-  height: 51px;
-  .tabs {
+.tabsStyle {
+  margin: 12px 0 16px;
+  min-width: 0;
 
-    overflow: visible !important;
-    :global{
-      .ant-tabs-nav-container {
-        height: 38px !important;
-      }
-      .ant-tabs-nav{
-        &>div:nth-of-type(1){
-          display: flex !important;
-        }
-      }
-      .ant-tabs-tab{
-        height: 38px !important;
-        background-color: #fff !important;
-        margin-right: 0px !important;
-        border-radius: 0 !important;
-        border: 1px solid #E2E2E2 !important;
-        border-left: none !important;
-        box-sizing: border-box;
-      }
-      .ant-tabs-tab:first-child{
-        border-left: 1px solid #E2E2E2 !important;
-      }
-      .ant-tabs-bar{
-        margin: 0;
-      }
-      .ant-tabs-nav-container{
-        overflow: visible !important;
-      }
-      .ant-tabs-tab-active{
-        color: @primary-color !important;
-        // background-color: #f9f9f9 !important;
-      }
-      .ant-tabs-nav-scroll{
-        overflow: visible !important;
-      }
-      .ant-tabs-nav-container-scrolling{
-        overflow: visible !important;
-      }
-    }
-  }
+  .tabs :global(.ant-tabs-bar) { margin: 0; }
 }
+
+.headerRow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  row-gap: 8px;
+  margin-bottom: 8px;
+}
+
 .pageHeader {
   // background-color: @rbd-background-color;
-  padding: 16px;
+  padding: 16px 20px;
   position: relative;
   .close {
     position: absolute;
@@ -107,17 +75,6 @@
     margin-bottom: 16px;
   }
 
-  .tabs {
-    margin: 0 0 -17px -8px;
-
-    :global {
-      .ant-tabs-bar {
-        border-bottom: @border-width-base @border-style-base @border-color-split;
-      }
-    }
-  }
-
-
   .title {
     font-size: @rbd-sub-title-size;
     line-height: @rbd-sub-title-line-height;
@@ -136,8 +93,12 @@
     align-items: center;
   }
   .action {
-    margin-left: 56px;
-    min-width: 266px;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    row-gap: 8px;
+    min-width: 0;
 
     :global {
       .ant-btn-group:not(:last-child),
@@ -153,9 +114,8 @@
 
   .content {
     font-size: @rbd-auxiliary-size;
-    color: @rbd-auxiliary-color-secondary !important;
+    color: var(--rbd-text-color-secondary);
     letter-spacing: 0;
-    line-height: 23px;
     line-height: @rbd-auxiliary-line-height;
   }
 

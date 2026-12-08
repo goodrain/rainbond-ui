@@ -959,7 +959,7 @@ export default class Index extends PureComponent {
                   {...formItemLayout}
                   label={<FormattedMessage id='componentOverview.body.Resource.name' />}
                 >
-                  {buildSource.image}
+                  <span className="rbd-mono">{buildSource.image}</span>
                 </FormItem>
                 <FormItem
                   style={{

@@ -15,7 +15,7 @@ const ast = parser.parse(source, {
   ]
 });
 
-function findStorageCard(node) {
+function findStorageCard(node, listName, storageType) {
   if (!node || typeof node !== 'object') {
     return null;
   }
@@ -28,8 +28,8 @@ function findStorageCard(node) {
   ) {
     const cardSource = source.slice(node.start, node.end);
     if (
-      cardSource.includes('dataSource={storgeListData}') &&
-      cardSource.includes('onClick={this.showAddStorgeConfig}')
+      cardSource.includes(`dataSource={${listName}}`) &&
+      cardSource.includes(`this.showAddStorgeConfig('${storageType}')`)
     ) {
       return node;
     }
@@ -37,7 +37,7 @@ function findStorageCard(node) {
 
   const values = Array.isArray(node) ? node : Object.values(node);
   for (const value of values) {
-    const match = findStorageCard(value);
+    const match = findStorageCard(value, listName, storageType);
     if (match) {
       return match;
     }
@@ -45,10 +45,11 @@ function findStorageCard(node) {
   return null;
 }
 
-assert.ok(
-  findStorageCard(ast),
-  'plugin management should render the configuration file and shared storage card'
-);
+const files = findStorageCard(ast, 'configFileListData', 'config-file');
+const volumes = findStorageCard(ast, 'persistentStorageListData', 'storage');
+assert.ok(files, 'the configuration-file card should pair its table and create action');
+assert.ok(volumes, 'the persistent-storage card should pair its table and create action');
+assert.notStrictEqual(files, volumes, 'configuration files and volumes have separate cards');
 
 assert.ok(
   source.includes('partitionPluginVersionConfig(data && data.list)') &&

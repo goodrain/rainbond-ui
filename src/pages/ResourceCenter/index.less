@@ -140,7 +140,7 @@
   background: transparent;
   cursor: pointer;
   appearance: none;
-  transition: all 0.2s ease;
+  transition: all var(--rbd-duration-fast) var(--rbd-ease-out);
 
   &:hover {
     border: none;
@@ -526,26 +526,8 @@
       min-width: 0;
     }
 
-    .ant-table {
-      border: 1px solid fade(@heading-color, 10%);
-      border-radius: 14px;
-    }
-
-    .ant-table-thead > tr > th {
-      padding: 14px 16px;
-      background: @rbd-background-color;
-      color: @heading-color;
-      border-bottom: 1px solid fade(@heading-color, 10%);
-      font-weight: 600;
-    }
-
     .ant-table-tbody > tr > td {
-      padding: 14px 16px;
       vertical-align: top;
-    }
-
-    .ant-table-tbody > tr:hover > td {
-      background: fade(@primary-color, 3%);
     }
 
     .ant-table-body {
@@ -855,6 +837,12 @@
   white-space: pre-wrap;
 }
 
+.yamlPanel :global(.CodeMirror),
+.yamlEditor :global(.CodeMirror),
+.yamlEditor :global(textarea.ant-input) {
+  font-family: var(--rbd-font-mono);
+}
+
 .yamlEditor {
   :global {
     textarea.ant-input {
@@ -963,7 +951,7 @@
   color: @text-color;
   font-size: @rbd-auxiliary-size;
   line-height: @rbd-auxiliary-line-height;
-  font-family: Menlo, Monaco, Consolas, monospace;
+  font-family: var(--rbd-font-mono);
 }
 
 .inlineCodePill {
@@ -974,7 +962,7 @@
   color: @text-color;
   font-size: @rbd-auxiliary-size;
   line-height: @rbd-auxiliary-line-height;
-  font-family: Menlo, Monaco, Consolas, monospace;
+  font-family: var(--rbd-font-mono);
 }
 
 .smallTag {
@@ -1095,7 +1083,7 @@
   line-height: @rbd-content-line-height;
   color: @text-color;
   border-right: 2px solid transparent;
-  transition: all 0.15s;
+  transition: all var(--rbd-duration-fast) var(--rbd-ease-out);
 }
 
 .modalRepoItemActive {
@@ -1163,7 +1151,7 @@
     fade(@primary-color, 8%) 0%,
     fade(@primary-color, 4%) 40%,
     transparent 80%);
-  transition: all 0.2s;
+  transition: all var(--rbd-duration-fast) var(--rbd-ease-out);
 }
 
 .modalSourceOptionActive {
@@ -1298,7 +1286,7 @@
 }
 
 .modalDarkEditor {
-  font-family: SFMono-Regular, Consolas, Liberation Mono, Menlo, monospace;
+  font-family: var(--rbd-font-mono);
   font-size: @rbd-content-size;
   line-height: @rbd-content-line-height;
   background: darken(@heading-color, 18%);

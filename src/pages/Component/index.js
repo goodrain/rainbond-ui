@@ -1206,11 +1206,11 @@ class Main extends PureComponent {
     const arch = appDetail.service && appDetail.service.arch
     return (
       <Fragment>
-        <div style={{ display: 'flex' }}>
+        <div className={styles.componentIdentity}>
           <div style={{ marginTop: '3px' }}>
             {globalUtil.fetchSvg('component')}
           </div>
-          <div style={{ marginLeft: '14px' }}>
+          <div className={styles.componentIdentityText}>
             <div className={styles.contentTitle}>
               {comName || '-'}
               {isEdit && (
@@ -1439,7 +1439,7 @@ class Main extends PureComponent {
     });
     const action = (
       status && status.status &&
-      <div>
+      <div className={styles.componentActions}>
         {isStart && !appStatusUtil.canStop(status) && (
           <Button
             disabled={!appStatusUtil.canStart(status)}
@@ -1755,6 +1755,7 @@ class Main extends PureComponent {
     return (
       <ResumeContext.Provider value={{ loadBuildState: this.loadDetail }}>
         <PageHeaderLayout
+          className={styles.componentHeading}
           breadcrumbList={breadcrumbList}
           action={action}
           title={this.renderTitle(componentName)}

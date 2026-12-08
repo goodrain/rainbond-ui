@@ -1,23 +1,4 @@
-.databaseBackupPage {
-  :global {
-    .ant-card-head {
-      min-height: 52px;
-      padding: 0 20px;
-    }
-
-    .ant-card-head-title {
-      padding: 14px 0;
-      color: @rbd-title-big-color;
-      font-size: @rbd-sub-title-size;
-      line-height: @rbd-sub-title-line-height;
-      font-weight: 600;
-    }
-
-    .ant-card-extra {
-      padding: 10px 0;
-    }
-  }
-}
+.databaseBackupPage { min-width: 0; }
 
 .backupPolicyActions,
 .backupEditActions,
@@ -45,15 +26,11 @@
     .ant-form-item-control {
       max-width: 560px;
     }
-
-    .ant-select {
-      width: auto;
-    }
   }
 }
 
-.backupRepoSelect {
-  width: 320px !important;
+.backupPolicyForm .backupRepoSelect {
+  width: 320px;
   max-width: 100%;
 }
 
@@ -69,8 +46,8 @@
   }
 }
 
-.backupTimeSelect {
-  width: 88px !important;
+.backupTimeSelector .backupTimeSelect {
+  width: 88px;
 }
 
 .backupRetentionControl {
@@ -124,7 +101,7 @@
 .repoManageModal {
   :global {
     .ant-modal-body {
-      background: #fff;
+      background: var(--rbd-surface-0);
       padding: 20px 24px 24px;
     }
   }
@@ -194,58 +171,19 @@
     padding: 0 6px;
     border-radius: 11px;
     background: @primary-color;
-    color: #fff;
+    color: var(--rbd-surface-0);
     font-size: @rbd-auxiliary-size;
     line-height: 22px;
     text-align: center;
   }
 }
 
-.repoManageTableShell {
-  overflow: hidden;
-  border: 1px solid @border-color-base;
-  border-radius: 8px;
-  background: #fff;
-}
+.repoManageTableShell { min-width: 0; }
 
 .repoManageTable {
   :global {
-    .ant-table {
-      color: @rbd-content-color;
-      border: 0;
-    }
-
-    .ant-table-content {
-      overflow: hidden;
-    }
-
     .ant-table-thead > tr > th {
-      padding: 12px 14px;
-      border-bottom: 1px solid fade(@border-color-base, 84%);
-      background: #f7f9fc;
-      color: @rbd-content-color;
-      font-size: @rbd-content-size;
-      font-weight: 600;
-      line-height: @rbd-content-line-height;
       white-space: nowrap;
-    }
-
-    .ant-table-tbody > tr > td {
-      padding: 12px 14px;
-      border-bottom: 1px solid fade(@border-color-base, 70%);
-      vertical-align: middle;
-    }
-
-    .ant-table-tbody > tr:hover:not(.ant-table-expanded-row) > td {
-      background: fade(@primary-color, 4%);
-    }
-
-    .ant-table-tbody > tr:last-child > td {
-      border-bottom: 0;
-    }
-
-    .ant-table-placeholder {
-      border-bottom: 0;
     }
 
     .ant-table-scroll table {
@@ -254,19 +192,6 @@
 
     .ant-table-body {
       overflow-x: auto !important;
-    }
-
-    .ant-table-body::-webkit-scrollbar {
-      height: 8px;
-    }
-
-    .ant-table-body::-webkit-scrollbar-thumb {
-      border-radius: 8px;
-      background: fade(@rbd-label-color, 55%);
-    }
-
-    .ant-table-body::-webkit-scrollbar-track {
-      background: fade(@rbd-background-color, 70%);
     }
 
     .ant-empty-normal {
@@ -314,6 +239,7 @@
 }
 
 .repoResourceName {
+  font-family: var(--rbd-font-mono);
   display: block;
   margin-top: 2px;
   color: @rbd-label-color;
@@ -332,7 +258,7 @@
   border-radius: 5px;
   background: #f8fafc;
   color: @rbd-content-color-secondary;
-  font-family: Menlo, Monaco, Consolas, "Courier New", monospace;
+  font-family: var(--rbd-font-mono);
   font-size: @rbd-auxiliary-size;
   line-height: 18px;
 }
@@ -351,8 +277,8 @@
   white-space: nowrap;
 }
 
-.repoDeleteButton {
-  color: @error-color !important;
+.repoActionGroup .repoDeleteButton:global(.ant-btn-link) {
+  color: var(--rbd-error-text);
 }
 
 .repoEditorForm {
@@ -363,9 +289,9 @@
   display: block;
 }
 
-.repoEditorItem {
+.repoEditorForm .repoEditorItem {
   width: 100%;
-  margin-bottom: 14px !important;
+  margin-bottom: 16px;
 
   :global {
     .ant-form-item-label {
@@ -389,11 +315,6 @@
       font-size: @rbd-auxiliary-size;
       line-height: 18px;
     }
-
-    .ant-input,
-    .ant-input-affix-wrapper .ant-input {
-      height: 34px;
-    }
   }
 }
 
@@ -406,9 +327,9 @@
       border-bottom: 0;
     }
 
-    .ant-collapse-header {
-      padding: 4px 24px 12px 0 !important;
-      color: @primary-color !important;
+    .ant-collapse-item > .ant-collapse-header {
+      padding: 4px 24px 12px 0;
+      color: var(--rbd-primary-color);
       font-size: @rbd-content-size;
       line-height: @rbd-content-line-height;
     }
@@ -439,7 +360,7 @@
     width: 100%;
   }
 
-  .backupRepoSelect,
+  .backupPolicyForm .backupRepoSelect,
   .repoManageActions :global(.ant-btn) {
     width: 100%;
   }
@@ -458,7 +379,7 @@
     max-width: none;
   }
 
-  .repoEditorItem {
+  .repoEditorForm .repoEditorItem {
     width: 100%;
   }
 }

@@ -1,11 +1,14 @@
 .contentTitle {
-  font-size: 16px;
+  font-size: var(--rbd-sub-title-size);
   line-height: 24px;
   font-weight: 600;
-  color: rgba(0, 0, 0, .65);
+  color: var(--rbd-heading-color);
   letter-spacing: 0;
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  overflow-wrap: anywhere;
 
   span {
     text-overflow: ellipsis;
