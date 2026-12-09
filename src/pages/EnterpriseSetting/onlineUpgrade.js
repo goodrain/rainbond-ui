@@ -6,6 +6,7 @@ import { formatMessage } from '@/utils/intl';
 import globalUtil from '../../utils/global';
 import { validUpgradeTargets, normalizeUpgradeSubmission, normalizeUpgradeStatus, isUpgradeComplete } from '../../utils/upgradeProtocol';
 import styles from './offlineUpgrade.less';
+import { expectedUpgradeRegions, matchesExpectedUpgradeRegions } from './onlineUpgradeRegions';
 
 const t = key => formatMessage({ id: `offlineUpgrade.online.${key}` });
 const messageOf = error => error?.response?.data?.msg_show || error?.message || t('unavailable');
@@ -43,8 +44,7 @@ export default class OnlineUpgrade extends PureComponent {
   saved = () => {
     try {
       const value = JSON.parse(window.localStorage.getItem(this.storageKey()) || 'null');
-      return validTargets(value?.targets) && Array.isArray(value?.regions) && value.regions.length
-        && value.regions.every(region => typeof region.region_name === 'string' && region.region_name)
+      return validTargets(value?.targets) && matchesExpectedUpgradeRegions(value?.expectedRegionNames, value?.regions)
         ? value : null;
     } catch (_) { return null; }
   };
@@ -114,17 +114,25 @@ export default class OnlineUpgrade extends PureComponent {
         }));
       }
       if (!this.current(generation)) return;
-      rollout = { version, targets, regions: clusters.map(region => ({ region_name: region.region_name, targets: { ...targets }, components: [] })), phase: 'unconfirmed' };
+      const expectedRegionNames = expectedUpgradeRegions(clusters);
+      if (!expectedRegionNames.length) throw new Error(t('noRegions'));
+      rollout = { version, targets, expectedRegionNames,
+        regions: expectedRegionNames.map(region_name => ({ region_name, targets: { ...targets }, components: [] })), phase: 'unconfirmed' };
       this.persist(rollout);
       this.setState({ rollout });
       const response = await this.request({ operation: 'start', targets });
       if (!this.current(generation)) return;
       const result = normalizeUpgradeSubmission(response, targets);
-      const regions = result.regions.length ? result.regions.map(region => ({ ...region, targets: { ...targets } })) : rollout.regions;
-      const accepted = result.success;
+      const completeRegionSet = matchesExpectedUpgradeRegions(expectedRegionNames, result.regions);
+      const regions = rollout.regions.map(region => {
+        const receipt = result.regions.find(item => item.region_name === region.region_name);
+        return receipt ? { ...receipt, region_name: region.region_name, targets: region.targets }
+          : { ...region, success: false, error: t('regionMismatch') };
+      });
+      const accepted = result.success && completeRegionSet;
       rollout = { ...rollout, regions, phase: accepted ? 'pending' : 'failed', submissionFailed: !accepted };
       this.persist(rollout);
-      this.setState({ rollout, loading: false, error: accepted ? '' : t('partialFailure') }, () => { if (accepted) this.poll(); });
+      this.setState({ rollout, loading: false, error: accepted ? '' : t(completeRegionSet ? 'partialFailure' : 'regionMismatch') }, () => { if (accepted) this.poll(); });
     } catch (error) {
       if (!this.current(generation)) return;
       // Preserve exact targets when the response is lost during API replacement.
@@ -137,17 +145,24 @@ export default class OnlineUpgrade extends PureComponent {
     clearTimeout(this.timer);
     const { rollout } = this.state;
     if (this.disposed || !rollout || rollout.phase === 'completed') return;
+    if (!matchesExpectedUpgradeRegions(rollout.expectedRegionNames, rollout.regions)) {
+      const failed = { ...rollout, phase: 'failed', submissionFailed: true };
+      this.persist(failed);
+      this.setState({ rollout: failed, loading: false, error: t('regionMismatch') });
+      return;
+    }
     const generation = this.generation;
     const sequence = this.pollSequence = (this.pollSequence || 0) + 1;
     try {
-      const regions = await Promise.all(rollout.regions.map(async region => {
+      const regions = await Promise.all(rollout.expectedRegionNames.map(async name => {
+        const region = rollout.regions.find(item => item.region_name === name);
         const response = await this.request({ operation: 'status', region: region.region_name, targets: region.targets || rollout.targets });
         const snapshot = normalizeUpgradeStatus(response, region.targets || rollout.targets);
         return { ...region, snapshot, components: snapshot.components, error: snapshot.error };
       }));
       if (!this.current(generation) || sequence !== this.pollSequence) return;
       const snapshots = regions.reduce((result, region) => ({ ...result, [region.region_name]: region.snapshot }), {});
-      const complete = isUpgradeComplete(regions.map(region => region.region_name), snapshots, rollout.targets);
+      const complete = isUpgradeComplete(rollout.expectedRegionNames, snapshots, rollout.targets);
       const failed = rollout.submissionFailed || regions.some(region => region.components.some(component => component.status === 'Failed'));
       const reconnecting = !failed && regions.some(region => !region.snapshot.success);
 

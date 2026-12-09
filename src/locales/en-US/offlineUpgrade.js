@@ -122,4 +122,5 @@ export default {
   "offlineUpgrade.online.refreshStatus": "Refresh upgrade status",
   "offlineUpgrade.online.targetHint": "These image targets are retained for status checks. Accepted means the request was accepted.",
   "offlineUpgrade.online.unconfirmed": "Upgrade acceptance is unconfirmed; inspect each cluster",
+  "offlineUpgrade.online.regionMismatch": "The acceptance receipt does not match the complete cluster list captured at submission. Verify every cluster before continuing.",
 };

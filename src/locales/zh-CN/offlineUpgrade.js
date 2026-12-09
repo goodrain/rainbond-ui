@@ -122,4 +122,5 @@ export default {
   "offlineUpgrade.online.refreshStatus": "刷新升级状态",
   "offlineUpgrade.online.targetHint": "保留本次目标镜像用于查询；Accepted 仅表示请求已接受。",
   "offlineUpgrade.online.unconfirmed": "升级提交结果尚未确认，请核实各集群组件状态",
+  "offlineUpgrade.online.regionMismatch": "升级回执与提交时的完整集群列表不一致，无法确认所有集群均已接受请求。请核实各集群结果。",
 };
