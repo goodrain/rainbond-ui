@@ -1,11 +1,7 @@
 @import "~antd/lib/style/themes/default.less";
 
-// 定义主题变量（从 config/theme.js）
-@primary-color: #195ca3;
-@rbd-background-color: #f0f5ff;
-
 .selectButton {
-    height: 50px;
+    height: 36px;
     display: flex;
     align-items: center;
     text-decoration: none;
@@ -16,34 +12,34 @@
 }
 
 .selectButtonName {
-    padding: 6px;
-    background: rgba(255, 255, 255, 0.15);
-    backdrop-filter: blur(10px);
-    border-radius: 10px;
-    color: @rbd-sub-title-color;
+    height: 32px;
+    padding: 0 8px;
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 7px;
+    color: @heading-color;
     display: inline-flex;
     align-items: center;
-    gap: 12px;
+    gap: 8px;
     overflow: hidden;
-    max-width: 280px;
-    line-height: 1.5;
+    max-width: 260px;
+    line-height: 1.4;
     cursor: pointer;
-    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    transition: background 0.16s ease, border-color 0.16s ease;
 
     &:hover {
-        background: rgba(255, 255, 255, 0.2);
-        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+        background: rgba(15, 23, 42, 0.045);
+        border-color: rgba(15, 23, 42, 0.06);
     }
 
     &:active {
-        transform: translateY(0);
+        background: rgba(15, 23, 42, 0.07);
     }
 }
 
 .selectButtonNameActive {
-    background: rgba(255, 255, 255, 0.25);
-    border-color: rgba(255, 255, 255, 0.35);
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    background: rgba(15, 23, 42, 0.05);
+    border-color: rgba(15, 23, 42, 0.09);
 }
 
 .selectButtonContent {
@@ -89,12 +85,12 @@
 
 .dropBox {
     width: 300px;
-    border: none;
-    border-radius: 12px;
+    border: 1px solid rgba(15, 23, 42, 0.08);
+    border-radius: 10px;
     background: #ffffff;
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12), 0 2px 8px rgba(0, 0, 0, 0.08);
+    box-shadow: 0 12px 32px rgba(15, 23, 42, 0.12), 0 2px 6px rgba(15, 23, 42, 0.04);
     overflow: hidden;
-    animation: dropdownFadeIn 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    animation: dropdownFadeIn 0.16s ease;
 }
 
 @keyframes dropdownFadeIn {

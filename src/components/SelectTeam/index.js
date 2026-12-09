@@ -8,6 +8,7 @@ import { FormattedMessage } from 'umi';
 import { formatMessage } from '@/utils/intl';
 import userUtil from '../../utils/user';
 import CreateTeam from '../CreateTeam';
+import ModernIcon from '../ModernIcon';
 import style from './index.less';
 const { getTeamRegions, normalizeList } = require('./teamRegionHelpers');
 
@@ -170,7 +171,10 @@ export default class SelectTeam extends PureComponent {
       currentRegion,
       currentUser,
       active,
-      changeTeam
+      changeTeam,
+      showRegion,
+      variant,
+      logo
     } = this.props;
     const { userTeamList, loading, showCreateTeam, visible } = this.state;
     const currentTeamLink = `/team/${currentTeam?.team_name}/region/${currentRegion?.team_region_name}/index`;
@@ -179,6 +183,8 @@ export default class SelectTeam extends PureComponent {
     const updatedCurrentTeam = userTeamList.find(team => team.team_name === currentTeam?.team_name);
     const currentUserTeam = userUtil.getTeamByTeamName(currentUser, currentTeam?.team_name);
     const displayTeamAlias = updatedCurrentTeam?.team_alias || currentUserTeam?.team_alias || currentTeam?.team_alias;
+    const displayRegionAlias =
+      currentRegion?.team_region_alias || currentRegion?.team_region_name || '';
     const items = this.getTeamRegionItems(userTeamList || []);
     const dropdown = (
       <div className={style.dropBox}>
@@ -188,7 +194,7 @@ export default class SelectTeam extends PureComponent {
             className={style.dropBoxSearchInputContrl}
             placeholder={formatMessage({ id: 'header.team.search' })}
             loading={loading}
-            prefix={<Icon type="search" className={style.searchIcon} />}
+            prefix={<ModernIcon name="search" size={14} className={style.searchIcon} />}
             allowClear
           />
         </div>
@@ -209,12 +215,12 @@ export default class SelectTeam extends PureComponent {
                         >
                           <div className={style.teamItemContent}>
                             <div className={style.teamItemIcon}>
-                              <Icon type="team" />
+                              <ModernIcon name="team" size={15} />
                             </div>
                             <div className={style.teamItemInfo}>
                               <div className={style.teamItemName}>{item.teamAlias}</div>
                               <div className={style.teamItemRegion}>
-                                <Icon type="cluster" className={style.clusterIcon} />
+                                <ModernIcon name="cluster" size={12} className={style.clusterIcon} />
                                 {item.regionAlias}
                               </div>
                             </div>
@@ -229,7 +235,7 @@ export default class SelectTeam extends PureComponent {
           ) : (
             !loading && (
               <div className={style.emptyState}>
-                <Icon type="inbox" className={style.emptyIcon} />
+                <ModernIcon name="inbox" size={28} className={style.emptyIcon} />
                 <p><FormattedMessage id="header.team.empty" defaultMessage="No teams found" /></p>
               </div>
             )
@@ -239,7 +245,7 @@ export default class SelectTeam extends PureComponent {
               className={style.dropBoxListCreate}
               onClick={this.showCreateTeam}
             >
-              <Icon type="plus" className={style.createIcon} />
+              <ModernIcon name="plus" size={14} className={style.createIcon} />
               <FormattedMessage id="header.team.create" />
             </div>
           )}
@@ -259,33 +265,66 @@ export default class SelectTeam extends PureComponent {
           placement="bottomLeft"
         >
           <div>
-            {active && (
-              <div className={style.selectButton}>
-                <div className={`${style.selectButtonName} ${visible ? style.selectButtonNameActive : ''}`}>
-                  <div className={style.selectButtonContent}>
-                    <div className={style.selectButtonTeam}>
-                      <Icon type="team" className={style.selectButtonTeamIcon} />
-                      <span className={style.selectButtonTeamText}>{displayTeamAlias}</span>
-                    </div>
+            {variant === 'sidebar' ? (
+              <div className={`${style.sidebarTrigger} ${visible ? style.sidebarTriggerActive : ''}`}>
+                <div className={style.sidebarAvatar}>
+                  <span>{(displayTeamAlias || 'T').trim().charAt(0).toUpperCase()}</span>
+                </div>
+                <div className={style.sidebarMeta}>
+                  <div className={style.sidebarTitleRow}>
+                    <span className={style.sidebarTitle}>{displayTeamAlias}</span>
+                    <ModernIcon
+                      name="chevron"
+                      size={14}
+                      className={`${style.sidebarChevron} ${visible ? style.sidebarChevronActive : ''}`}
+                    />
                   </div>
-                  <Icon
-                    className={`${style.selectButtonArray} ${visible ? style.selectButtonArrayActive : ''}`}
-                    type="caret-down"
-                  />
+                  <div className={style.sidebarSubtitle}>
+                    {displayRegionAlias || formatMessage({ id: 'menu.switcher.workspace', defaultMessage: '工作空间' })}
+                  </div>
                 </div>
               </div>
-            )}
-            {!active && (
-              <Link to={currentTeamLink} className={style.selectButton}>
-                <div className={style.selectButtonName}>
-                  <div className={style.selectButtonContent}>
-                    <div className={style.selectButtonTeam}>
-                      <Icon type="team" className={style.selectButtonTeamIcon} />
-                      <span className={style.selectButtonTeamText}>{displayTeamAlias}</span>
+            ) : (
+              <>
+                {active && (
+                  <div className={style.selectButton}>
+                    <div className={`${style.selectButtonName} ${visible ? style.selectButtonNameActive : ''}`}>
+                      <div className={style.selectButtonContent}>
+                        <div className={style.selectButtonTeam}>
+                          <ModernIcon name="team" size={14} className={style.selectButtonTeamIcon} />
+                          <span className={style.selectButtonTeamText}>{displayTeamAlias}</span>
+                        </div>
+                        {showRegion && displayRegionAlias && (
+                          <>
+                            <span className={style.selectButtonDivider}>·</span>
+                            <div className={style.selectButtonRegion}>
+                              <ModernIcon name="cluster" size={13} className={style.selectButtonRegionIcon} />
+                              <span className={style.selectButtonRegionText}>{displayRegionAlias}</span>
+                            </div>
+                          </>
+                        )}
+                      </div>
+                      <ModernIcon
+                        name="chevron"
+                        size={13}
+                        className={`${style.selectButtonArray} ${visible ? style.selectButtonArrayActive : ''}`}
+                      />
                     </div>
                   </div>
-                </div>
-              </Link>
+                )}
+                {!active && (
+                  <Link to={currentTeamLink} className={style.selectButton}>
+                    <div className={style.selectButtonName}>
+                      <div className={style.selectButtonContent}>
+                        <div className={style.selectButtonTeam}>
+                          <Icon type="team" className={style.selectButtonTeamIcon} />
+                          <span className={style.selectButtonTeamText}>{displayTeamAlias}</span>
+                        </div>
+                      </div>
+                    </div>
+                  </Link>
+                )}
+              </>
             )}
           </div>
         </Dropdown>

@@ -125,15 +125,25 @@ function menuData(teamName, regionName, appID, permissionsInfo, pluginList, curr
     });
   }
 
-  // ============ 第三组：插件 ============
-  if (pluginArr && pluginArr.length > 0) {
-    const pluginItems = pluginArr.map(item => ({
-      name: getApplicationPluginMenuName(item),
-      icon: getMenuSvg.getSvg('plugin'),
-      path: `team/${teamName}/region/${regionName}/apps/${appID}/plugins/${item.name}`,
-      authority: ['admin', 'user']
-    }));
+  // ============ 第三组：插件与应用扩展 ============
+  const enterpriseId = currentUser && currentUser.enterprise_id;
+  const pluginItems = pluginArr.map(item => ({
+    name: getApplicationPluginMenuName(item),
+    icon: getMenuSvg.getSvg('plugin'),
+    path: `team/${teamName}/region/${regionName}/apps/${appID}/plugins/${item.name}`,
+    authority: ['admin', 'user']
+  }));
 
+  if (enterpriseId) {
+    pluginItems.push({
+      name: formatMessage({ id: 'menu.enterprise.extension' }),
+      icon: getMenuSvg.getSvg('extension'),
+      path: `enterprise/${enterpriseId}/extension`,
+      authority: ['admin', 'user']
+    });
+  }
+
+  if (pluginItems.length > 0) {
     menuGroups.push({
       groupKey: 'plugins',
       groupName: formatMessage({ id: 'menu.group.plugins', defaultMessage: '插件' }),

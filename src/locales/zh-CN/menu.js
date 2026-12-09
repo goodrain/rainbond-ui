@@ -3,7 +3,7 @@ const enterpriseMenu = {
   'menu.enterprise.dashboard': '平台总览',
   'menu.enterprise.share': '应用市场',
   'menu.enterprise.team': '项目/团队',
-  'menu.enterprise.cluster': '集群管理',
+  'menu.enterprise.cluster': '服务器与集群',
   'menu.enterprise.user': '用户管理',
   'menu.enterprise.monitoring': '监控中心',
   'menu.enterprise.audit': '审计',
@@ -56,9 +56,9 @@ const appMenu = {
   'menu.app.version': '应用版本',
   'menu.app.publish': '应用模板',
   'menu.app.backup': '应用备份',
-  'menu.app.gateway': '应用网关',
+  'menu.app.gateway': '域名与访问',
   'menu.app.gatewayMonitoring.applicationTraffic': '流量分析',
-  'menu.app.configgroups': '应用配置',
+  'menu.app.configgroups': '配置与变量',
   'menu.app.upgrade': '应用升级',
   'menu.app.dynamic': '应用动态',
   'menu.app.k8s': 'K8s 资源',
@@ -103,7 +103,21 @@ const CustomFooter = {
   'GlobalHeader.agent.config.missing.content': '当前企业已安装 AI 助手插件，但尚未配置接口密钥。请先完成 AI 助手配置后再使用。',
   'GlobalHeader.agent.config.missing.contact_admin': '当前企业已安装 AI 助手插件，但尚未配置接口密钥，请联系企业管理员完成配置。',
   'GlobalHeader.agent.config.missing.ok': '去配置',
-  'GlobalHeader.agent.config.load_error': 'AI 助手配置获取失败，请稍后重试。'
+  'GlobalHeader.agent.config.load_error': 'AI 助手配置获取失败，请稍后重试。',
+  'menu.sidebar.platformSettings': '平台设置',
+  'menu.sidebar.backToWorkspace': '返回工作空间',
+  'menu.sidebar.backToTeam': '返回团队',
+  'menu.sidebar.overview': '资源概览',
+  'menu.sidebar.members': '成员管理',
+  'menu.sidebar.settings': '设置',
+  'menu.sidebar.teamSettingsTip': '当前团队设置',
+  'menu.settings.group.team': '当前团队',
+  'menu.settings.group.platform': '平台管理',
+  'menu.settings.group.platformPlugins': '平台插件',
+  'menu.workspace.group.apps': '工作空间',
+  'menu.workspace.group.plugins': '插件',
+  'menu.workspace.group.infrastructure': '基础设施',
+  'menu.team.workbench': '首页'
 }
 
 

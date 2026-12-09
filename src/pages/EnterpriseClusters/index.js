@@ -7,10 +7,15 @@ import NewbieGuiding from '@/components/NewbieGuiding';
 import {
   Alert,
   Button,
+  Empty,
   Icon,
   Modal,
   notification,
+  Progress,
+  Radio,
+  Spin,
   Table,
+  Tag,
   Tooltip,
   Menu,
   Dropdown
@@ -27,6 +32,7 @@ import userUtil from '../../utils/user';
 import { FormattedMessage } from 'umi';
 import { formatMessage } from '@/utils/intl';
 import pageheaderSvg from '@/utils/pageHeaderSvg';
+import ModernIcon from '../../components/ModernIcon';
 import cloud from '../../utils/cloud';
 import styles from "./index.less"
 
@@ -64,6 +70,7 @@ export default class EnterpriseClusters extends PureComponent {
       licenseInfo: null,
       isNeedAuthz: false,
       tableViewportWidth: 0,
+      viewMode: 'card'
     };
     this.tableContainerNode = null;
     this.tableResizeObserver = null;
@@ -410,6 +417,227 @@ export default class EnterpriseClusters extends PureComponent {
       jumpSwitch: true
     })
   }
+  getClusterStatusMeta = data => {
+    const states = {
+      '0': ['starting', 'edit'],
+      '1': ['running', 'run'],
+      '2': ['closed', 'down'],
+      '3': ['warning', 'maintain'],
+      '5': ['abnormal', 'abnormal']
+    };
+    const [status, label] = data && data.health_status === 'failure'
+      ? ['error', 'err']
+      : states[data && data.status] || ['warning', 'unknown'];
+    return { status, label };
+  };
+
+  getUsagePercent = (used, total) => {
+    const u = Number(used);
+    const t = Number(total);
+    if (!t || Number.isNaN(u) || Number.isNaN(t) || t <= 0) {
+      return 0;
+    }
+    return Math.min(100, Math.max(0, Math.round((u / t) * 100)));
+  };
+
+  getProgressStrokeColor = percent => {
+    if (percent >= 90) return '#FC481B';
+    if (percent >= 75) return '#FF8D3C';
+    return '#155aef';
+  };
+
+  getProviderLabel = provider => {
+    switch (provider) {
+      case 'ack':
+        return 'ACK';
+      case 'rke':
+        return formatMessage({ id: 'enterpriseColony.table.rke', defaultMessage: '主机自建' });
+      case 'tke':
+        return 'TKE';
+      case 'helm':
+        return formatMessage({ id: 'enterpriseColony.table.helm', defaultMessage: 'Helm 对接' });
+      default:
+        return formatMessage({ id: 'enterpriseColony.table.other', defaultMessage: '直接对接' });
+    }
+  };
+
+  renderClusterCards = () => {
+    const {
+      dispatch,
+      clusterLoading,
+      match: {
+        params: { eid }
+      }
+    } = this.props;
+    const { clusters } = this.state;
+    const list = Array.isArray(clusters) ? clusters : [];
+
+    if (clusterLoading && list.length === 0) {
+      return (
+        <div className={styles.emptyWrap}>
+          <Spin />
+        </div>
+      );
+    }
+
+    if (list.length === 0) {
+      return (
+        <div className={styles.emptyWrap}>
+          <Empty description="暂无已接入的服务器或集群，点击右上角「添加集群」快速接入" />
+        </div>
+      );
+    }
+
+    const healthyCount = list.filter(
+      item => item.status === '1' && item.health_status !== 'failure'
+    ).length;
+    const totalCpu = list.reduce((sum, item) => sum + (Number(item.total_cpu) || 0), 0);
+    const usedCpu = list.reduce((sum, item) => sum + (Number(item.used_cpu) || 0), 0);
+    const totalMem = list.reduce((sum, item) => sum + (Number(item.total_memory) || 0), 0);
+    const usedMem = list.reduce((sum, item) => sum + (Number(item.used_memory) || 0), 0);
+
+    return (
+      <div>
+        <div className={styles.summaryStrip}>
+          <div className={styles.summaryItem}>
+            <div className={styles.summaryLabel}>运行状态</div>
+            <div className={styles.summaryValue}>
+              {healthyCount} / {list.length}
+            </div>
+            <div className={styles.summarySub}>健康运行中的集群数</div>
+          </div>
+          <div className={styles.summaryItem}>
+            <div className={styles.summaryLabel}>CPU 总使用量</div>
+            <div className={styles.summaryValue}>
+              {usedCpu.toFixed(1)} / {totalCpu.toFixed(1)} Core
+            </div>
+            <div className={styles.summarySub}>
+              整体使用率 {this.getUsagePercent(usedCpu, totalCpu)}%
+            </div>
+          </div>
+          <div className={styles.summaryItem}>
+            <div className={styles.summaryLabel}>内存总使用量</div>
+            <div className={styles.summaryValue}>
+              {this.handlUnit(usedMem)} / {this.handlUnit(totalMem)}
+            </div>
+            <div className={styles.summarySub}>
+              整体使用率 {this.getUsagePercent(usedMem, totalMem)}%
+            </div>
+          </div>
+        </div>
+
+        <div className={styles.clusterGrid}>
+          {list.map(item => {
+            const { status, label } = this.getClusterStatusMeta(item);
+            const cpuPercent = this.getUsagePercent(item.used_cpu, item.total_cpu);
+            const memPercent = this.getUsagePercent(item.used_memory, item.total_memory);
+            return (
+              <div
+                key={item.region_id || item.region_name}
+                className={styles.clusterCard}
+                onClick={() =>
+                  dispatch(routerRedux.push(`/enterprise/${eid}/clusters/ClustersMGT/${item.region_id}`))
+                }
+              >
+                <div className={styles.clusterCardHeader}>
+                  <div className={styles.clusterTitleGroup}>
+                    <div className={styles.clusterTitleRow}>
+                      <span className={styles.clusterName}>{item.region_alias || item.region_name}</span>
+                      <ModernStatusPill status={status}>
+                        <FormattedMessage id={`enterpriseColony.table.state.${label}`} />
+                      </ModernStatusPill>
+                    </div>
+                    <div className={styles.clusterMeta}>
+                      <span>ID: {item.region_name}</span>
+                      <Tag style={{ marginRight: 0 }}>{this.getProviderLabel(item.provider)}</Tag>
+                    </div>
+                  </div>
+                  <div
+                    className={styles.clusterActions}
+                    onClick={e => e.stopPropagation()}
+                  >
+                    <Tooltip title={formatMessage({ id: 'enterpriseColony.table.handle.edit' })}>
+                      <Button
+                        size="small"
+                        icon="setting"
+                        onClick={() => this.handleEdit(item)}
+                      />
+                    </Tooltip>
+                    {item.scope != 'default' && (
+                      <Tooltip title={formatMessage({ id: 'enterpriseColony.table.handle.delete' })}>
+                        <Button
+                          size="small"
+                          type="danger"
+                          ghost
+                          icon="delete"
+                          onClick={() => this.delUser(item, 'delete')}
+                        />
+                      </Tooltip>
+                    )}
+                  </div>
+                </div>
+
+                <div className={styles.metricRow}>
+                  <div className={styles.metricHeader}>
+                    <span className={styles.metricLabel}>CPU</span>
+                    <span>
+                      {item.used_cpu ?? '-'} / {item.total_cpu ?? '-'} Core ({cpuPercent}%)
+                    </span>
+                  </div>
+                  <Progress
+                    percent={cpuPercent}
+                    showInfo={false}
+                    size="small"
+                    strokeColor={this.getProgressStrokeColor(cpuPercent)}
+                  />
+                </div>
+
+                <div className={styles.metricRow}>
+                  <div className={styles.metricHeader}>
+                    <span className={styles.metricLabel}>内存</span>
+                    <span>
+                      {item.used_memory == null ? '-' : this.handlUnit(item.used_memory)} /{' '}
+                      {item.total_memory == null ? '-' : this.handlUnit(item.total_memory)} ({memPercent}%)
+                    </span>
+                  </div>
+                  <Progress
+                    percent={memPercent}
+                    showInfo={false}
+                    size="small"
+                    strokeColor={this.getProgressStrokeColor(memPercent)}
+                  />
+                </div>
+
+                <div className={styles.clusterCardFooter}>
+                  <span className={styles.clusterVersion}>
+                    版本：{item.rbd_version || '-'}
+                  </span>
+                  <div
+                    className={styles.clusterFooterBtns}
+                    onClick={e => e.stopPropagation()}
+                  >
+                    <Button
+                      size="small"
+                      type="primary"
+                      ghost
+                      onClick={() =>
+                        dispatch(
+                          routerRedux.push(`/enterprise/${eid}/clusters/ClustersMGT/${item.region_id}`)
+                        )
+                      }
+                    >
+                      节点与详情 <Icon type="right" />
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    );
+  };
+
   render() {
     const {
       delclusterLongin,
@@ -429,36 +657,13 @@ export default class EnterpriseClusters extends PureComponent {
       licenseInfo,
       clusterLoadings,
       isNeedAuthz,
-      tableViewportWidth
+      tableViewportWidth,
+      viewMode
     } = this.state;
     const region_nums = (licenseInfo && licenseInfo.cluster_limit) || 0;
     const isAdd = region_nums === -1 ? false : region_nums <= (clusters && clusters.length);
     const moreSvg = () => (
-      <svg
-        t="1581212425061"
-        viewBox="0 0 1024 1024"
-        version="1.1"
-        xmlns="http://www.w3.org/2000/svg"
-        p-id="1314"
-        width="32"
-        height="32"
-      >
-        <path
-          d="M512 192m-64 0a64 64 0 1 0 128 0 64 64 0 1 0-128 0Z"
-          p-id="1315"
-          fill="#999999"
-        />
-        <path
-          d="M512 512m-64 0a64 64 0 1 0 128 0 64 64 0 1 0-128 0Z"
-          p-id="1316"
-          fill="#999999"
-        />
-        <path
-          d="M512 832m-64 0a64 64 0 1 0 128 0 64 64 0 1 0-128 0Z"
-          p-id="1317"
-          fill="#999999"
-        />
-      </svg>
+      <ModernIcon name="ellipsisVertical" size={20} color="#999999" />
     );
     const columns = [
       {
@@ -649,41 +854,56 @@ export default class EnterpriseClusters extends PureComponent {
         content={<FormattedMessage id='enterpriseColony.PageHeaderLayout.content' />}
         titleSvg={pageheaderSvg.getPageHeaderSvg('clusters', 20)}
       >
-        {/* 第一行：按钮区域靠右 */}
-        <div style={{ textAlign: 'right', marginBottom: 16 }}>
-          <div
-            style={{
-              display: 'inline-block',
-              height: '40px',
-              width: '120px',
-              textAlign: 'center'
-            }}
-            onMouseLeave={() => {
-              this.handleIsAddClusters(false);
-            }}
-            onMouseEnter={() => {
-              this.handleIsAddClusters(isNeedAuthz && isAdd);
-            }}
-          >
-            <Tooltip
-              title={`当前集群数量达到授权的最大值（授权最大集群数），请联系好雨商务获取更多授权`}
-              visible={isAddClusters}
+        {/* 第一行：视图切换与操作按钮 */}
+        <div className={styles.toolbar}>
+          <div className={styles.toolbarLeft}>
+            <Radio.Group
+              value={viewMode}
+              onChange={e => this.setState({ viewMode: e.target.value })}
+              size="default"
             >
-              <Link to={`/enterprise/${eid}/addCluster`}>
-                <Button type="primary" disabled={isNeedAuthz && (isAdd || clusterLoadings)} icon="plus" >
-                  <FormattedMessage id='enterpriseColony.button.text' />
-                </Button>
-              </Link>
-            </Tooltip>
+              <Radio.Button value="card">
+                <Icon type="appstore" style={{ marginRight: 5 }} />
+                状态卡片
+              </Radio.Button>
+              <Radio.Button value="table">
+                <Icon type="bars" style={{ marginRight: 5 }} />
+                列表视图
+              </Radio.Button>
+            </Radio.Group>
           </div>
-          <Button
-            style={{ marginLeft: '22px' }}
-            onClick={() => {
-              this.loadClusters();
-            }}
-          >
-            <Icon type="reload" />
-          </Button>
+          <div className={styles.toolbarRight}>
+            <div
+              style={{
+                display: 'inline-block',
+                textAlign: 'center'
+              }}
+              onMouseLeave={() => {
+                this.handleIsAddClusters(false);
+              }}
+              onMouseEnter={() => {
+                this.handleIsAddClusters(isNeedAuthz && isAdd);
+              }}
+            >
+              <Tooltip
+                title={`当前集群数量达到授权的最大值（授权最大集群数），请联系好雨商务获取更多授权`}
+                visible={isAddClusters}
+              >
+                <Link to={`/enterprise/${eid}/addCluster`}>
+                  <Button type="primary" disabled={isNeedAuthz && (isAdd || clusterLoadings)} icon="plus" >
+                    <FormattedMessage id='enterpriseColony.button.text' />
+                  </Button>
+                </Link>
+              </Tooltip>
+            </div>
+            <Button
+              onClick={() => {
+                this.loadClusters();
+              }}
+            >
+              <Icon type="reload" />
+            </Button>
+          </div>
           {guideStep === 1 &&
             this.props.novices &&
             rainbondUtil.handleNewbie(this.props.novices, 'addCluster') &&
@@ -699,25 +919,30 @@ export default class EnterpriseClusters extends PureComponent {
               svgPosition: { right: '170px', marginTop: '-11px' }
             })}
         </div>
-        {/* 第二行：提示信息 */}
-        <Alert
-          style={{ marginBottom: '16px' }}
-          message={<FormattedMessage id='enterpriseColony.alert.message' />}
-        />
-        {/* 第三行：表格 */}
-        <div ref={this.setTableContainerNode}>
-          <Table
-            key={`enterprise-clusters-table-${tableViewportWidth}`}
-            rowKey={(record, index) => index}
-            loading={clusterLoading}
-            dataSource={clusters}
-            columns={columns}
-            pagination={false}
-            onRow={this.onClickRow}
-            rowClassName={styles.rowStyle}
-            scroll={{ x: 1040, y: 420 }}
-          />
-        </div>
+        {/* 第二行：状态卡片视图 / 传统列表视图 */}
+        {viewMode === 'card' ? (
+          this.renderClusterCards()
+        ) : (
+          <>
+            <Alert
+              style={{ marginBottom: '16px' }}
+              message={<FormattedMessage id='enterpriseColony.alert.message' />}
+            />
+            <div ref={this.setTableContainerNode}>
+              <Table
+                key={`enterprise-clusters-table-${tableViewportWidth}`}
+                rowKey={(record, index) => index}
+                loading={clusterLoading}
+                dataSource={clusters}
+                columns={columns}
+                pagination={false}
+                onRow={this.onClickRow}
+                rowClassName={styles.rowStyle}
+                scroll={{ x: 1040, y: 420 }}
+              />
+            </div>
+          </>
+        )}
         {/* 模态框 */}
         {delVisible && (
           <ConfirmModal

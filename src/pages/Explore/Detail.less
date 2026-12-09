@@ -1,14 +1,14 @@
 @import '~antd/lib/style/themes/default.less';
 
 .detailPage {
-  background: #f2f4f7;
-  min-height: 100vh;
+  background: var(--rbd-canvas-bg, #ffffff);
+  min-height: 100%;
   padding: 0 4%;
 }
 
-// 内容包裹区域 - 为固定的返回按钮留出空间
+// 内容包裹区域
 .detailWrapper {
-  padding-top: 60px;
+  padding-top: 8px;
 }
 
 // 页面加载状态居中
@@ -23,13 +23,11 @@
 .backBar {
   display: flex;
   align-items: center;
-  padding: 16px 4% 12px;
-  position: fixed;
-  top: 56px;
-  left: 0;
-  right: var(--agent-panel-width, 0px);
-  background: #f2f4f7;
-  z-index: 100;
+  padding: 16px 0 12px;
+  position: sticky;
+  top: 0;
+  background: var(--rbd-canvas-bg, #ffffff);
+  z-index: 90;
 }
 
 .backBtn {

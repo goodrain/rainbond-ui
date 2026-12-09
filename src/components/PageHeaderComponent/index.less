@@ -31,8 +31,9 @@
 }
 
 .pageHeader {
-  // background: @component-background;
-  padding: 16px 32px 0;
+  background: #ffffff;
+  border-bottom: 1px solid rgba(15, 23, 42, 0.08);
+  padding: 14px 24px 0;
 
   .detail {
     display: flex;
@@ -51,8 +52,8 @@
 
     :global {
       .ant-tabs-bar {
-        border-bottom: @border-width-base @border-style-base @border-color-split;
-        background:  @rbd-background-color !important;
+        border-bottom: 1px solid rgba(15, 23, 42, 0.08);
+        background: #ffffff !important;
       }
     }
   }
@@ -71,10 +72,10 @@
   }
 
   .title {
-    font-family: PingFangSC-Regular;
-    font-size: 20px;
-    color: #2b3844;
-    letter-spacing: 0;
+    font-size: @rbd-title-size;
+    font-weight: 600;
+    color: @heading-color;
+    letter-spacing: -0.01em;
   }
 
   .action {

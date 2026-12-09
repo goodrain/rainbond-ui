@@ -1,10 +1,12 @@
 /* eslint-disable consistent-return */
 /* eslint-disable react/react-in-jsx-scope */
+import React from 'react';
 import sendUsageLog from './usageLog';
 import { routerRedux } from 'dva/router';
 import moment from 'moment';
 import cookie from './cookie';
 import PublicColor from '../../config/theme';
+import ModernIcon from '../components/ModernIcon';
 import { formatMessage } from '@/utils/intl';
 import { FormattedMessage } from 'umi';
 import styles from './utils.less';
@@ -348,6 +350,115 @@ const global = {
   },
 
   fetchSvg(type, color, size) {
+    const lucideFetchSvgMap = {
+      cardViewSvg: 'apps',
+      tableViewSvg: 'table',
+      appIconSvg: 'apps',
+      statusSortSvg: 'arrowUpDown',
+      timeSortSvg: 'clock',
+      healthSvg: 'activity',
+      svgPersonal: 'user',
+      arrowSvg: 'chevron',
+      promptSvg: 'info',
+      ClickSvg: 'external',
+      InstallApp: 'market',
+      dockerSvg: 'container',
+      codeSvg: 'code',
+      uploadYaml: 'fileCode',
+      uploadJarWar: 'upload',
+      helmCmd: 'ship',
+      cloudMarket: 'cloud',
+      localMarket: 'folder',
+      uploads: 'upload',
+      amplifications: 'maximize',
+      passwordShow: 'eye',
+      passwordHidden: 'eyeOff',
+      application: 'apps',
+      component: 'component',
+      logs: 'logs',
+      appmarket: 'market',
+      appComponent: 'box',
+      third_party: 'puzzle',
+      runTime: 'clock',
+      distributionMemory: 'cpu',
+      useDisk: 'storage',
+      version: 'version',
+      warehouse: 'folder',
+      basicInfo: 'info',
+      branch: 'pipeline',
+      logState: 'logs',
+      createTime: 'clock',
+      currentVersion: 'tag',
+      upgrade: 'arrowUpCircle',
+      rollback: 'rotateCcw',
+      delete: 'trash',
+      success: 'checkCircle',
+      error: 'xCircle',
+      close: 'close',
+      teamViewTitle: 'overview',
+      teamViewHotsvg: 'flame',
+      teamAppActive: 'apps',
+      teamDefaultActive: 'apps',
+      teamViewResource: 'resources',
+      teamApp: 'apps',
+      teamComponent: 'component',
+      commit: 'messageSquare',
+      location_drawer_store: 'folder',
+      openSource_drawer_store: 'market',
+      helm_drawer_store: 'ship',
+      JarWar_svg: 'upload',
+      yaml_svg: 'fileCode',
+      helm_svg: 'ship',
+      third_party_svg: 'puzzle',
+      docker_svg: 'container',
+      codeDemo: 'code',
+      teamCode: 'code',
+      teamMarket: 'market',
+      teamImage: 'container',
+      teamUpload: 'upload',
+      teamDatabase: 'database',
+      command_drawer_store: 'terminal',
+      topology: 'workflow',
+      list: 'list',
+      gatewayMore: 'more',
+      soft: 'arrowUpDown',
+      transform: 'arrowRightLeft',
+      updateVersion: 'arrowUpCircle',
+      hostIcon: 'cluster',
+      omitIcon: 'more',
+      tip: 'info',
+      updateIcon: 'refresh',
+      pipeLine: 'pipeline',
+      gpu: 'cpu',
+      observation: 'gauge',
+      basics: 'extension',
+      alert: 'siren',
+      scan: 'scanSearch',
+      pipeline: 'pipeline',
+      security: 'shieldCheck',
+      gateway: 'gateway',
+      istio: 'network',
+      springCloud: 'cloud',
+      gray: 'split',
+      serviceSvg: 'component',
+      cloudSvg: 'cloud',
+      updataSvg: 'arrowUpCircle',
+      errorSvg: 'xCircle',
+      enterpriseInfoSvg: 'overview',
+      enterpriseDataSvg: 'pieChart',
+      clustersInfoSvg: 'cluster',
+      appErrorSvg: 'alertCircle',
+      authorizationSvg: 'keyRound',
+      editCodeSvg: 'edit',
+      switchSvg: 'arrowRightLeft',
+      bill: 'wallet'
+    };
+    const lucideName = lucideFetchSvgMap[type];
+    if (lucideName) {
+      const resolvedSize = size || 16;
+      const resolvedColor = color || undefined;
+      return <ModernIcon name={lucideName} size={resolvedSize} color={resolvedColor} />;
+    }
     const svgType = {
       cardViewSvg: (
         <svg

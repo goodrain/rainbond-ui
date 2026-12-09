@@ -11,8 +11,8 @@ assert.ok(
 );
 
 assert.ok(
-  /overviewItems\.push\(\{[\s\S]*name: aiEnginePlugin\.display_name \|\| aiEnginePlugin\.alias \|\| aiEnginePlugin\.name,[\s\S]*icon: getMenuSvg\.getSvg\('aiEngine'\),[\s\S]*path: `team\/\$\{teamName\}\/region\/\$\{regionName\}\/plugins\/\$\{aiEnginePlugin\.name\}`,[\s\S]*\}\);/.test(source),
-  'team menu should place the AI model entry in the overview group near K8S native resources'
+  /extensionItems\.push\(\{[\s\S]*name: aiEnginePlugin\.display_name \|\| aiEnginePlugin\.alias \|\| aiEnginePlugin\.name,[\s\S]*icon: getMenuSvg\.getSvg\('aiEngine'\),[\s\S]*path: `team\/\$\{teamName\}\/region\/\$\{regionName\}\/plugins\/\$\{aiEnginePlugin\.name\}`,[\s\S]*\}\);/.test(source),
+  'team menu should place the AI model entry in the extensions group'
 );
 
 assert.ok(

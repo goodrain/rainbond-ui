@@ -1,7 +1,7 @@
 @import '~antd/lib/style/themes/default.less';
 
 .content {
-  padding: 24px 0 0 0;
+  padding: 16px 0 0 0;
 }
 
 .mkContent {
@@ -13,8 +13,12 @@
 }
 
 .footer {
+  margin: 28px 0 16px;
+  padding: 0 16px;
   text-align: center;
-  padding: 16px 0;
+  background: none;
+  color: @rbd-label-color;
+  font-size: @rbd-auxiliary-size;
 }
 
 .customFooter {
@@ -26,34 +30,27 @@
 }
 
 .pageHeaderWrapper {
-  margin: 18px;
-  padding: 24px;
+  width: 100%;
+  max-width: 1360px;
+  margin: 0 auto;
+  padding: 24px 36px;
   box-sizing: border-box;
-  background-color: #fff;
-  box-shadow: @rbd-card-shadow;
-  border-radius: 12px;
+  background-color: transparent;
+  border: none;
+  box-shadow: none;
+  border-radius: 0;
 }
-
-.pageHeaderWrapper:hover {
-  box-shadow: @rbd-card-shadow-hover;
-}
-
 
 @media screen and (max-width: @screen-sm) {
+  .pageHeaderWrapper {
+    padding: 16px;
+  }
+
   .content {
-    margin: 24px 0 0;
+    margin: 16px 0 0;
   }
 
   .contents {
-    margin: 24px 0 0;
+    margin: 16px 0 0;
   }
-}
-
-.footer {
-  margin: 48px 0 24px;
-  padding: 0 16px;
-  text-align: center;
-  background: none;
-  color: rgba(0, 0, 0, .45);
-  font-size: 14px;
 }

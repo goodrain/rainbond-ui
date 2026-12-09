@@ -1,5 +1,50 @@
 @import "~antd/lib/style/themes/default.less";
 
+.inAppBreadcrumbBar {
+    display: flex;
+    align-items: center;
+    height: 44px;
+    flex-shrink: 0;
+    padding: 0 18px;
+    background: #ffffff;
+    border-bottom: 1px solid fade(@border-color-base, 65%);
+}
+
+.inTopHeaderBreadcrumb {
+    height: 100%;
+    padding: 0 4px;
+    background: transparent;
+    border-bottom: none;
+}
+
+.inAppBackLink {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 30px;
+    padding: 0 8px;
+    border-radius: 6px;
+    font-size: @rbd-content-size;
+    font-weight: 500;
+    color: @text-color-secondary;
+    text-decoration: none;
+    transition: background 0.15s ease, color 0.15s ease;
+
+    &:hover {
+        background: rgba(15, 23, 42, 0.045);
+        color: @heading-color;
+        text-decoration: none;
+    }
+}
+
+.inAppSlash {
+    padding: 0 4px;
+    font-size: @rbd-content-size;
+    font-weight: 500;
+    color: @rbd-label-color;
+    user-select: none;
+}
+
 .separator {
     position: relative;
     display: flex !important;

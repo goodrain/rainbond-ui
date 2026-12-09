@@ -312,6 +312,13 @@ export default [
         authority: ['admin', 'user'],
         // Routes: ['./src/layouts/TeamPermissions.js'],
         routes: [
+          // Desktop 启动台首页
+          {
+            path: '/team/:teamName/region/:regionName/workbench',
+            component: './TeamDashboard/Workbench',
+            name: 'teamWorkbench',
+            authority: ['admin', 'user']
+          },
           // 总览
           {
             path: '/team/:teamName/region/:regionName/index',

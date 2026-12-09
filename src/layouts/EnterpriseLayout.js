@@ -18,7 +18,17 @@ import { ContainerQuery } from 'react-container-query';
 import ReactDOM from "react-dom"
 import DocumentTitle from 'react-document-title';
 import logo from '../../public/logo-icon.png';
-import { getMenuData } from '../common/enterpriseMenu';
+import {
+  getMenuData,
+  getPlatformSettingsMenuData,
+  isSettingsSubTabRoute,
+  isWorkspaceEnterpriseRoute
+} from '../common/enterpriseMenu';
+import {
+  getMenuData as getTeamWorkspaceMenuData,
+  getPlatformSettingsSubTabs
+} from '../common/teamMenu';
+import SettingsSubTabs from './components/SettingsSubTabs';
 import AuthCompany from '../components/AuthCompany';
 import GlobalHeader from '../components/GlobalHeader';
 import GlobalRouter from '../components/GlobalRouter';
@@ -483,10 +493,95 @@ class EnterpriseLayout extends PureComponent {
       const { showMenu, key } = this.state;
       const currentHref = window.location.href;
       const showTransition = currentHref.includes('/addCluster') || currentHref.includes('/provider');
+      const fallbackTeam = currentUser?.teams?.[0];
+      const activeTeamName =
+        globalUtil.getCurrTeamName() || (fallbackTeam && fallbackTeam.team_name) || '';
+      const activeTeamObj =
+        (activeTeamName && userUtil.getTeamByTeamName(currentUser, activeTeamName)) ||
+        fallbackTeam;
+      const activeRegionName =
+        globalUtil.getCurrRegionName() ||
+        (activeTeamObj && activeTeamObj.region && activeTeamObj.region[0] && activeTeamObj.region[0].team_region_name) ||
+        '';
+      const activeRegionPlugins =
+        (activeRegionName && pluginList && pluginList[activeRegionName]) ||
+        this.props.teamPluginsList ||
+        [];
+      const menuOptions = {
+        eid,
+        currentUser,
+        platformPluginMap: pluginList,
+        clusterList,
+        rainbondInfo
+      };
+      // 核心原则：左侧主侧边栏始终存在；进入「设置」相关页面时在内容区左侧展示可展开/收起的二级 Tab 栏
+      const sidebarMenuData = getTeamWorkspaceMenuData(
+        activeTeamName,
+        activeRegionName,
+        activeTeamObj && activeTeamObj.tenant_actions,
+        activeRegionPlugins,
+        enterprise || enterpriseInfo,
+        menuOptions
+      );
+      const showSettingsSubTabs = isSettingsSubTabRoute(pathname);
+      const settingsSubTabs = showSettingsSubTabs
+        ? getPlatformSettingsSubTabs(
+            activeTeamName,
+            activeRegionName,
+            activeTeamObj && activeTeamObj.tenant_actions,
+            activeRegionPlugins,
+            enterprise || enterpriseInfo,
+            menuOptions
+          )
+        : [];
+
       return (
-        <Layout>
-          <Layout>
+        <Layout
+          style={{
+            flexDirection: 'row',
+            height: '100vh',
+            width: '100%',
+            overflow: 'hidden',
+            background: 'var(--rbd-shell-bg, #ffffff)'
+          }}
+        >
+          <GlobalRouter
+            key={key}
+            navMode="workspace"
+            logo={fetchLogo}
+            currentEnterprise={enterpriseInfo}
+            enterpriseList={enterpriseList}
+            title={
+              rainbondInfo &&
+              rainbondInfo.title &&
+              rainbondInfo.title.enable &&
+              rainbondInfo.title.value
+            }
+            currentUser={currentUser}
+            Authorized={Authorized}
+            menuData={sidebarMenuData}
+            showMenu={showMenu}
+            pathname={pathname}
+            location={location}
+            isMobile={this.state.isMobile}
+            collapsed={collapsed}
+            onCollapse={this.handleMenuCollapse}
+          />
+          <Layout
+            style={{
+              flexDirection: 'column',
+              flex: 1,
+              minWidth: 0,
+              minHeight: 0,
+              height: '100vh',
+              overflow: 'hidden',
+              background: 'var(--rbd-shell-bg, #ffffff)'
+            }}
+          >
             <GlobalHeader
+              variant="railway"
+              hideLogo
+              showBreadcrumb={false}
               eid={eid}
               logo={fetchLogo}
               isPubCloud={
@@ -503,65 +598,66 @@ class EnterpriseLayout extends PureComponent {
               pluginInitializationVersion={this.state.pluginInitializationVersion}
               pluginInitializationScope={this.pluginInitializationScope}
             />
-            <Layout style={{ flexDirection: 'row' }}>
-              <GlobalRouter
-                key={key}
-                currentEnterprise={enterpriseInfo}
-                enterpriseList={enterpriseList}
-                title={
-                  rainbondInfo &&
-                  rainbondInfo.title &&
-                  rainbondInfo.title.enable &&
-                  rainbondInfo.title.value
-                }
-                currentUser={currentUser}
-                Authorized={Authorized}
-                menuData={getMenuData(eid, currentUser, enterprise, pluginList, clusterList, rainbondInfo)}
-                showMenu={showMenu}
-                pathname={pathname}
-                location={location}
-                isMobile={this.state.isMobile}
-                collapsed={collapsed}
-                onCollapse={this.handleMenuCollapse}
-              />
-              <div style={{ width: showMenu ? collapsed ? 'calc( 100% - 56px)' : 'calc( 100% - 200px)' : '100%', }}>
-                <TransitionGroup
+            {showSettingsSubTabs ? (
+              <Content
+                key={eid}
+                className={`rbd-inset-canvas ${styles.bgc}`}
+                style={{
+                  display: 'flex',
+                  flexDirection: 'row',
+                  overflow: 'hidden'
+                }}
+              >
+                <SettingsSubTabs
+                  items={settingsSubTabs}
+                  pathname={pathname}
+                  onNavigate={targetPath => this.props.dispatch(routerRedux.push(targetPath))}
+                />
+                <div
                   style={{
-                    position: 'relative',
-                    height: 'calc(100vh - 56px)',
-                    overflow: 'hidden',
-                    width: "100%"
-                  }}>
-                  <CSSTransition
-                    timeout={700}
-                    classNames="page-zoom"
-                    unmountOnExit
+                    flex: 1,
+                    minWidth: 0,
+                    height: '100%',
+                    overflow: 'auto'
+                  }}
+                >
+                  <div
                     key={showTransition ? '' : this.props.location.pathname}
+                    className="rbd-page-fade-in"
+                    style={{ minHeight: '100%' }}
                   >
-                    <Content
-                      key={eid}
-                      style={{
-                        height: 'calc(100vh - 56px)',
-                        overflow: 'auto',
-                        width: '100%'
-                      }}
-                      className={styles.bgc}
+                    <Authorized
+                      logined
+                      authority={['admin', 'user']}
+                      noMatch={<Redirect to="/user/login" />}
                     >
-                      <div style={{ minHeight: 'calc(100vh - 56px)' }}>
-                        <Authorized
-                          logined
-                          authority={['admin', 'user']}
-                          noMatch={<Redirect to="/user/login" />}
-                        >
-                          {children}
-                          {showMenu && <CustomFooter />}
-                        </Authorized>
-                      </div>
-                    </Content>
-                  </CSSTransition>
-                </TransitionGroup>
-              </div>
-            </Layout>
+                      {children}
+                      {showMenu && <CustomFooter />}
+                    </Authorized>
+                  </div>
+                </div>
+              </Content>
+            ) : (
+              <Content
+                key={eid}
+                className={`rbd-inset-canvas ${styles.bgc}`}
+              >
+                <div
+                  key={showTransition ? '' : this.props.location.pathname}
+                  className="rbd-page-fade-in"
+                  style={{ minHeight: '100%' }}
+                >
+                  <Authorized
+                    logined
+                    authority={['admin', 'user']}
+                    noMatch={<Redirect to="/user/login" />}
+                  >
+                    {children}
+                    {showMenu && <CustomFooter />}
+                  </Authorized>
+                </div>
+              </Content>
+            )}
           </Layout>
         </Layout>
       );
@@ -599,7 +695,7 @@ class EnterpriseLayout extends PureComponent {
     );
   }
 }
-export default connect(({ user, global, index, loading, region }) => ({
+export default connect(({ user, global, index, loading, region, teamControl }) => ({
   currentUser: user.currentUser,
   notifyCount: user.notifyCount,
   collapsed: global.collapsed,
@@ -617,5 +713,6 @@ export default connect(({ user, global, index, loading, region }) => ({
   overviewInfo: index.overviewInfo,
   nouse: global.nouse,
   enterprise: global.enterprise,
-  terminalStatus: region.terminal_status
+  terminalStatus: region.terminal_status,
+  teamPluginsList: teamControl && teamControl.pluginsList
 }))(EnterpriseLayout);

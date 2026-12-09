@@ -6,13 +6,14 @@
 
 .container {
   width: 100%;
-  height: calc(100vh - 62px);
+  height: calc(100vh - var(--rbd-header-height, 48px) - var(--rbd-app-tabs-height, 0px));
   overflow: hidden;
   position: relative;
-  background-image: radial-gradient(rgba(12, 12, 12, 0.1) 1.5px, transparent 0);
-  background-size: 30px 30px;
-  background-position: -5px -5px;
-  padding: 18px;
+  background-color: #fbfcfd;
+  background-image: radial-gradient(rgba(15, 23, 42, 0.085) 1px, transparent 0);
+  background-size: 20px 20px;
+  background-position: 0 0;
+  padding: 16px 20px;
   transition: width @transition-duration @transition-timing;
 
   &.collapsed {

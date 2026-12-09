@@ -1,12 +1,12 @@
 @import '~antd/lib/style/themes/default.less';
 
 .explorePage {
-  background: #f2f4f7;
-  min-height: 100vh;
+  background: var(--rbd-canvas-bg, #ffffff);
+  min-height: 100%;
 }
 
 .exploreContainer {
-  background: #f2f4f7;
+  background: var(--rbd-canvas-bg, #ffffff);
   border-radius: 8px;
   padding: 0 4%;
 }
@@ -17,12 +17,10 @@
   justify-content: space-between;
   align-items: center;
   padding: 16px 4% 12px;
-  position: fixed;
-  top: 56px;
-  left: 0;
-  right: var(--agent-panel-width, 0px);
-  background: #f2f4f7;
-  z-index: 100;
+  position: sticky;
+  top: 0;
+  background: var(--rbd-canvas-bg, #ffffff);
+  z-index: 90;
 }
 
 .tabSwitcherLeft {
@@ -522,13 +520,11 @@
 }
 
 .categoryListFixed {
-  position: fixed;
-  top: 117px;
-  left: 0;
-  right: var(--agent-panel-width, 0px);
-  z-index: 99;
-  background: #f2f4f7;
-  padding: 2px 4% 12px;
+  position: sticky;
+  top: 56px;
+  z-index: 89;
+  background: var(--rbd-canvas-bg, #ffffff);
+  padding: 4px 0 12px;
 }
 
 .categoryListPlaceholder {

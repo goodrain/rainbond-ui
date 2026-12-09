@@ -1,11 +1,94 @@
 @import "~antd/lib/style/themes/default.less";
 
+// 侧边栏顶部工作空间切换卡片（带圆形 Logo + 标题 + 副标题说明 + 轻量下拉箭头）
+.sidebarTrigger {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 6px 8px;
+    border-radius: 10px;
+    cursor: pointer;
+    transition: background 0.16s ease;
+
+    &:hover {
+        background: rgba(15, 23, 42, 0.045);
+    }
+}
+
+.sidebarTriggerActive {
+    background: rgba(15, 23, 42, 0.055);
+}
+
+.sidebarAvatar {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    overflow: hidden;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: @primary-color;
+    color: #ffffff;
+    font-size: 16px;
+    font-weight: 600;
+    letter-spacing: 0;
+}
+
+.sidebarMeta {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+}
+
+.sidebarTitleRow {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+}
+
+.sidebarTitle {
+    font-size: @rbd-sub-title-size;
+    line-height: 20px;
+    font-weight: 600;
+    color: @heading-color;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.sidebarChevron {
+    font-size: 11px;
+    color: @rbd-label-color;
+    flex-shrink: 0;
+    transition: transform 0.2s ease, color 0.16s ease;
+}
+
+.sidebarChevronActive {
+    transform: rotate(180deg);
+    color: @heading-color;
+}
+
+.sidebarSubtitle {
+    margin-top: 2px;
+    font-size: @rbd-auxiliary-size;
+    line-height: 16px;
+    font-weight: 400;
+    color: @rbd-label-color;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
 .selectButton {
-    height: 50px;
+    height: 36px;
     display: flex;
     align-items: center;
     text-decoration: none;
-
 
     &:hover {
         text-decoration: none;
@@ -13,34 +96,34 @@
 }
 
 .selectButtonName {
-    padding: 6px;
-    background: rgba(255, 255, 255, 0.1);
-    backdrop-filter: blur(10px);
-    border-radius: 10px;
-    color: @rbd-sub-title-color;
+    height: 32px;
+    padding: 0 8px;
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 7px;
+    color: @heading-color;
     display: inline-flex;
     align-items: center;
-    gap: 12px;
+    gap: 8px;
     overflow: hidden;
-    max-width: 320px;
-    line-height: 1.5;
+    max-width: 380px;
+    line-height: 1.4;
     cursor: pointer;
-    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    transition: background 0.16s ease, border-color 0.16s ease;
 
     &:hover {
-        background: rgba(255, 255, 255, 0.2);
-        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+        background: rgba(15, 23, 42, 0.045);
+        border-color: rgba(15, 23, 42, 0.06);
     }
 
     &:active {
-        transform: translateY(0);
+        background: rgba(15, 23, 42, 0.07);
     }
 }
 
 .selectButtonNameActive {
-    background: rgba(255, 255, 255, 0.25);
-    border-color: rgba(255, 255, 255, 0.35);
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    background: rgba(15, 23, 42, 0.05);
+    border-color: rgba(15, 23, 42, 0.09);
 }
 
 .selectButtonContent {
@@ -112,12 +195,12 @@
 
 .dropBox {
     width: 300px;
-    border: none;
-    border-radius: 12px;
+    border: 1px solid rgba(15, 23, 42, 0.08);
+    border-radius: 10px;
     background: #ffffff;
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12), 0 2px 8px rgba(0, 0, 0, 0.08);
+    box-shadow: 0 12px 32px rgba(15, 23, 42, 0.12), 0 2px 6px rgba(15, 23, 42, 0.04);
     overflow: hidden;
-    animation: dropdownFadeIn 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    animation: dropdownFadeIn 0.16s ease;
 }
 
 @keyframes dropdownFadeIn {

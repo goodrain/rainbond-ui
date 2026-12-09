@@ -6,7 +6,8 @@ import {
   Layout,
   Modal,
   notification,
-  Spin
+  Spin,
+  Tooltip
 } from 'antd';
 import { connect } from 'dva';
 import { setLocale, FormattedMessage } from 'umi';
@@ -1057,6 +1058,26 @@ class GlobalHeader extends PureComponent {
     });
   };
 
+  handleShellLogoClick = () => {
+    const { dispatch, currentUser } = this.props;
+    const teamName = globalUtil.getCurrTeamName() || currentUser?.teams?.[0]?.team_name;
+    const regionName =
+      globalUtil.getCurrRegionName() ||
+      currentUser?.teams?.[0]?.region?.[0]?.team_region_name;
+    if (teamName && regionName) {
+      dispatch(routerRedux.push(`/team/${teamName}/region/${regionName}/index`));
+      return;
+    }
+    this.onLogoClick();
+  };
+
+  requestAgentOpen = () => {
+    this.props.dispatch({
+      type: 'agent/requestOpen',
+      payload: { source: 'global_header' }
+    });
+  };
+
   renderCommandTrigger = () => {
     const isMac = /mac|iphone|ipad/i.test(navigator.platform || navigator.userAgent || '');
     return (
@@ -1081,13 +1102,6 @@ class GlobalHeader extends PureComponent {
         </kbd>
       </button>
     );
-  };
-
-  requestAgentOpen = () => {
-    this.props.dispatch({
-      type: 'agent/requestOpen',
-      payload: { source: 'global_header' }
-    });
   };
 
   /**
@@ -1304,7 +1318,10 @@ class GlobalHeader extends PureComponent {
       logo,
       enterprise,
       agentVisible,
-      agentUpdate
+      agentUpdate,
+      variant = 'floating',
+      showBreadcrumb = false,
+      hideLogo = false
     } = this.props;
     const {
       language,
@@ -1313,7 +1330,7 @@ class GlobalHeader extends PureComponent {
       balance,
       balanceStatus,
       showChangePassword,
-      showProductDrawer,
+      showProductDrawer
     } = this.state;
     const { agentEntryGate } = this.props;
     const agentAccess = agentEntryGate && agentEntryGate.access;
@@ -1326,7 +1343,8 @@ class GlobalHeader extends PureComponent {
     }
 
     const portalSite = rainbondInfo?.portal_site;
-    const showFullLogo = !isTeamView || !collapsed;
+    const hasCustomHeader = Boolean(customHeader);
+    const showFullLogo = !hasCustomHeader;
     const showAppMarket = rainbondUtil.isShowAppMarket(rainbondInfo);
     const showAgentLauncher =
       isRainbondInfoAgentEnabled(rainbondInfo) &&
@@ -1347,6 +1365,110 @@ class GlobalHeader extends PureComponent {
       !showAgentEnterpriseBadge
     );
 
+    const modals = (
+      <>
+        {showChangePassword && (
+          <ChangePassword
+            onOk={this.handleChangePass}
+            onCancel={this.cancelChangePass}
+          />
+        )}
+
+        <ProductServiceDrawer
+          visible={showProductDrawer}
+          onClose={this.closeProductDrawer}
+        />
+
+
+      </>
+    );
+
+    // Railway 风格 48px 无底线极简一体顶栏：左上角单枚固定 Logo（仅拓扑图旁展示面包屑），右上角轻盈 AI 助手
+    if (variant !== 'classic') {
+      const hasBreadcrumbContent = Boolean(showBreadcrumb && customHeader);
+      const logoButton = (
+        <button
+          type="button"
+          className={styles.shellLogoBtn}
+          onClick={this.handleShellLogoClick}
+          aria-label={formatMessage({ id: 'menu.sidebar.backToTeam', defaultMessage: '返回团队' })}
+        >
+          <img src={fetchLogo} alt="logo" />
+        </button>
+      );
+
+      return (
+        <>
+          <header className={styles.railwayHeader}>
+            <div className={styles.railwayLeft}>
+              {!hideLogo && (
+                <div className={styles.shellLogoSlot}>
+                  {showBreadcrumb ? (
+                    <Tooltip
+                      title={formatMessage({ id: 'menu.sidebar.backToTeam', defaultMessage: '返回团队' })}
+                      placement="bottomLeft"
+                    >
+                      {logoButton}
+                    </Tooltip>
+                  ) : (
+                    logoButton
+                  )}
+                </div>
+              )}
+
+              {hasBreadcrumbContent && (
+                <div className={styles.railwayBreadcrumb}>
+                  {customHeader()}
+                </div>
+              )}
+            </div>
+
+            <div className={styles.railwayRight}>
+              {this.renderCommandTrigger()}
+
+              {showBill && balance != null && (
+                <div
+                  onClick={this.handleBalanceBill}
+                  className={styles.railwayBalance}
+                  style={{ color: balanceStatus !== 'NORMAL' ? '#e5484d' : undefined }}
+                >
+                  <span>{formatMessage({ id: 'GlobalHeader.balance' })}</span>
+                  <strong>¥{balance.toFixed(2)}</strong>
+                </div>
+              )}
+
+              {showAgentLauncher && (
+                <button
+                  type="button"
+                  className={`${styles.railwayAgentBtn} ${showAgentEnterpriseBadge ? styles.railwayAgentBtnRestricted : ''}`}
+                  onClick={this.requestAgentOpen}
+                >
+                  {showAgentEnterpriseBadge && (
+                    <span className={styles.agentEntryBadge}>企</span>
+                  )}
+                  {showAgentUpdateDot && (
+                    <span
+                      className={styles.agentEntryUpdateDot}
+                      title={formatMessage({
+                        id: 'GlobalHeader.agent.update.dot',
+                        defaultMessage: 'AI 助手有新版本可更新'
+                      })}
+                    />
+                  )}
+                  <span className={styles.railwayAgentIcon}>
+                    <ModernIcon name="agent" />
+                  </span>
+                  <span className={styles.railwayAgentText}>AI 助手</span>
+                </button>
+              )}
+            </div>
+          </header>
+          {modals}
+        </>
+      );
+    }
+
+    // 经典顶栏模式（组件详情页保持原样不变）
     return (
       <ScrollerX sm={900}>
         <Header className={styles.header}>
@@ -1360,7 +1482,7 @@ class GlobalHeader extends PureComponent {
               </div>
             )}
             <div
-              className={`${styles.logoWrapper} ${isTeamView && collapsed ? styles.logoCollapsed : ''} ${!isTeamView ? styles.logoEnterprise : ''}`}
+              className={`${styles.logoWrapper} ${hasCustomHeader ? styles.logoCompact : ''} ${!isTeamView ? styles.logoEnterprise : ''}`}
               onClick={this.onLogoClick}
             >
               <img src={fetchLogo} alt="logo" />
@@ -1371,11 +1493,6 @@ class GlobalHeader extends PureComponent {
               )}
             </div>
             {customHeader && customHeader()}
-          </div>
-
-          {/* 中间：视图切换器 */}
-          <div className={styles.center}>
-            {this.renderViewSwitcher()}
           </div>
 
           <div className={styles.right}>
@@ -1394,6 +1511,7 @@ class GlobalHeader extends PureComponent {
 
             <div className={styles.iconContainer}>
               {this.renderCommandTrigger()}
+
               {showBill && balance != null && (
                 <div
                   onClick={this.handleBalanceBill}
@@ -1448,17 +1566,7 @@ class GlobalHeader extends PureComponent {
             </div>
           </div>
 
-          {showChangePassword && (
-            <ChangePassword
-              onOk={this.handleChangePass}
-              onCancel={this.cancelChangePass}
-            />
-          )}
-
-          <ProductServiceDrawer
-            visible={showProductDrawer}
-            onClose={this.closeProductDrawer}
-          />
+          {modals}
         </Header>
       </ScrollerX>
     );

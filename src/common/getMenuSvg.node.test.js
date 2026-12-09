@@ -21,7 +21,7 @@ const agent = renderToStaticMarkup(getSvg('aiEngine', 16));
 assert.match(agent, /data-rbd-icon="agent"/);
 assert.match(agent, /width="16" height="16"/);
 assert.match(agent, /stroke="currentColor"/);
-assert.match(agent, /stroke-width="1.75"/);
+assert.match(agent, /stroke-width="1\.5"/);
 assert.match(agent, /vector-effect="non-scaling-stroke"/);
 assert.doesNotMatch(agent, /fill="(?!none")/);
 assert.equal(getSvg('custom-plugin-icon'), 'custom-plugin-icon');

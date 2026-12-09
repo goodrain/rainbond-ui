@@ -181,6 +181,38 @@ export default class EnterpriseSetting extends PureComponent {
       }
     };
 
+    const settingTabs = [
+      {
+        key: 'infrastructure',
+        label: <FormattedMessage id='enterpriseSetting.TabPane.basicsSetting' />
+      },
+      adminer && {
+        key: 'management',
+        label: <FormattedMessage id='enterpriseSetting.TabPane.enterpriseAdmin' />
+      },
+      showEnterprisePlugin && {
+        key: 'individuation',
+        label: <FormattedMessage id='enterpriseSetting.TabPane.individuation' />
+      },
+      showEnterprisePlugin && {
+        key: 'upload',
+        label: <FormattedMessage id='enterpriseSetting.TabPane.upload' />
+      },
+      showEnterprisePlugin && {
+        key: 'OverMark',
+        label: '超分比例'
+      },
+      {
+        key: 'updateversion',
+        label: <FormattedMessage id='enterpriseSetting.TabPane.updateVersion' />
+      }
+    ].filter(Boolean);
+
+    const activeIndex = Math.max(
+      0,
+      settingTabs.findIndex(item => item.key === activeKey)
+    );
+
     return (
       <PageHeaderLayout
         title={<FormattedMessage id='enterpriseSetting.PageHeaderLayout.title' />}
@@ -188,63 +220,50 @@ export default class EnterpriseSetting extends PureComponent {
         titleSvg={pageheaderSvg.getPageHeaderSvg("setting", 18)}
         isContent={true}
       >
-        <Tabs
-          onChange={this.onChange}
-          activeKey={activeKey}
-          type="card"
-          className={styles.tabBarStyle}
-        >
-          <TabPane
-            tab={<FormattedMessage id='enterpriseSetting.TabPane.basicsSetting' />}
-            key="infrastructure"
-          />
-          {adminer && (
-            <TabPane
-              tab={<FormattedMessage id='enterpriseSetting.TabPane.enterpriseAdmin' />}
-              key="management"
+        <div className={styles.settingsSplitLayout}>
+          <div className={styles.settingsMainPanel}>
+            <TransitionGroup
+              style={{
+                position: 'relative',
+                overflow: 'hidden',
+                minHeight: 400
+              }}
+            >
+              <CSSTransition
+                key={activeKey}
+                timeout={700}
+                classNames="page-zoom"
+                unmountOnExit
+              >
+                <div style={{ width: '100%' }}>
+                  {renderContent()}
+                </div>
+              </CSSTransition>
+            </TransitionGroup>
+          </div>
+
+          <div className={styles.settingsSliderRail} role="tablist" aria-orientation="vertical">
+            <div
+              className={styles.settingsSliderIndicator}
+              style={{ transform: `translateY(${activeIndex * 42}px)` }}
             />
-          )}
-          {showEnterprisePlugin && (
-            <TabPane
-              tab={<FormattedMessage id='enterpriseSetting.TabPane.individuation' />}
-              key="individuation"
-            />
-          )}
-          {showEnterprisePlugin && (
-            <TabPane
-              tab={<FormattedMessage id='enterpriseSetting.TabPane.upload' />}
-              key="upload"
-            />
-          )}
-          {showEnterprisePlugin && (
-            <TabPane
-              tab="超分比例"
-              key="OverMark"
-            />
-          )}
-          <TabPane
-            tab={<FormattedMessage id='enterpriseSetting.TabPane.updateVersion' />}
-            key="updateversion"
-          />
-        </Tabs>
-        <TransitionGroup
-          style={{
-            position: 'relative',
-            overflow: 'hidden',
-            minHeight: 400
-          }}
-        >
-          <CSSTransition
-            key={activeKey}
-            timeout={700}
-            classNames="page-zoom"
-            unmountOnExit
-          >
-            <div style={{ width: '100%' }}>
-              {renderContent()}
-            </div>
-          </CSSTransition>
-        </TransitionGroup>
+            {settingTabs.map(tab => {
+              const isActive = tab.key === activeKey;
+              return (
+                <button
+                  key={tab.key}
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  className={`${styles.settingsSliderItem} ${isActive ? styles.settingsSliderItemActive : ''}`}
+                  onClick={() => this.onChange(tab.key)}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
       </PageHeaderLayout>
     );
   }

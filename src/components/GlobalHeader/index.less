@@ -1,10 +1,8 @@
 @import "~antd/lib/style/themes/default.less";
 
 .header {
-  padding: 0 12px 0 0;
-  background: @rbd-background-color;
-  // background: var(--rbd-surface-0);
-
+  padding: 0 16px;
+  background: var(--rbd-surface-0);
   position: relative;
 }
 
@@ -41,21 +39,21 @@
 .logoWrapper {
   display: flex;
   align-items: center;
-  padding-left: 10px;
-  padding-right: 0px;
-  height: 56px;
-  margin-right: 40px;
+  padding-left: 4px;
+  padding-right: 4px;
+  height: 52px;
+  margin-right: 10px;
   cursor: pointer;
-  transition: all var(--rbd-duration-fast) var(--rbd-ease-out);
+  transition: opacity var(--rbd-duration-fast) var(--rbd-ease-out);
   white-space: nowrap;
   overflow: hidden;
 
   img {
-    width: 32px;
-    height: 32px;
+    width: 26px;
+    height: 26px;
     object-fit: contain;
     flex-shrink: 0;
-    transition: all var(--rbd-duration-fast) var(--rbd-ease-out);
+    transition: transform var(--rbd-duration-fast) var(--rbd-ease-out);
   }
 
   &:hover {
@@ -63,28 +61,31 @@
   }
 }
 
-.logoCollapsed {
-  padding-left: 12px;
-  padding-right: 10px;
-  margin-right: 0px;
+.logoCollapsed,
+.logoCompact {
+  padding-left: 4px;
+  padding-right: 4px;
+  margin-right: 2px;
 }
 
 // 企业视图下常驻显示时的样式
 .logoEnterprise {
-  padding-left: 10px;
+  padding-left: 4px;
 }
 
 .enterpriseName {
-  padding-top: 8px;
-  line-height: 56px;
-  margin-left: 4px;
-  font-size: 22px;
+  line-height: 1;
+  margin-left: 8px;
+  font-size: 16px;
   font-family: "Now", "Montserrat", sans-serif;
-  font-weight: bold;
-  color: var(--rbd-primary-color);
-  max-width: 160px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: @heading-color;
+  max-width: 150px;
+  overflow: hidden;
+  text-overflow: ellipsis;
   opacity: 1;
-  transition: all var(--rbd-duration-fast) var(--rbd-ease-out);
+  transition: opacity var(--rbd-duration-fast) var(--rbd-ease-out);
 }
 
 .select {
@@ -94,8 +95,8 @@
 
 .itemBox {
   float: left;
-  color: var(--rbd-heading-color);
-  line-height: 56px;
+  color: @heading-color;
+  line-height: 52px;
 }
 
 .item {
@@ -124,7 +125,7 @@
 
 .breadCrumb {
   width: 100%;
-  height: 56px;
+  height: 52px;
   display: flex;
   align-items: center;
 }
@@ -304,25 +305,22 @@ i.trigger {
     display: flex;
     align-items: center;
     cursor: pointer;
-    padding: 6px 12px;
-    transition: all var(--rbd-duration-fast) var(--rbd-ease-out);
-    backdrop-filter: blur(10px);
-    border-radius: 6px;
-    transition: all var(--rbd-duration-fast) var(--rbd-ease-out);
+    padding: 4px 6px;
+    border-radius: 8px;
+    transition: background var(--rbd-duration-fast) var(--rbd-ease-out);
 
     &:hover {
       background: var(--rbd-surface-hover);
-      box-shadow: var(--rbd-shadow-sm);
     }
 
     >i {
-      font-size: 16px;
+      font-size: 15px;
       padding: 4px;
-      color: var(--rbd-heading-color);
+      color: @heading-color;
     }
 
     .name {
-      color: var(--rbd-heading-color);
+      color: @heading-color;
     }
 
   }
@@ -338,7 +336,10 @@ i.trigger {
 
   .account {
     .avatar {
-      margin: 0px 8px;
+      margin: 0 2px;
+      width: 28px;
+      height: 28px;
+      line-height: 28px;
       color: var(--rbd-surface-0);
       background: @primary-color;
       vertical-align: middle;
@@ -354,16 +355,14 @@ i.trigger {
 }
 
 .header:global(.ant-layout-header) {
-  height: 56px;
-  line-height: 0px;
+  height: var(--rbd-header-height, 52px);
+  line-height: var(--rbd-header-height, 52px);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  border-bottom: 1px solid @border-color-base;
-  background-color: @rbd-background-color;
-  padding: 0;
-  height: 56px;
-  line-height: 56px;
+  border-bottom: 1px solid var(--rbd-border-default);
+  background-color: var(--rbd-surface-0);
+  padding: 0 16px;
 }
 
 .balance {
@@ -393,9 +392,10 @@ i.trigger {
 .iconContainer {
   display: flex;
   align-items: center;
-  height: 30px;
-  padding-left: 12px;
-  margin-left: 12px;
+  gap: 8px;
+  height: 32px;
+  padding-left: 8px;
+  margin-left: 4px;
 }
 
 .commandTrigger {
@@ -458,12 +458,12 @@ i.trigger {
   position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  height: 30px;
-  padding: 0 12px;
-  margin-right: 12px;
+  gap: 5px;
+  height: 29px;
+  padding: 0 11px;
+  margin-right: 0;
   border: none;
-  border-radius: 999px;
+  border-radius: 8px;
   background: linear-gradient(90deg, var(--rbd-primary-color), var(--rbd-purple-text));
   color: var(--rbd-surface-0);
   cursor: pointer;
@@ -578,16 +578,16 @@ i.trigger {
   display: inline-flex;
   flex: 0 0 auto;
   align-items: center;
-  height: 36px;
+  height: 32px;
 }
 
 .switcherInner {
   position: relative;
   display: flex;
-  background: var(--rbd-surface-2);
+  background: var(--rbd-surface-hover);
   border-radius: 8px;
-  padding: 3px;
-  height: 36px;
+  padding: 2px;
+  height: 32px;
 }
 
 .switcherItem {
@@ -596,38 +596,51 @@ i.trigger {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 0 16px;
+  padding: 0 13px;
   cursor: pointer;
   border-radius: 6px;
-  color: var(--rbd-text-color-secondary);
+  color: @text-color-secondary;
   font-weight: 500;
   white-space: nowrap;
   transition: color var(--rbd-duration-fast) var(--rbd-ease-out);
 
+  &:hover {
+    color: @heading-color;
+  }
+
   &.active {
-    color: @primary-color;
+    color: @heading-color;
+
+    .switcherText {
+      font-weight: 600;
+    }
+
+    .switcherIcon {
+      color: @primary-color;
+    }
   }
 }
 
 .switcherIcon {
-  font-size: 16px;
+  font-size: 14px;
   margin-right: 6px;
 }
 
 .switcherText {
-  font-size: 14px;
+  font-size: 13px;
   line-height: 1;
-  font-weight: 900;
+  font-weight: 500;
 }
 
 .switcherSlider {
   position: absolute;
   z-index: 1;
-  top: 3px;
-  height: calc(100% - 6px);
+  top: 2px;
+  height: calc(100% - 4px);
   background: var(--rbd-surface-0);
   border-radius: 6px;
-  box-shadow: 0 1px 3px var(--rbd-border-default);
+  border: 1px solid var(--rbd-border-subtle);
+  box-shadow: var(--rbd-shadow-xs);
   transition: left var(--rbd-duration-fast) var(--rbd-ease-out), width var(--rbd-duration-fast) var(--rbd-ease-out);
 }
 
@@ -644,7 +657,7 @@ i.trigger {
 .userHeader {
   display: flex;
   align-items: center;
-  padding: 16px;
+  padding: 12px 14px;
   border-bottom: 1px solid var(--rbd-border-subtle);
 }
 
@@ -652,29 +665,29 @@ i.trigger {
   flex-shrink: 0;
   background: var(--rbd-brand-hover);
   color: var(--rbd-surface-0);
-  font-size: 18px;
+  font-size: 16px;
   font-weight: 500;
 }
 
 .userInfo {
-  margin-left: 12px;
+  margin-left: 10px;
   overflow: hidden;
 }
 
 .userName {
-  font-size: 16px;
+  font-size: @rbd-content-size;
   font-weight: 600;
-  color: var(--rbd-heading-color);
-  line-height: 1.4;
+  color: @heading-color;
+  line-height: 1.35;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .userEmail {
-  font-size: 13px;
-  color: var(--rbd-label-color);
-  line-height: 1.4;
+  font-size: @rbd-auxiliary-size;
+  color: @rbd-label-color;
+  line-height: 1.35;
   margin-top: 2px;
   white-space: nowrap;
   overflow: hidden;
@@ -706,8 +719,8 @@ i.trigger {
 }
 
 .menuText {
-  font-size: 14px;
-  color: var(--rbd-heading-color);
+  font-size: 13px;
+  color: @heading-color;
   flex: 1;
 }
 
@@ -726,15 +739,15 @@ i.trigger {
 }
 
 .languageValue {
-  font-size: 14px;
-  color: var(--rbd-label-color);
+  font-size: @rbd-auxiliary-size;
+  color: @rbd-label-color;
   margin-left: auto;
   margin-right: 4px;
 }
 
 .menuArrow {
-  font-size: 12px;
-  color: var(--rbd-label-color);
+  font-size: 11px;
+  color: @rbd-label-color;
 }
 
 .menuItemLogout {
@@ -750,16 +763,214 @@ i.trigger {
   }
 
   .menuIcon {
-    color: var(--rbd-error-text);
+    color: @error-color;
 
   }
 
   .menuText {
-    color: var(--rbd-error-text);
+    color: @error-color;
   }
 }
 
 .menuFooter {
   border-top: 1px solid var(--rbd-border-subtle);
   padding: 4px;
+}
+
+// ==================== Railway 风格 48px 无底线极简一体壳栏 ====================
+.railwayHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-shrink: 0;
+  height: var(--rbd-header-height, 48px);
+  width: 100%;
+  padding-right: 16px;
+  background: var(--rbd-shell-bg, #ffffff);
+  user-select: none;
+  position: relative;
+  z-index: 20;
+}
+
+.railwayLeft {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  height: 100%;
+}
+
+.shellLogoSlot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--rbd-rail-width, 52px);
+  height: 100%;
+  flex-shrink: 0;
+}
+
+.shellLogoBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  cursor: pointer;
+  transition: background var(--rbd-duration-fast) var(--rbd-ease-out), transform var(--rbd-duration-fast) var(--rbd-ease-out);
+
+  img {
+    width: 24px;
+    height: 24px;
+    object-fit: contain;
+  }
+
+  &:hover {
+    background: var(--rbd-surface-hover);
+  }
+
+  &:active {
+    transform: scale(0.95);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--rbd-primary-color);
+    outline-offset: 2px;
+  }
+}
+
+.railwayBreadcrumb {
+  display: inline-flex;
+  align-items: center;
+  height: 100%;
+  margin-left: 12px;
+
+  .itemBox {
+    float: none;
+    line-height: normal;
+  }
+
+  .breadCrumb {
+    height: 100%;
+    gap: 2px;
+  }
+
+  :global {
+    a {
+      height: 32px !important;
+    }
+  }
+}
+
+.railwayRight {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
+.railwayIconBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: @text-color-secondary;
+  font-size: 14px;
+  cursor: pointer;
+  transition: background var(--rbd-duration-fast) var(--rbd-ease-out), color var(--rbd-duration-fast) var(--rbd-ease-out);
+
+  &:hover {
+    background: var(--rbd-surface-hover);
+    color: @heading-color;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--rbd-primary-color);
+    outline-offset: 2px;
+  }
+}
+
+.railwayBalance {
+  font-variant-numeric: tabular-nums;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 9px;
+  border-radius: 7px;
+  border: 1px solid var(--rbd-border-subtle);
+  background: var(--rbd-surface-0);
+  font-size: @rbd-auxiliary-size;
+  color: @text-color-secondary;
+  cursor: pointer;
+  transition: background var(--rbd-duration-fast) var(--rbd-ease-out), border-color var(--rbd-duration-fast) var(--rbd-ease-out);
+
+  strong {
+    color: @heading-color;
+    font-weight: 600;
+  }
+
+  &:hover {
+    background: var(--rbd-surface-1);
+    border-color: var(--rbd-border-default);
+  }
+}
+
+.railwayAgentBtn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: @heading-color;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background var(--rbd-duration-fast) var(--rbd-ease-out), border-color var(--rbd-duration-fast) var(--rbd-ease-out), color var(--rbd-duration-fast) var(--rbd-ease-out);
+
+  &:hover {
+    background: var(--rbd-surface-hover);
+    border-color: var(--rbd-border-subtle);
+    color: var(--rbd-heading-color);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--rbd-primary-color);
+    outline-offset: 2px;
+  }
+}
+
+.railwayAgentBtnRestricted {
+  padding-right: 14px;
+}
+
+.railwayAgentIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  color: @primary-color;
+
+  svg {
+    width: 16px;
+    height: 16px;
+    display: block;
+  }
+}
+
+.railwayAgentText {
+  line-height: 1;
+  white-space: nowrap;
 }

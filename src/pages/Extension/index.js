@@ -1,4 +1,4 @@
-import { Tabs, Card, Spin, Empty } from 'antd';
+import { Tabs, Card, Spin, Empty, Alert } from 'antd';
 import AppPubSubSocket from '../../utils/appPubSubSocket';
 import { connect } from 'dva';
 import { routerRedux } from 'dva/router';
@@ -93,51 +93,96 @@ export default class index extends PureComponent {
     callback = (key) => {
 
     }
-    // 获取企业的集群信息
+    getFallbackUserClusters = () => {
+        const { user } = this.props;
+        const teams = (user && Array.isArray(user.teams) && user.teams) || [];
+        const seen = new Set();
+        const clusters = [];
+        teams.forEach(team => {
+            const regions = (team && Array.isArray(team.region) && team.region) || [];
+            regions.forEach(region => {
+                const regionName = region && region.team_region_name;
+                if (regionName && !seen.has(regionName)) {
+                    seen.add(regionName);
+                    clusters.push({
+                        region_name: regionName,
+                        region_alias: region.team_region_alias || regionName
+                    });
+                }
+            });
+        });
+        return clusters;
+    };
+
+    // 获取企业的集群信息（非管理员失败或为空时自动回退至用户已授权集群）
     handleLoadEnterpriseClusters = () => {
         const { dispatch } = this.props;
         const eid = global.getCurrEnterpriseId();
+        const applyClusters = rawClusters => {
+            const clusters =
+                Array.isArray(rawClusters) && rawClusters.length > 0
+                    ? rawClusters
+                    : this.getFallbackUserClusters();
+            const activeKey = this.getTargetRegionName(clusters);
+            this.setState(
+                {
+                    ClustersList: clusters,
+                    activeKey,
+                    clustersLoading: false
+                },
+                () => {
+                    if (activeKey) {
+                        this.syncRegionQuery(activeKey, true);
+                    }
+                }
+            );
+        };
+
         dispatch({
             type: 'region/fetchEnterpriseClusters',
             payload: {
                 enterprise_id: eid
             },
             callback: res => {
-                if (res.status_code == 200) {
-                    const clusters = res.list || [];
-                    const activeKey = this.getTargetRegionName(clusters);
-                    this.setState({
-                        ClustersList: clusters,
-                        activeKey,
-                        clustersLoading: false
-                    }, () => {
-                        if (activeKey) {
-                            this.syncRegionQuery(activeKey, true);
-                        }
-                    })
+                if (res && res.status_code == 200) {
+                    applyClusters(res.list || []);
+                } else {
+                    applyClusters([]);
                 }
             },
-            handleError: res => {
-                this.setState({ clustersLoading: false, ClustersList: [] })
+            handleError: () => {
+                applyClusters([]);
             }
         });
     };
 
     render() {
         const { activeKey, ClustersList, clustersLoading } = this.state;
+        const { user } = this.props;
+        const isAdmin = userUtil.isCompanyAdmin(user);
         return (
             <PageHeaderLayout
                 title={formatMessage({id: 'extensionEnterprise.title'})}
                 content={formatMessage({id: 'extensionEnterprise.desc'})}
                 titleSvg={pageheaderSvg.getPageHeaderSvg('extension',18)}
                 isContent={true} 
-            >   
+            >
+                <Alert
+                    type="info"
+                    showIcon
+                    style={{ marginBottom: 16 }}
+                    message={
+                        isAdmin
+                            ? '插件按作用域自动分发：团队级插件显示在左侧「插件」区，应用级插件显示在应用顶部二级 Tab，平台级插件收纳在左下角「设置 → 平台插件」'
+                            : '当前为团队成员视角：可浏览当前空间可用集群的扩展插件；集群级插件的安装与卸载需联系企业管理员操作'
+                    }
+                />
                 {!clustersLoading && ClustersList.length > 0 ? (
                     <Tabs onChange={this.onChange} activeKey={activeKey} destroyInactiveTabPane className={styles.setTabs} type="card">
                         {ClustersList.map((item) => {
                             const { region_alias, region_name } = item
                             return <TabPane tab={region_alias} key={region_name}>
-                                        <PluginCapacity type={true} regionName={region_name} regionAlias={region_alias}/>
+                                        <PluginCapacity type={true} isAdmin={isAdmin} regionName={region_name} regionAlias={region_alias}/>
                                     </TabPane>
                         })}
                     </Tabs>

@@ -1,0 +1,270 @@
+@import "~antd/lib/style/themes/default.less";
+
+.workbench {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 20px 24px 36px;
+}
+
+.heroHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.heroTitleWrap {
+  min-width: 0;
+}
+
+.heroTitle {
+  margin: 0 0 6px;
+  font-size: @rbd-title-big-size;
+  line-height: 32px;
+  font-weight: 600;
+  color: @heading-color;
+}
+
+.heroSubtitle {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: @rbd-content-size;
+  color: @text-color-secondary;
+}
+
+.contextBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: fade(@primary-color, 8%);
+  color: @primary-color;
+  font-size: @rbd-auxiliary-size;
+  font-weight: 500;
+}
+
+.section {
+  margin-bottom: 24px;
+}
+
+.sectionHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.sectionTitle {
+  margin: 0;
+  font-size: @rbd-sub-title-size;
+  line-height: 24px;
+  font-weight: 600;
+  color: @heading-color;
+}
+
+.sectionLink {
+  font-size: @rbd-content-size;
+  color: @primary-color;
+  cursor: pointer;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+.launchpadGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+@media (max-width: 960px) {
+  .launchpadGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.actionCard {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 12px;
+  border: 1px solid fade(@border-color-base, 80%);
+  background: #ffffff;
+  box-shadow: @rbd-min-card-shadow;
+  cursor: pointer;
+  text-align: left;
+  transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+
+  &:hover {
+    transform: translateY(-2px);
+    border-color: fade(@primary-color, 45%);
+    box-shadow: @rbd-card-shadow-hover;
+  }
+
+  &:focus {
+    outline: none;
+  }
+}
+
+.actionIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: fade(@primary-color, 8%);
+  color: @primary-color;
+  font-size: 18px;
+  flex-shrink: 0;
+}
+
+.actionIconSuccess {
+  background: fade(@success-color, 10%);
+  color: @success-color;
+}
+
+.actionIconWarning {
+  background: fade(@warning-color, 12%);
+  color: @warning-color;
+}
+
+.actionBody {
+  flex: 1;
+  min-width: 0;
+}
+
+.actionTitle {
+  font-size: @rbd-content-size;
+  line-height: 22px;
+  font-weight: 600;
+  color: @heading-color;
+  margin-bottom: 2px;
+}
+
+.actionDesc {
+  font-size: @rbd-auxiliary-size;
+  line-height: 18px;
+  color: @text-color-secondary;
+}
+
+.statsGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.statCard {
+  padding: 16px 18px;
+  border-radius: 12px;
+  border: 1px solid fade(@border-color-base, 80%);
+  background: #ffffff;
+  box-shadow: @rbd-min-card-shadow;
+}
+
+.statLabel {
+  font-size: @rbd-auxiliary-size;
+  color: @rbd-label-color;
+  margin-bottom: 6px;
+}
+
+.statValue {
+  font-size: @rbd-title-big-size;
+  line-height: 32px;
+  font-weight: 600;
+  color: @heading-color;
+  font-variant-numeric: tabular-nums;
+}
+
+.statMeta {
+  margin-top: 4px;
+  font-size: @rbd-auxiliary-size;
+  color: @text-color-secondary;
+}
+
+.appGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+@media (max-width: 960px) {
+  .appGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.appCard {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 16px;
+  border-radius: 12px;
+  border: 1px solid fade(@border-color-base, 80%);
+  background: #ffffff;
+  box-shadow: @rbd-min-card-shadow;
+  cursor: pointer;
+  transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+
+  &:hover {
+    transform: translateY(-2px);
+    border-color: fade(@primary-color, 45%);
+    box-shadow: @rbd-card-shadow-hover;
+  }
+}
+
+.appCardTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.appName {
+  font-size: @rbd-content-size;
+  font-weight: 600;
+  color: @heading-color;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.appMetaRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: @rbd-auxiliary-size;
+  color: @text-color-secondary;
+}
+
+.statusDot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  margin-right: 6px;
+  background: @rbd-down-status;
+}
+
+.statusRunning {
+  background: @rbd-success-status;
+}
+
+.statusAbnormal {
+  background: @rbd-error-status;
+}
+
+.emptyCard {
+  padding: 36px 24px;
+  border-radius: 12px;
+  border: 1px dashed @border-color-base;
+  background: #ffffff;
+  text-align: center;
+}

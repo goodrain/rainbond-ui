@@ -6,9 +6,16 @@ import { connect } from 'dva';
 import { Link, routerRedux } from 'dva/router';
 import React, { PureComponent } from 'react';
 import { formatMessage } from '@/utils/intl';
+import defaultLogo from '../../../public/logo-icon.png';
+import fullRainbondLogo from '../../../public/logoLogin.png';
 import globalUtil from '../../utils/global';
+import rainbondUtil from '../../utils/rainbond';
 import userUtil from '../../utils/user';
 import platformVersion from '../../utils/platformVersion';
+import { hasTeamSettingsPermission } from '../../common/teamMenu';
+import { isSettingsSubTabRoute } from '../../common/enterpriseMenu';
+import SelectTeam from '../SelectTeam';
+import SidebarUserMenu from './SidebarUserMenu';
 import styles from './index.less';
 
 const { isSourceRoute } = require('./permission');
@@ -36,11 +43,13 @@ const getIcon = icon => {
 
 const PLATFORM_UPDATE_DELAY_MS = 5000;
 
-@connect(({ loading, global, user, agent }) => ({
+@connect(({ loading, global, user, agent, teamControl }) => ({
   viewLoading: loading.effects['user/addCollectionView'],
   collapsed: global.collapsed,
   rainbondInfo: global.rainbondInfo,
+  enterprise: global.enterprise,
   currentUser: user.currentUser,
+  currentTeam: teamControl && teamControl.currentTeam,
   agentVisible: !!(agent && agent.visible)
 }))
 export default class GlobalRouter extends PureComponent {
@@ -164,10 +173,12 @@ export default class GlobalRouter extends PureComponent {
 
     allItems.forEach(item => {
       if (item.children) {
+        const isParentActive =
+          item.navigateOnTitleClick && this.isMenuItemActive(item.path, pathname);
         const hasActiveChild = item.children.some(child =>
           this.isMenuItemActive(child.path, pathname)
         );
-        if (hasActiveChild) {
+        if (isParentActive || hasActiveChild) {
           expandedKeys.push(item.path);
         }
       }
@@ -201,11 +212,128 @@ export default class GlobalRouter extends PureComponent {
   };
 
   /**
-   * 判断菜单项是否激活
+   * 判断菜单项是否激活（兼容 query 参数及子路由高亮）
    */
   isMenuItemActive = (itemPath, currentPath) => {
-    const path = this.conversionPath(itemPath);
-    return path === currentPath || path === `${currentPath}/`;
+    const normalizedItem = this.conversionPath(itemPath).split('?')[0].replace(/\/$/, '');
+    const normalizedCurrent = this.conversionPath(currentPath).split('?')[0].replace(/\/$/, '');
+    if (!normalizedItem || !normalizedCurrent) {
+      return false;
+    }
+    if (normalizedItem === normalizedCurrent) {
+      return true;
+    }
+    // 进入应用详情（二级 Tab 视图）时，主侧栏「应用/工作台」保持高亮
+    if (
+      /^\/team\/[^/]+\/region\/[^/]+\/index$/.test(normalizedItem) &&
+      /^\/team\/[^/]+\/region\/[^/]+\/apps(\/|$)/.test(normalizedCurrent)
+    ) {
+      return true;
+    }
+    // 应用市场详情页保持高亮「应用市场」
+    if (/^\/explore\/[^/]+\/index$/.test(normalizedItem) && /^\/explore\/[^/]+\//.test(normalizedCurrent)) {
+      return true;
+    }
+    // 应用模版详情/导入页保持高亮「应用模版」
+    if (/^\/enterprise\/[^/]+\/shared\/local$/.test(normalizedItem) && /^\/enterprise\/[^/]+\/shared\//.test(normalizedCurrent)) {
+      return true;
+    }
+    // 集群子页（节点/集群管理/添加集群）保持高亮「集群管理」
+    if (
+      /^\/enterprise\/[^/]+\/clusters$/.test(normalizedItem) &&
+      (/^\/enterprise\/[^/]+\/clusters\//.test(normalizedCurrent) ||
+        /^\/enterprise\/[^/]+\/(addCluster|importMessage|provider)\b/.test(normalizedCurrent))
+    ) {
+      return true;
+    }
+    // 扩展中心子页保持高亮「扩展」
+    if (/^\/enterprise\/[^/]+\/extension$/.test(normalizedItem) && /^\/enterprise\/[^/]+\/extension\//.test(normalizedCurrent)) {
+      return true;
+    }
+    // 平台设置子页保持高亮
+    if (/^\/enterprise\/[^/]+\/setting$/.test(normalizedItem) && /^\/enterprise\/[^/]+\/setting\//.test(normalizedCurrent)) {
+      return true;
+    }
+    // 团队设置子页保持高亮
+    if (/^\/team\/[^/]+\/region\/[^/]+\/team$/.test(normalizedItem) && /^\/team\/[^/]+\/region\/[^/]+\/team\//.test(normalizedCurrent)) {
+      return true;
+    }
+    return false;
+  };
+
+  getEffectiveCollapsed = () => {
+    const { navMode, collapsed } = this.props;
+    if (navMode === 'app-rail') {
+      return true;
+    }
+    return Boolean(collapsed);
+  };
+
+  getWorkspaceHomePath = () => {
+    const { currentUser } = this.props;
+    const teamName = globalUtil.getCurrTeamName() || currentUser?.teams?.[0]?.team_name;
+    const regionName =
+      globalUtil.getCurrRegionName() ||
+      currentUser?.teams?.[0]?.region?.[0]?.team_region_name;
+    if (teamName && regionName) {
+      return `/team/${teamName}/region/${regionName}/index`;
+    }
+    const eid = this.getEnterpriseId();
+    return eid ? `/enterprise/${eid}/index` : '/';
+  };
+
+  handleBackToWorkspace = () => {
+    const { dispatch, isMobile, onCollapse } = this.props;
+    if (isMobile) {
+      onCollapse?.(true);
+    }
+    dispatch(routerRedux.push(this.getWorkspaceHomePath()));
+  };
+
+  getSettingsEntryContext = () => {
+    const { currentUser, currentTeam } = this.props;
+    const isAdmin = userUtil.isCompanyAdmin(currentUser);
+    const eid = this.getEnterpriseId();
+    const fallbackTeam = currentUser?.teams?.[0];
+    const teamName = globalUtil.getCurrTeamName() || (fallbackTeam && fallbackTeam.team_name) || '';
+    const resolvedTeam =
+      (teamName && userUtil.getTeamByTeamName(currentUser, teamName)) ||
+      currentTeam ||
+      fallbackTeam;
+    const regionName =
+      globalUtil.getCurrRegionName() ||
+      (resolvedTeam && resolvedTeam.region && resolvedTeam.region[0] && resolvedTeam.region[0].team_region_name) ||
+      '';
+    const canOpenTeamSettings = Boolean(
+      teamName &&
+      regionName &&
+      hasTeamSettingsPermission(resolvedTeam && resolvedTeam.tenant_actions)
+    );
+    return {
+      isAdmin: Boolean(isAdmin && eid),
+      eid,
+      teamName,
+      regionName,
+      canOpenTeamSettings
+    };
+  };
+
+  handleEnterPlatformSettings = () => {
+    const { dispatch, isMobile, onCollapse } = this.props;
+    const { isAdmin, eid, teamName, regionName, canOpenTeamSettings } = this.getSettingsEntryContext();
+    let targetPath = '';
+    if (isAdmin && eid) {
+      targetPath = `/enterprise/${eid}/setting`;
+    } else if (canOpenTeamSettings && teamName && regionName) {
+      targetPath = `/team/${teamName}/region/${regionName}/team`;
+    }
+    if (!targetPath) {
+      return;
+    }
+    if (isMobile) {
+      onCollapse?.(true);
+    }
+    dispatch(routerRedux.push(targetPath));
   };
 
   /**
@@ -234,7 +362,10 @@ export default class GlobalRouter extends PureComponent {
    * Agent 展开时强制收起菜单，避免双侧同时挤压内容区。
    */
   syncCollapsedWithAgent = () => {
-    const { agentVisible, collapsed, showMenu } = this.props;
+    const { agentVisible, collapsed, showMenu, navMode } = this.props;
+    if (navMode === 'app-rail') {
+      return;
+    }
     if (showMenu && agentVisible && !collapsed) {
       this.setCollapsedState(true);
     }
@@ -272,7 +403,8 @@ export default class GlobalRouter extends PureComponent {
    * 渲染单个菜单项
    */
   renderMenuItem = (item, isChild = false) => {
-    const { pathname, isMobile, onCollapse, collapsed } = this.props;
+    const { pathname, isMobile, onCollapse } = this.props;
+    const collapsed = this.getEffectiveCollapsed();
     const itemPath = this.conversionPath(item.path);
     const isActive = this.isMenuItemActive(item.path, pathname);
     const isExternal = /^https?:\/\//.test(itemPath);
@@ -332,18 +464,52 @@ export default class GlobalRouter extends PureComponent {
    * 渲染带子菜单的菜单项
    */
   renderSubMenu = (item) => {
-    const { pathname, collapsed } = this.props;
+    const { pathname, dispatch, isMobile, onCollapse } = this.props;
+    const collapsed = this.getEffectiveCollapsed();
     const { expandedKeys } = this.state;
     const isExpanded = expandedKeys.includes(item.path);
+    const isParentActive = Boolean(
+      item.navigateOnTitleClick && this.isMenuItemActive(item.path, pathname)
+    );
 
     const visibleChildren = item.children?.filter(
       child => child.name && !child.hideInMenu && this.checkPermission(child)
     ) || [];
 
-    // 折叠状态使用 Popover 显示子菜单
+    const handleTitleClick = () => {
+      if (item.navigateOnTitleClick && item.path) {
+        const targetPath = this.conversionPath(item.path);
+        if (!expandedKeys.includes(item.path)) {
+          this.setState({ expandedKeys: [...expandedKeys, item.path] });
+        }
+        if (isMobile) {
+          onCollapse?.(true);
+        }
+        dispatch(routerRedux.push(targetPath));
+        return;
+      }
+      this.toggleSubMenu(item.path);
+    };
+
+    const handleChevronClick = e => {
+      e.stopPropagation();
+      this.toggleSubMenu(item.path);
+    };
+
+    // 折叠状态使用 Popover 显示子菜单（含父级默认页入口）
     if (collapsed) {
       const popoverContent = (
         <div className={styles.popoverMenu}>
+          {item.navigateOnTitleClick && (
+            <Link
+              key={item.path}
+              to={this.conversionPath(item.path)}
+              className={`${styles.popoverMenuItem} ${isParentActive ? styles.active : ''}`}
+            >
+              {getIcon(item.icon)}
+              <span>{formatMessage({ id: 'menu.enterprise.setting', defaultMessage: '平台设置' })}</span>
+            </Link>
+          )}
           {visibleChildren.map(child => {
             const childPath = this.conversionPath(child.path);
             const isActive = this.isMenuItemActive(child.path, pathname);
@@ -368,7 +534,11 @@ export default class GlobalRouter extends PureComponent {
           placement="right"
           overlayClassName={styles.subMenuPopover}
         >
-          <div aria-label={item.name} className={`${styles.subMenuTitle} ${styles.collapsed}`}>
+          <div
+            aria-label={item.name}
+            className={`${styles.subMenuTitle} ${styles.collapsed} ${isParentActive ? styles.active : ''}`}
+            onClick={item.navigateOnTitleClick ? handleTitleClick : undefined}
+          >
             {getIcon(item.icon)}
           </div>
         </Popover>
@@ -378,15 +548,23 @@ export default class GlobalRouter extends PureComponent {
     return (
       <div key={item.path} className={styles.subMenu}>
         <div
-          className={`${styles.subMenuTitle} ${isExpanded ? styles.expanded : ''}`}
-          onClick={() => this.toggleSubMenu(item.path)}
+          className={`${styles.subMenuTitle} ${isExpanded ? styles.expanded : ''} ${isParentActive ? styles.active : ''}`}
+          onClick={handleTitleClick}
         >
           {getIcon(item.icon)}
           <span className={styles.menuText}>{item.name}</span>
-          <ModernIcon
-            name="chevron" size={12}
-            className={`${styles.arrow} ${isExpanded ? styles.expanded : ''}`}
-          />
+          <button
+            type="button"
+            className={styles.arrowBtn}
+            onClick={handleChevronClick}
+            aria-label={isExpanded ? '收起' : '展开'}
+          >
+            <ModernIcon
+              name="chevron"
+              size={12}
+              className={`${styles.arrow} ${isExpanded ? styles.expanded : ''}`}
+            />
+          </button>
         </div>
         {isExpanded && (
           <div className={styles.subMenuContent}>
@@ -401,13 +579,15 @@ export default class GlobalRouter extends PureComponent {
    * 渲染菜单分组
    */
   renderMenuGroups = () => {
-    const { menuData, collapsed } = this.props;
+    const { menuData, navMode = 'workspace' } = this.props;
+    const collapsed = this.getEffectiveCollapsed();
+    const showGroupTitle = navMode !== 'app-rail' && !collapsed;
 
     if (!menuData || !Array.isArray(menuData)) {
       return null;
     }
 
-    return menuData.map(group => {
+    return menuData.map((group, groupIndex) => {
       const { groupKey, groupName, items } = group;
       const visibleItems = items?.filter(
         item => item.name && !item.hideInMenu && this.checkPermission(item)
@@ -416,10 +596,13 @@ export default class GlobalRouter extends PureComponent {
       if (visibleItems.length === 0) return null;
 
       return (
-        <div key={groupKey} className={styles.menuGroup}>
-          {!collapsed && groupName && (
+        <div
+          key={groupKey || groupIndex}
+          className={`${styles.menuGroup} ${groupIndex > 0 ? styles.menuGroupSeparated : ''}`}
+        >
+          {showGroupTitle && groupName ? (
             <div className={styles.groupTitle}>{groupName}</div>
-          )}
+          ) : null}
           <div className={styles.groupItems}>
             {visibleItems.map(item => {
               if (item.children && item.children.some(child => child.name)) {
@@ -434,92 +617,236 @@ export default class GlobalRouter extends PureComponent {
   };
 
   /**
-   * 渲染底部收起按钮
+   * 渲染通顶品牌大 Logo 区域（展开展示带字大 Logo，折叠展示图标 Logo）
    */
-  renderCollapseButton = () => {
-    const { collapsed, isAppOverview, agentVisible } = this.props;
+  renderBrandHeader = () => {
+    const { logo, rainbondInfo } = this.props;
+    const collapsed = this.getEffectiveCollapsed();
+    const hasCustomLogo = Boolean(
+      rainbondInfo && rainbondInfo.logo && rainbondInfo.logo.enable && rainbondInfo.logo.value
+    );
+    const expandedLogoSrc = hasCustomLogo ? (logo || rainbondInfo.logo.value) : fullRainbondLogo;
+    const collapsedLogoSrc = hasCustomLogo ? (logo || defaultLogo) : defaultLogo;
 
-    if (isAppOverview || agentVisible) return null;
-
-    const button = (
-      <div className={`${styles.collapseButton} ${collapsed ? styles.collapsed : ''}`} onClick={this.toggleCollapsed}>
-        <ModernIcon
-          name="panel"
-          style={{ transform: collapsed ? 'scaleX(-1)' : undefined }}
-          className={styles.collapseIcon}
-        />
-        {!collapsed && (
-          <span className={styles.collapseText}>
-            {formatMessage({ id: 'menu.collapse', defaultMessage: '收起菜单' })}
-          </span>
-        )}
+    return (
+      <div className={`${styles.sidebarBrandHeader} ${collapsed ? styles.sidebarBrandHeaderCollapsed : ''}`}>
+        <button
+          type="button"
+          className={styles.sidebarBrandBtn}
+          onClick={this.handleBackToWorkspace}
+          aria-label="Rainbond"
+        >
+          <img
+            src={collapsed ? collapsedLogoSrc : expandedLogoSrc}
+            alt="Rainbond"
+            className={collapsed ? styles.sidebarSmallLogo : styles.sidebarBigLogo}
+          />
+        </button>
       </div>
     );
-
-    if (collapsed) {
-      return (
-        <Tooltip
-          title={formatMessage({ id: 'menu.expand', defaultMessage: '展开菜单' })}
-          placement="right"
-        >
-          {button}
-        </Tooltip>
-      );
-    }
-
-    return button;
   };
 
-  renderUpgradeEntry = () => {
-    const { collapsed, currentUser } = this.props;
-    const { hasUpgradeVersion } = this.state;
+  /**
+   * 渲染侧栏顶部区域（主工作台模式展示团队切换器 + 团队设置小齿轮图标）
+   */
+  renderSidebarTop = () => {
+    const {
+      navMode = 'workspace',
+      currentUser,
+      currentTeam,
+      currentEnterprise,
+      enterprise,
+      pathname,
+      dispatch,
+      isMobile,
+      onCollapse
+    } = this.props;
+    const collapsed = this.getEffectiveCollapsed();
 
-    if (!currentUser?.is_enterprise_admin || !hasUpgradeVersion) {
+    if (navMode === 'app-rail' || collapsed) {
       return null;
     }
 
+    const fallbackTeam = currentUser?.teams?.[0];
+    const teamName = globalUtil.getCurrTeamName() || (fallbackTeam && fallbackTeam.team_name) || '';
+    const resolvedTeam =
+      (teamName && userUtil.getTeamByTeamName(currentUser, teamName)) ||
+      currentTeam ||
+      fallbackTeam;
+    const regionName =
+      globalUtil.getCurrRegionName() ||
+      (resolvedTeam && resolvedTeam.region && resolvedTeam.region[0] && resolvedTeam.region[0].team_region_name) ||
+      '';
+    const resolvedRegion =
+      (resolvedTeam &&
+        Array.isArray(resolvedTeam.region) &&
+        resolvedTeam.region.find(item => item.team_region_name === regionName)) ||
+      (resolvedTeam && resolvedTeam.region && resolvedTeam.region[0]) ||
+      null;
+    const resolvedEnterprise =
+      currentEnterprise ||
+      enterprise ||
+      (currentUser && { enterprise_id: currentUser.enterprise_id });
+
+    if (!teamName || !resolvedTeam || !resolvedEnterprise) {
+      return null;
+    }
+
+    const canOpenTeamSettings = Boolean(
+      teamName &&
+      regionName &&
+      hasTeamSettingsPermission(resolvedTeam && resolvedTeam.tenant_actions)
+    );
+    const teamSettingsPath = `/team/${teamName}/region/${regionName}/team`;
+    const isTeamSettingsActive = Boolean(
+      pathname && /\/team\/[^/]+\/region\/[^/]+\/team(\/|$)/.test(pathname)
+    );
+
+    return (
+      <div className={styles.workspaceTeamTop}>
+        <div className={styles.workspaceTeamSwitcher}>
+          <SelectTeam
+            active
+            variant="sidebar"
+            teamName={teamName}
+            currentEnterprise={resolvedEnterprise}
+            currentTeam={resolvedTeam}
+            currentRegion={resolvedRegion}
+          />
+        </div>
+        {canOpenTeamSettings && (
+          <Tooltip
+            title={formatMessage({ id: 'menu.sidebar.teamSettingsTip', defaultMessage: '团队设置' })}
+            placement="right"
+          >
+            <button
+              type="button"
+              className={`${styles.teamSettingsBtn} ${isTeamSettingsActive ? styles.teamSettingsBtnActive : ''}`}
+              onClick={() => {
+                if (isMobile) {
+                  onCollapse?.(true);
+                }
+                dispatch(routerRedux.push(teamSettingsPath));
+              }}
+              aria-label={formatMessage({ id: 'menu.sidebar.teamSettingsTip', defaultMessage: '团队设置' })}
+            >
+              <ModernIcon name="settings" size={16} />
+            </button>
+          </Tooltip>
+        )}
+      </div>
+    );
+  };
+
+  /**
+   * 渲染左下角固定「设置」入口（点击默认进平台设置，并展开画布左侧可收起/展开的二级 Tab 栏）
+   */
+  renderSettingsFooterRow = () => {
+    const { navMode = 'workspace', pathname } = this.props;
+    const collapsed = this.getEffectiveCollapsed();
+
+    if (navMode === 'app-rail') {
+      return null;
+    }
+
+    const { isAdmin } = this.getSettingsEntryContext();
+    if (!isAdmin) {
+      return null;
+    }
+
+    const isSettingsActive = isSettingsSubTabRoute(pathname);
+    const settingsLabel = formatMessage({ id: 'menu.sidebar.settings', defaultMessage: '设置' });
+
     if (collapsed) {
       return (
-        <Tooltip
-          title={formatMessage({ id: 'platformUpgrade.index.clicktoupload' })}
-          placement="right"
-        >
-          <div
-            className={styles.upgradeShortcut}
-            onClick={this.handleUpgradeNavigation}
+        <Tooltip title={settingsLabel} placement="right">
+          <button
+            type="button"
+            className={`${styles.platformSettingsBtn} ${styles.platformSettingsBtnCollapsed} ${
+              isSettingsActive ? styles.platformSettingsBtnActive : ''
+            }`}
+            onClick={this.handleEnterPlatformSettings}
+            aria-label={settingsLabel}
           >
-            <ModernIcon name="refresh" size={18} className={styles.upgradeStatusIcon} />
-          </div>
+            <ModernIcon name="settings" size={18} className={styles.platformSettingsIcon} />
+          </button>
         </Tooltip>
       );
     }
 
     return (
-      <div
-        className={styles.upgradeCard}
-        onClick={this.handleUpgradeNavigation}
-      >
-        <div className={styles.upgradeCardIcon}>
-          <ModernIcon name="refresh" size={18} className={styles.upgradeStatusIcon} />
-        </div>
-        <div className={styles.upgradeCardContent}>
-          <div className={styles.upgradeCardTitle}>
-            {formatMessage({ id: 'enterpriseOverview.overview.UpdateVersion.title' })}
-          </div>
-        </div>
+      <div className={styles.workspaceFooterActions}>
+        <button
+          type="button"
+          className={`${styles.platformSettingsBtn} ${styles.workspaceSettingsBtn} ${
+            isSettingsActive ? styles.platformSettingsBtnActive : ''
+          }`}
+          onClick={this.handleEnterPlatformSettings}
+        >
+          <ModernIcon name="settings" size={18} className={styles.platformSettingsIcon} />
+          <span className={styles.platformSettingsText}>{settingsLabel}</span>
+        </button>
       </div>
     );
   };
 
+  /**
+   * 渲染侧栏右边缘垂直居中的收起/展开把手
+   */
+  renderEdgeCollapseHandle = () => {
+    const { agentVisible, navMode = 'workspace' } = this.props;
+    const collapsed = this.getEffectiveCollapsed();
+
+    if (navMode === 'app-rail' || agentVisible) {
+      return null;
+    }
+
+    const label = collapsed
+      ? formatMessage({ id: 'menu.expand', defaultMessage: '展开侧边栏' })
+      : formatMessage({ id: 'menu.collapse', defaultMessage: '收起侧边栏' });
+
+    return (
+      <Tooltip title={label} placement="right">
+        <button
+          type="button"
+          className={`${styles.edgeCollapseHandle} ${collapsed ? styles.edgeCollapseHandleCollapsed : ''}`}
+          onClick={this.toggleCollapsed}
+          aria-label={label}
+        >
+          <ModernIcon
+            name="chevron"
+            size={13}
+            className={`${styles.edgeCollapseIcon} ${collapsed ? styles.edgeCollapseIconExpand : ''}`}
+          />
+        </button>
+      </Tooltip>
+    );
+  };
+
+  // 暂不展示左下角「新版本待升级」提示卡片
+  renderUpgradeEntry = () => null;
+
   render() {
-    const { showMenu, collapsed, agentVisible } = this.props;
+    const { showMenu, agentVisible, navMode = 'workspace', pathname } = this.props;
+    const collapsed = this.getEffectiveCollapsed();
+    const isRail = navMode === 'app-rail';
+    const isAccountActive = Boolean(pathname && pathname.includes('/account/'));
     const menuFooterClassName = `${styles.menuFooter} ${agentVisible ? styles.menuFooterAgentOpen : ''}`;
 
     return (
       <div
-        className={`${styles.menuWrapper} ${collapsed ? styles.collapsed : ''}`}
+        className={`${styles.menuWrapper} ${collapsed ? styles.collapsed : ''} ${isRail ? styles.appRail : ''}`}
         style={{ display: showMenu ? 'flex' : 'none' }}
       >
+        {/* 右边缘垂直居中收起/展开把手 */}
+        {this.renderEdgeCollapseHandle()}
+
+        {/* 顶部通顶品牌大 Logo */}
+        {this.renderBrandHeader()}
+
+        {/* 团队切换器 + 团队设置图标 */}
+        {this.renderSidebarTop()}
+
         {/* 中间：菜单列表 */}
         <div className={styles.menuContent}>
           <nav className={styles.menuNav}>
@@ -527,10 +854,13 @@ export default class GlobalRouter extends PureComponent {
           </nav>
         </div>
 
-        {/* 底部：升级提示和收起按钮 */}
+        {/* 底部：升级提示 + 设置入口 + 左下角个人中心 */}
         <div className={menuFooterClassName}>
           {this.renderUpgradeEntry()}
-          {this.renderCollapseButton()}
+          {this.renderSettingsFooterRow()}
+          <div className={styles.userFooterSlot}>
+            <SidebarUserMenu collapsed={collapsed} isActive={isAccountActive} />
+          </div>
         </div>
       </div>
     );

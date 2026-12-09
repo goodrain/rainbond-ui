@@ -301,6 +301,72 @@ export const getMenuData = (eid, currentUser, enterprise, pluginList, clusterLis
 };
 
 /**
+ * 判断企业路由是否属于留在主工作台（领导两块视图）的页面：
+ * - 第一块：扩展中心
+ * - 第二块：集群管理（含子页/添加集群）、高频可观测性平台插件（监控中心、日志中心、告警中心）
+ * 其余平台管理路由（资源概览、团队管理、成员管理、应用模版、平台资源、计费、AI配置、其他平台级插件、平台设置）
+ * 统一收纳进底部「设置 → 平台管理」子模式。
+ */
+const WORKSPACE_OBSERVABILITY_PLUGINS = [
+  'rainbond-observability',
+  'rainbond-enterprise-logs',
+  'rainbond-enterprise-alarm'
+];
+
+export const isWorkspaceEnterpriseRoute = (pathname = '') => {
+  const cleanPath = String(pathname || '').split('?')[0];
+  if (
+    /^\/enterprise\/[^/]+\/clusters(\/|$)/.test(cleanPath) ||
+    /^\/enterprise\/[^/]+\/(addCluster|importMessage|provider)(\/|$)/.test(cleanPath)
+  ) {
+    return true;
+  }
+  if (/^\/enterprise\/[^/]+\/teams(\/|$)/.test(cleanPath)) {
+    return true;
+  }
+  if (/^\/enterprise\/[^/]+\/extension(\/|$)/.test(cleanPath)) {
+    return true;
+  }
+  const pluginMatch = cleanPath.match(/^\/enterprise\/[^/]+\/plugins\/(?:[^/]+\/)?([^/]+)/);
+  if (pluginMatch && pluginMatch[1]) {
+    const basePluginId = getPluginBaseId(pluginMatch[1]);
+    if (WORKSPACE_OBSERVABILITY_PLUGINS.includes(basePluginId)) {
+      return true;
+    }
+  }
+  return false;
+};
+
+/**
+ * 判断当前路由是否属于「设置」模块（展示左侧可展开/收起的二级 Tab 栏并高亮左下角设置入口）
+ */
+export const isSettingsSubTabRoute = (pathname = '') => {
+  const cleanPath = String(pathname || '').split('?')[0];
+  if (!/^\/enterprise\/[^/]+(\/|$)/.test(cleanPath)) {
+    return false;
+  }
+  if (/^\/enterprise\/[^/]+\/index(\/|$)/.test(cleanPath)) {
+    return false;
+  }
+  return !isWorkspaceEnterpriseRoute(cleanPath);
+};
+
+/**
+ * 生成平台设置子模式菜单（已提到团队左侧栏的应用模版、扩展中心、可观测性与业务插件不再重复展示）
+ */
+export const getPlatformSettingsMenuData = (eid, currentUser, enterprise, pluginList, clusterList, rainbondInfo) => {
+  const fullGroups = getMenuData(eid, currentUser, enterprise, pluginList, clusterList, rainbondInfo);
+  const filteredGroups = fullGroups
+    .filter(group => group.groupKey !== 'observability' && group.groupKey !== 'plugins')
+    .map(group => ({
+      ...group,
+      items: (group.items || []).filter(item => !isWorkspaceEnterpriseRoute(item.path))
+    }))
+    .filter(group => group.items.length > 0);
+  return filteredGroups;
+};
+
+/**
  * 将分组菜单展平为普通菜单数组（兼容旧代码）
  */
 export const getFlatMenuData = (eid, currentUser, enterprise, pluginList, clusterList, rainbondInfo) => {

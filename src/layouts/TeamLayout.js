@@ -19,7 +19,11 @@ import DocumentTitle from 'react-document-title';
 import logo from '../../public/logo-icon.png';
 import { getAppMenuData } from '../common/appMenu';
 import { getHelmMenuData } from '../common/helmMenu';
-import { getMenuData } from '../common/teamMenu';
+import {
+  getMenuData,
+  getSettingsMenuData,
+  hasTeamSettingsPermission
+} from '../common/teamMenu';
 import AuthCompany from '../components/AuthCompany';
 import GlobalHeader from '../components/GlobalHeader';
 import GlobalRouter from '../components/GlobalRouter';
@@ -33,6 +37,7 @@ import rainbondUtil from '../utils/rainbond';
 import roleUtil from '../utils/newRole';
 import userUtil from '../utils/user';
 import AppHeader from './components/AppHeader';
+import AppSubTabs from './components/AppSubTabs';
 import TeamHeader from './components/TeamHeader';
 import CustomerServiceFloat from '../components/CustomerServiceFloat';
 import MemoryTip from './MemoryTip';
@@ -1212,10 +1217,18 @@ class TeamLayout extends PureComponent {
       groupDetail && groupDetail.app_type === 'helm'
         ? 'helm'
         : this.getMode(appID || componentID);
+    const isTeamSettingsRoute = /\/team\/[^/]+\/region\/[^/]+\/team(\/|$)/.test(pathname || '');
+    const isEnterpriseAdmin = userUtil.isCompanyAdmin(currentUser);
+    const canOpenTeamSettings = hasTeamSettingsPermission(currentTeam && currentTeam.tenant_actions);
+    const isSettingsNavMode = mode === 'team' && isTeamSettingsRoute && isEnterpriseAdmin;
+
     const customHeader = () => {
       if (mode == 'team') {
         return (
           <TeamHeader
+            hideLeadingSlash
+            showRegion
+            showTeamSettingsLink={canOpenTeamSettings && !isTeamSettingsRoute}
             nobleIcon={BillingFunction && nobleIcon}
             teamName={teamName}
             currentEnterprise={currentEnterprise}
@@ -1230,6 +1243,7 @@ class TeamLayout extends PureComponent {
       if(showHeader){
         return (
           <AppHeader
+            hideLeadingSlash={!componentID}
             handleClick={this.GroupShow}
             initialGroupsLoader={this.isAppOverviewPath(this.props.location && this.props.location.pathname)
               ? this.loadInitialTeamGroups : undefined}
@@ -1250,15 +1264,30 @@ class TeamLayout extends PureComponent {
       }
     }
     const safeEnterpriseForMenu = buildTeamMenuEnterpriseSettings(enterprise, currentEnterprise);
+    const resolvedEnterpriseId =
+      (currentEnterprise && currentEnterprise.enterprise_id) ||
+      (enterprise && enterprise.enterprise_id) ||
+      (currentUser && currentUser.enterprise_id) ||
+      eid;
+    const menuOptions = {
+      eid: resolvedEnterpriseId,
+      currentUser,
+      rainbondInfo
+    };
+    // 核心原则：左侧主侧边栏始终保持一致，不因进入团队设置而切走
     let menuData = getMenuData(
       teamName,
       regionName,
       currentTeam.tenant_actions,
       showPipeline,
-      safeEnterpriseForMenu
+      safeEnterpriseForMenu,
+      menuOptions
     );
+    menuData = this.filterResourceCenterMenus(menuData, canAccessResourceCenter);
+
+    let appSubTabMenuData = [];
     if (mode === 'app') {
-      menuData = getAppMenuData(
+      appSubTabMenuData = getAppMenuData(
         teamName,
         regionName,
         appID,
@@ -1268,14 +1297,17 @@ class TeamLayout extends PureComponent {
         rainbondInfo
       );
     } else if (mode === 'helm') {
-      menuData = getAppMenuData(
+      appSubTabMenuData = getAppMenuData(
         teamName,
         regionName,
         appID,
-        currentTeam.tenant_actions
+        currentTeam.tenant_actions,
+        showPipeline,
+        currentUser,
+        rainbondInfo
       );
     }
-    menuData = this.filterResourceCenterMenus(menuData, canAccessResourceCenter);
+    appSubTabMenuData = this.filterResourceCenterMenus(appSubTabMenuData, canAccessResourceCenter);
     const safeEnterprise = buildTeamMenuEnterpriseSettings(enterprise, currentEnterprise);
     const fetchLogo = rainbondUtil.fetchLogo(rainbondInfo, safeEnterprise) || logo;
     const SiteTitle = rainbondUtil.fetchSiteTitle(rainbondInfo);
@@ -1343,10 +1375,16 @@ class TeamLayout extends PureComponent {
           </div>
         );
       };      
-      const isApp = showMenu ? (mode == 'team' ? true : !componentID) : false
-      return (
+      const isApp = showMenu ? (mode == 'team' ? true : !componentID) : false;
+      const isComponentDetail = Boolean(componentID);
+      const isTopologyMode = !isComponentDetail && (mode === 'app' || mode === 'helm');
+
+      // 组件详情页保持原样经典布局不变
+      if (isComponentDetail) {
+        return (
           <Layout key={overflow}>
             <GlobalHeader
+              variant="classic"
               eid={currentEnterprise?.enterprise_id}
               logo={fetchLogo}
               isPubCloud={
@@ -1361,81 +1399,171 @@ class TeamLayout extends PureComponent {
               customHeader={teamView && customHeader}
             />
 
-            <Layout style={{ flexDirection: 'row' }}>
-              {teamView && (
-                <GlobalRouter
-                  currentEnterprise={currentEnterprise}
-                  enterpriseList={enterpriseList}
-                  title={
-                    rainbondInfo &&
-                    rainbondInfo.title &&
-                    rainbondInfo.title.enable &&
-                    rainbondInfo.title.value
-                  }
-                  currentUser={currentUser}
-                  Authorized={Authorized}
-                  collapsed={collapsed}
-                  location={location}
-                  isMobile={this.state.isMobile}
-                  onCollapse={this.handleMenuCollapse}
-                  menuData={menuData}
-                  pathname={pathname}
-                  showMenu={isApp}
-                />
-              )}
-              <div style={{ width: componentID ? '100%' : collapsed ? 'calc( 100% - 56px)' : 'calc( 100% - 200px)', }}>
-                {this.state.GroupShow ?
-                  <TransitionGroup
-                    style={{
-                      position: 'relative',
-                      height: 'calc(100vh - 56px)',
-                      overflow: 'hidden',
-                      backgroundColor: globalUtil.getPublicColor('rbd-background-color')
-                    }}>
-                    <CSSTransition
-                      timeout={700}
-                      classNames="page-zoom"
-                      unmountOnExit
-                      key={this.props.location.pathname}
-                    >
-                      <Content
-                        style={{
-                          height: 'calc(100vh - 56px)',
-                          overflow: overflow || 'auto',
-                          width: '100%'
-                        }}
-                      >
-                        <div
-                        >
-                          {renderContent()}
-                          {showFooter && <CustomFooter />}
-                        </div>
-                      </Content>
-                    </CSSTransition>
-                  </TransitionGroup> :
-                  (
-                    <Content
-                      style={{
-                        height: 'calc(100vh - 56px)',
-                        background: globalUtil.getPublicColor("rbd-background-color"),
-                        overflow: 'auto',
-                        width: '100%'
-                      }}
-                    >
-                      <div
-                        style={{
-                          margin: !isApp ? '0px' : '24px 24px 0'
-                        }}
-                      >
-                        {renderContent()}
-                        {showFooter && <CustomFooter />}
-                      </div>
-                    </Content>
-                  )
-                }
-              </div>
+            <Layout
+              style={{
+                flexDirection: 'column',
+                height: 'calc(100vh - var(--rbd-header-height, 52px))',
+                width: '100%',
+                overflow: 'hidden',
+                background: 'var(--rbd-canvas-bg, #f7f8fa)'
+              }}
+            >
+              <Content
+                style={{
+                  flex: 1,
+                  minHeight: 0,
+                  background: 'var(--rbd-canvas-bg, #f7f8fa)',
+                  overflow: 'auto',
+                  width: '100%'
+                }}
+              >
+                <div style={{ minHeight: '100%' }}>
+                  {renderContent()}
+                  {showFooter && <CustomFooter />}
+                </div>
+              </Content>
             </Layout>
           </Layout>
+        );
+      }
+
+      // 独立通顶左侧主侧栏 + 右侧顶栏（应用面包屑与搜索/AI助手平级）+ 内容画布
+      const appTopBreadcrumb = () => (
+        <AppHeader
+          appOnly
+          inTopHeader
+          handleClick={this.GroupShow}
+          initialGroupsLoader={this.isAppOverviewPath(this.props.location && this.props.location.pathname)
+            ? this.loadInitialTeamGroups : undefined}
+          initialGroupsScope={this.getInitialTeamGroupsScope()}
+          teamName={teamName}
+          currentEnterprise={currentEnterprise}
+          currentTeam={currentTeam}
+          currentRegion={currentRegion}
+          regionName={regionName}
+          appID={appID}
+          nobleIcon={BillingFunction && nobleIcon}
+          currentComponent={currentComponent}
+          componentID={componentID}
+          upDataHeader={upDataHeader}
+          changeTeam={() => { setTimeout(() => { this.fetchPipePipeline(eid) }, 10); this.fetchGroup() }}
+        />
+      );
+
+      return (
+        <Layout
+          key={overflow}
+          style={{
+            flexDirection: 'row',
+            height: '100vh',
+            width: '100%',
+            overflow: 'hidden',
+            background: 'var(--rbd-shell-bg, #ffffff)'
+          }}
+        >
+          {teamView && (
+            <GlobalRouter
+              navMode="workspace"
+              logo={fetchLogo}
+              currentEnterprise={currentEnterprise}
+              enterpriseList={enterpriseList}
+              title={
+                rainbondInfo &&
+                rainbondInfo.title &&
+                rainbondInfo.title.enable &&
+                rainbondInfo.title.value
+              }
+              currentUser={currentUser}
+              Authorized={Authorized}
+              collapsed={collapsed}
+              location={location}
+              isMobile={this.state.isMobile}
+              onCollapse={this.handleMenuCollapse}
+              menuData={menuData}
+              pathname={pathname}
+              showMenu={isApp}
+            />
+          )}
+
+          <Layout
+            style={{
+              flexDirection: 'column',
+              flex: 1,
+              minWidth: 0,
+              minHeight: 0,
+              height: '100vh',
+              overflow: 'hidden',
+              background: 'var(--rbd-shell-bg, #ffffff)'
+            }}
+          >
+            <GlobalHeader
+              variant="railway"
+              hideLogo
+              showBreadcrumb={Boolean(teamView && isTopologyMode)}
+              eid={currentEnterprise?.enterprise_id}
+              logo={fetchLogo}
+              isPubCloud={
+                rainbondInfo &&
+                rainbondInfo.is_public &&
+                rainbondInfo.is_public.enable
+              }
+              currentUser={currentUser}
+              collapsed={collapsed}
+              onCollapse={this.handleMenuCollapse}
+              isMobile={this.state.isMobile}
+              customHeader={teamView && isTopologyMode ? appTopBreadcrumb : undefined}
+            />
+
+            {isTopologyMode ? (
+              <Content
+                className="rbd-inset-canvas"
+                style={{
+                  display: 'flex',
+                  flexDirection: 'row',
+                  overflow: 'hidden',
+                  '--rbd-app-tabs-height': '0px'
+                }}
+              >
+                <AppSubTabs
+                  appMenuData={appSubTabMenuData}
+                  pathname={pathname}
+                  onNavigate={targetPath => this.props.dispatch(routerRedux.push(targetPath))}
+                />
+                <div
+                  style={{
+                    flex: 1,
+                    minWidth: 0,
+                    height: '100%',
+                    overflow: this.isAppOverviewPath(pathname) ? 'hidden' : 'auto',
+                    padding: this.isAppOverviewPath(pathname) || (pathname && pathname.includes('/helminstall')) ? '0' : '16px 24px 0'
+                  }}
+                >
+                  {renderContent()}
+                  {showFooter && <CustomFooter />}
+                </div>
+              </Content>
+            ) : (
+              <Content
+                className="rbd-inset-canvas"
+                style={{
+                  overflow: this.state.GroupShow ? (overflow || 'auto') : 'auto'
+                }}
+              >
+                <div
+                  key={this.props.location.pathname}
+                  className="rbd-page-fade-in"
+                  style={{
+                    minHeight: '100%',
+                    padding: !this.state.GroupShow && isApp ? '16px 24px 0' : '0'
+                  }}
+                >
+                  {renderContent()}
+                  {showFooter && <CustomFooter />}
+                </div>
+              </Content>
+            )}
+          </Layout>
+        </Layout>
       );
     };
 

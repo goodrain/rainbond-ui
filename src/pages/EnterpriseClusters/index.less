@@ -1,3 +1,5 @@
+@import "~antd/lib/style/themes/default.less";
+
 .automaTictelescopingSwitch {
   :global {
     .ant-switch::after {
@@ -9,6 +11,184 @@
   }
 }
 
+.toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+
+.toolbarLeft {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.toolbarRight {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.summaryStrip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.summaryItem {
+  padding: 14px 16px;
+  border-radius: 10px;
+  border: 1px solid fade(@border-color-base, 80%);
+  background: #ffffff;
+  box-shadow: @rbd-min-card-shadow;
+}
+
+.summaryLabel {
+  font-size: @rbd-auxiliary-size;
+  color: @rbd-label-color;
+  margin-bottom: 4px;
+}
+
+.summaryValue {
+  font-size: @rbd-title-size;
+  line-height: 26px;
+  font-weight: 600;
+  color: @heading-color;
+  font-variant-numeric: tabular-nums;
+}
+
+.summarySub {
+  margin-top: 2px;
+  font-size: @rbd-auxiliary-size;
+  color: @text-color-secondary;
+}
+
+.clusterGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+@media (max-width: 960px) {
+  .clusterGrid,
+  .summaryStrip {
+    grid-template-columns: 1fr;
+  }
+}
+
+.clusterCard {
+  display: flex;
+  flex-direction: column;
+  padding: 18px 20px;
+  border-radius: 12px;
+  border: 1px solid fade(@border-color-base, 80%);
+  background: #ffffff;
+  box-shadow: @rbd-min-card-shadow;
+  cursor: pointer;
+  transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+
+  &:hover {
+    transform: translateY(-2px);
+    border-color: fade(@primary-color, 45%);
+    box-shadow: @rbd-card-shadow-hover;
+  }
+}
+
+.clusterCardHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.clusterTitleGroup {
+  min-width: 0;
+  flex: 1;
+}
+
+.clusterTitleRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.clusterName {
+  font-size: @rbd-sub-title-size;
+  line-height: 24px;
+  font-weight: 600;
+  color: @heading-color;
+}
+
+.clusterMeta {
+  margin-top: 4px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: @rbd-auxiliary-size;
+  color: @rbd-label-color;
+}
+
+.clusterActions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.metricRow {
+  margin-bottom: 12px;
+}
+
+.metricHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 4px;
+  font-size: @rbd-auxiliary-size;
+  color: @text-color-secondary;
+  font-variant-numeric: tabular-nums;
+}
+
+.metricLabel {
+  font-weight: 500;
+  color: @heading-color;
+}
+
+.clusterCardFooter {
+  margin-top: 8px;
+  padding-top: 12px;
+  border-top: 1px solid fade(@border-color-base, 65%);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.clusterVersion {
+  font-size: @rbd-auxiliary-size;
+  color: @rbd-label-color;
+}
+
+.clusterFooterBtns {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.emptyWrap {
+  padding: 48px 24px;
+  border-radius: 12px;
+  border: 1px dashed @border-color-base;
+  background: #ffffff;
+  text-align: center;
+}
 
 .btns,.btns:hover {
   background    : #4D73B1;

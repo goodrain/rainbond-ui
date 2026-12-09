@@ -10,11 +10,14 @@ import { formatMessage } from '@/utils/intl';
 import { ContainerQuery } from 'react-container-query';
 import DocumentTitle from 'react-document-title';
 import logo from '../../public/logo-icon.png';
+import { getMenuData as getTeamWorkspaceMenuData } from '../common/teamMenu';
 import GlobalHeader from '../components/GlobalHeader';
+import GlobalRouter from '../components/GlobalRouter';
 import PageLoading from '../components/PageLoading';
-import SiderMenu from '../components/SiderMenu';
 import Authorized from '../utils/Authorized';
+import globalUtil from '../utils/global';
 import rainbondUtil from '../utils/rainbond';
+import userUtil from '../utils/user';
 import Context from './MenuContext';
 import styles from './EnterpriseLayout.less'
 
@@ -164,23 +167,75 @@ class AccountLayout extends PureComponent {
         minWidth: 1200
       }
     };
-    const autoWidth = 'calc(100% -48px)';
+    const fallbackTeam = currentUser?.teams?.[0];
+    const activeTeamName =
+      globalUtil.getCurrTeamName() || (fallbackTeam && fallbackTeam.team_name) || '';
+    const activeTeamObj =
+      (activeTeamName && userUtil.getTeamByTeamName(currentUser, activeTeamName)) ||
+      fallbackTeam;
+    const activeRegionName =
+      globalUtil.getCurrRegionName() ||
+      (activeTeamObj && activeTeamObj.region && activeTeamObj.region[0] && activeTeamObj.region[0].team_region_name) ||
+      '';
+    const workspaceMenuData = getTeamWorkspaceMenuData(
+      activeTeamName,
+      activeRegionName,
+      activeTeamObj && activeTeamObj.tenant_actions,
+      this.props.pluginsList || [],
+      enterprise,
+      {
+        eid,
+        currentUser,
+        rainbondInfo
+      }
+    );
     const layout = () => {
       return (
-        <Layout>
-          <SiderMenu
-            currentEnterprise={currentUser}
-            enterpriseList={enterpriseList}
-            currentUser={currentUser}
+        <Layout
+          style={{
+            flexDirection: 'row',
+            height: '100vh',
+            width: '100%',
+            overflow: 'hidden',
+            background: 'var(--rbd-shell-bg, #ffffff)'
+          }}
+        >
+          <GlobalRouter
+            navMode="workspace"
             logo={fetchLogo}
+            currentEnterprise={enterprise}
+            enterpriseList={enterpriseList}
+            title={
+              rainbondInfo &&
+              rainbondInfo.title &&
+              rainbondInfo.title.enable &&
+              rainbondInfo.title.value
+            }
+            currentUser={currentUser}
             Authorized={Authorized}
-            collapsed={collapsed}
+            menuData={workspaceMenuData}
+            showMenu={true}
+            pathname={location.pathname}
             location={location}
             isMobile={isMobiles}
+            collapsed={collapsed}
             onCollapse={this.handleMenuCollapse}
           />
-          <Layout>
+          <Layout
+            style={{
+              flexDirection: 'column',
+              flex: 1,
+              minWidth: 0,
+              minHeight: 0,
+              height: '100vh',
+              overflow: 'hidden',
+              background: 'var(--rbd-shell-bg, #ffffff)'
+            }}
+          >
             <GlobalHeader
+              variant="railway"
+              hideLogo
+              showBreadcrumb={false}
               logo={fetchLogo}
               isPubCloud={
                 rainbondInfo &&
@@ -194,16 +249,15 @@ class AccountLayout extends PureComponent {
               isMobile={isMobiles}
             />
             <Content
-              key="sdfds"
-              style={{
-                height: 'calc(100vh - 64px)',
-                overflow: 'auto',
-                width: autoWidth
-              }}
+              key="account-content"
+              className="rbd-inset-canvas"
             >
               <div
+                className="rbd-page-fade-in"
                 style={{
-                  margin: '24px 24px 0'
+                  maxWidth: 1200,
+                  margin: '0 auto',
+                  padding: '24px 32px 0'
                 }}
               >
                 <Authorized
@@ -238,9 +292,10 @@ class AccountLayout extends PureComponent {
   }
 }
 
-export default connect(({ user, global }) => ({
+export default connect(({ user, global, teamControl }) => ({
   currentUser: user.currentUser,
   rainbondInfo: global.rainbondInfo,
   collapsed: global.collapsed,
-  enterprise: global.enterprise
+  enterprise: global.enterprise,
+  pluginsList: teamControl && teamControl.pluginsList
 }))(AccountLayout);

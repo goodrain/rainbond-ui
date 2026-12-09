@@ -30,11 +30,10 @@
   text-align: center;
 }
 .tabsStyle{
-  margin: 10px 0px 0;
-  background: #fff;
-  height: 51px;
+  margin: 10px 0 0;
+  background: transparent;
+  height: 40px;
   .tabs {
-
     overflow: visible !important;
     :global{
       .ant-tabs-nav-container {
@@ -43,29 +42,41 @@
       .ant-tabs-nav{
         &>div:nth-of-type(1){
           display: flex !important;
+          gap: 4px;
         }
       }
       .ant-tabs-tab{
-        height: 38px !important;
-        background-color: #fff !important;
+        height: 36px !important;
+        line-height: 36px !important;
+        padding: 0 12px !important;
+        background-color: transparent !important;
         margin-right: 0px !important;
-        border-radius: 0 !important;
-        border: 1px solid #E2E2E2 !important;
-        border-left: none !important;
+        border-radius: 6px 6px 0 0 !important;
+        border: none !important;
+        font-size: 13px;
+        font-weight: 500;
+        color: @text-color-secondary;
         box-sizing: border-box;
+        transition: color 0.16s ease, background 0.16s ease;
+
+        &:hover {
+          color: @heading-color !important;
+          background-color: rgba(15, 23, 42, 0.035) !important;
+        }
       }
       .ant-tabs-tab:first-child{
-        border-left: 1px solid #E2E2E2 !important;
+        border-left: none !important;
       }
       .ant-tabs-bar{
         margin: 0;
+        border-bottom: 1px solid rgba(15, 23, 42, 0.08) !important;
       }
       .ant-tabs-nav-container{
         overflow: visible !important;
       }
       .ant-tabs-tab-active{
         color: @primary-color !important;
-        // background-color: #f9f9f9 !important;
+        font-weight: 600;
       }
       .ant-tabs-nav-scroll{
         overflow: visible !important;
@@ -115,12 +126,12 @@
   }
 
   .title {
-    font-size: @rbd-sub-title-size;
-    line-height: @rbd-sub-title-line-height;
+    font-size: @rbd-title-size;
+    line-height: @rbd-title-line-height;
     font-weight: 600;
-    color: @primary-color;
-    letter-spacing: 0;
-    margin-bottom: 0em;
+    color: @heading-color;
+    letter-spacing: -0.01em;
+    margin-bottom: 2px;
   }
   .title_svg{
         display: flex;

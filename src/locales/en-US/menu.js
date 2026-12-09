@@ -2,7 +2,7 @@ const enterpriseMenu = {
   'menu.enterprise.dashboard': 'Overview',
   'menu.enterprise.share': 'Market',
   'menu.enterprise.team': 'Team',
-  'menu.enterprise.cluster': 'Cluster',
+  'menu.enterprise.cluster': 'Servers & Clusters',
   'menu.enterprise.user': 'User',
   'menu.enterprise.monitoring': 'Monitoring',
   'menu.enterprise.audit': 'Audit',
@@ -55,9 +55,9 @@ const appMenu = {
   'menu.app.version': 'Versions',
   'menu.app.publish': 'Publish',
   'menu.app.backup': 'Backups',
-  'menu.app.gateway': 'Gateway',
+  'menu.app.gateway': 'Domains & Access',
   'menu.app.gatewayMonitoring.applicationTraffic': 'App Traffic',
-  'menu.app.configgroups': 'Config Group',
+  'menu.app.configgroups': 'Config & Env',
   'menu.app.k8s': 'K8S Resources',
   'menu.app.upgrade': 'Upgrade'
 }
@@ -102,6 +102,20 @@ const CustomFooter = {
   'GlobalHeader.agent.config.missing.contact_admin': 'The AI assistant plugin is installed, but the API key is not configured yet. Please contact an enterprise administrator to complete the configuration.',
   'GlobalHeader.agent.config.missing.ok': 'Configure',
   'GlobalHeader.agent.config.load_error': 'Failed to load the AI assistant configuration. Please try again later.',
+  'menu.sidebar.platformSettings': 'Platform Settings',
+  'menu.sidebar.backToWorkspace': 'Back to Workspace',
+  'menu.sidebar.backToTeam': 'Back to Team',
+  'menu.sidebar.overview': 'Usage',
+  'menu.sidebar.members': 'People',
+  'menu.sidebar.settings': 'Settings',
+  'menu.sidebar.teamSettingsTip': 'Team Settings',
+  'menu.settings.group.team': 'Current Team',
+  'menu.settings.group.platform': 'Platform',
+  'menu.settings.group.platformPlugins': 'Platform Plugins',
+  'menu.workspace.group.apps': 'Workspace',
+  'menu.workspace.group.plugins': 'Plugins',
+  'menu.workspace.group.infrastructure': 'Infrastructure',
+  'menu.team.workbench': 'Home'
 
 }
 

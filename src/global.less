@@ -16,6 +16,16 @@
   --rbd-background-color: @rbd-background-color;
   --rbd-label-color-secondary: @rbd-label-color;
 
+  // 现代化布局壳层变量（Railway 风格 L 型纯白外壳 + 圆角内嵌画布）
+  --rbd-header-height: 48px;
+  --rbd-sidebar-width: 216px;
+  --rbd-rail-width: 52px;
+  --rbd-shell-bg: #ffffff;
+  --rbd-canvas-bg: #ffffff;
+  --rbd-surface-bg: #ffffff;
+  --rbd-hairline-border: #e9ecf0;
+  --rbd-canvas-radius: 12px;
+
   // 阴影
   --rbd-card-shadow: @rbd-card-shadow;
   --rbd-card-shadow-hover: @rbd-card-shadow-hover;
@@ -57,6 +67,34 @@ html.agent-panel-open {
 
 .ant-layout {
   min-height: 100%;
+  background: var(--rbd-shell-bg, #ffffff);
+}
+
+.rbd-inset-canvas {
+  flex: 1;
+  min-width: 0;
+  height: calc(100vh - var(--rbd-header-height, 48px));
+  background: var(--rbd-canvas-bg, #ffffff);
+  border-top: 1px solid var(--rbd-hairline-border, #e9ecf0);
+  border-left: none;
+  border-top-left-radius: 0;
+  overflow: auto;
+  position: relative;
+}
+
+@keyframes rbdPageFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.rbd-page-fade-in {
+  animation: rbdPageFadeIn 140ms ease-out;
 }
 
 canvas {
