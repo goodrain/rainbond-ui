@@ -42,3 +42,19 @@
 .steps { margin-bottom: 24px; }
 .node { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
 .historyButton { margin-top: 16px; }
+
+@media (max-width: @screen-xs-max) {
+  .container {
+    min-width: 0;
+    max-width: 100%;
+    :global(.ant-table-wrapper) {
+      min-width: 0;
+      max-width: 100%;
+    }
+    :global(.ant-table-body),
+    :global(.ant-descriptions-view) {
+      max-width: 100%;
+      overflow-x: auto;
+    }
+  }
+}

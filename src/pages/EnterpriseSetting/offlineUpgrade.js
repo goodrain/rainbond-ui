@@ -363,7 +363,7 @@ export default class OfflineUpgrade extends PureComponent {
     const build = this.props.kind === 'build-environment';
     const candidates = packages.filter(item => item.kind === this.props.kind || item.id === current?.id);
     const step = operation ? operation.status === 'succeeded' ? 3 : 2 : current ? 1 : 0;
-    return <div>
+    return <div className={styles.container}>
       <div className={styles.toolbar}>
         <div className={styles.actions}><span>{t('targetCluster')}</span><Select className={styles.region} value={region || undefined} placeholder={t('selectCluster')}
           disabled={uploading} onChange={this.changeRegion}>{this.clusters(this.props).map(item => <Select.Option key={item.region_name} value={item.region_name}>
