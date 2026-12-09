@@ -3635,6 +3635,7 @@ export async function getSourceCodeScanStatus(body = {}, handleError) {
     `${apiconfig.baseUrl}/console/regions/${body.regionID}/backend/plugins/${body.pluginName}/api/v1/components/${body.component_id}/status`,
     {
       method: 'get',
+      showMessage: false,
       handleError
     }
   );
