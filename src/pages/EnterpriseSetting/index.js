@@ -13,7 +13,7 @@ import Management from './management';
 import rainbondUtil from '../../utils/rainbond';
 import pluginUtile from '../../utils/pulginUtils'
 import global from '@/utils/global';
-import UpdateVersion from './updateVersion';
+import UpgradeCenter from './upgradeCenter';
 import EnterprisePluginsPage from '../../components/EnterprisePluginsPage'
 import defaultLogo from '../../../public/logo-icon.png';
 import styles from "./index.less"
@@ -175,7 +175,7 @@ export default class EnterpriseSetting extends PureComponent {
             />
           ) : null;
         case 'updateversion':
-          return <UpdateVersion {...this.props} />;
+          return <UpgradeCenter {...this.props} />;
         default:
           return null;
       }
