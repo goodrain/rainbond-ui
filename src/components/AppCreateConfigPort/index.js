@@ -1315,7 +1315,7 @@ export default class Index extends PureComponent {
     };
   }
   componentDidMount() {
-    if (this.state.showCodeScanPlugin) {
+    if (this.state.showCodeScanPlugin && this.props.appDetail?.service?.service_source === 'source_code') {
       this.getSourceCodeDetection();
     }
     this.handleFetchPorts();
@@ -1334,12 +1334,16 @@ export default class Index extends PureComponent {
         pluginName: 'rainbond-sourcescan'
       },
       callback: data => {
+        if (typeof data?.enabled !== 'boolean') {
+          this.setState({ showCodeScanPlugin: false, sourceCodeDetection: false });
+          return;
+        }
         this.setState({
-          sourceCodeDetection: data?.enabled || false
+          sourceCodeDetection: data.enabled
         })
       },
-      handleError: err => {
-        handleAPIError(err);
+      handleError: () => {
+        this.setState({ showCodeScanPlugin: false, sourceCodeDetection: false });
       }
     });
   }
