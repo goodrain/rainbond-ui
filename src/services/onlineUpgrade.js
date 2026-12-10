@@ -1,6 +1,6 @@
 import apiconfig from '../../config/api.config';
 import request from '../utils/request';
-import { validUpgradeTargets } from '../utils/upgradeProtocol';
+import { validOnlineUpgradeTargets, validateUpgradePlan } from '../utils/upgradeProtocol';
 
 function failureResponse(error) {
   const response = error && error.response;
@@ -31,13 +31,48 @@ async function onlineRequest(path, options = {}) {
   }
 }
 
-export function submitOnlineUpgrade(targets) {
-  if (!validUpgradeTargets(targets)) return Promise.resolve(failureResponse());
+function previewFailure(response, errors) {
+  return {
+    ...failureResponse(),
+    failure_phase: 'preview',
+    upgrade_request_phase: 'preview',
+    _code: response && response._code || 0,
+    status_code: response && response.status_code || 0,
+    response_data: response && response.response_data || {},
+    error: 'A complete versioned regional upgrade plan could not be verified. Update Console and region Core before retrying.',
+    plan_errors: errors
+  };
+}
+
+export async function getOnlineUpgradePlan(targets, expectedRegionNames) {
+  if (!validOnlineUpgradeTargets(targets) || !Array.isArray(expectedRegionNames) || !expectedRegionNames.length ||
+    expectedRegionNames.some(name => typeof name !== 'string' || !/^[A-Za-z0-9_-]+$/.test(name)) ||
+    new Set(expectedRegionNames).size !== expectedRegionNames.length) return previewFailure();
+  const response = await onlineRequest('/console/update', {
+    method: 'get', params: { planning: 'true', targets: JSON.stringify(targets) }
+  });
+  const envelope = response.response_data;
+  const payload = envelope && envelope.data || response.data || response;
+  const validated = validateUpgradePlan(payload, targets, expectedRegionNames);
+  const status = response.status_code || response._code || response.code;
+  const successfulPreview = validated.success && payload.success === true && payload.regions.every(region =>
+    region.success === true && region.phase === 'planned' && !region.error);
+  if (response.__onlineUpgradeRequestFailure || response.__rainbondRequestFailure ||
+    status !== undefined && !(Number(status) >= 200 && Number(status) < 300) || !successfulPreview) {
+    return previewFailure(response, validated.errors);
+  }
+  return { ...response, upgrade_request_phase: 'preview' };
+}
+
+export async function submitOnlineUpgrade(targets, expectedRegionNames) {
+  const preview = await getOnlineUpgradePlan(targets, expectedRegionNames);
+  if (preview.__onlineUpgradeRequestFailure) return preview;
+  // The Console independently revalidates the plan; retain the original flat map.
   return onlineRequest('/console/update', { method: 'post', data: JSON.stringify(targets) });
 }
 
 export function getOnlineUpgradeStatus(regionName, targets) {
-  if (typeof regionName !== 'string' || !regionName || !validUpgradeTargets(targets)) return Promise.resolve(failureResponse());
+  if (typeof regionName !== 'string' || !regionName || !validOnlineUpgradeTargets(targets)) return Promise.resolve(failureResponse());
   return onlineRequest(`/console/update/regions/${encodeURIComponent(regionName)}/status`, {
     method: 'get', params: { targets: JSON.stringify(targets) }
   });
@@ -57,12 +92,13 @@ export function getOnlineUpgradeImages(version) {
   return onlineRequest(`/console/update/versions/${encodeURIComponent(version)}/images`, { method: 'get' });
 }
 
-export function requestOnlineUpgrade({ operation, version, region, targets } = {}) {
+export function requestOnlineUpgrade({ operation, version, region, targets, expectedRegionNames } = {}) {
   switch (operation) {
     case 'versions': return getOnlineUpgradeVersions();
     case 'details': return getOnlineUpgradeVersion(version);
     case 'images': return getOnlineUpgradeImages(version);
-    case 'start': return submitOnlineUpgrade(targets);
+    case 'plan': return getOnlineUpgradePlan(targets, expectedRegionNames);
+    case 'start': return submitOnlineUpgrade(targets, expectedRegionNames);
     case 'status': return getOnlineUpgradeStatus(region, targets);
     default: return Promise.resolve(failureResponse());
   }

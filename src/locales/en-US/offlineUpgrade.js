@@ -121,6 +121,11 @@ export default {
   "offlineUpgrade.online.message": "Details",
   "offlineUpgrade.online.refreshStatus": "Refresh upgrade status",
   "offlineUpgrade.online.targetHint": "These image targets are retained for status checks. Accepted means the request was accepted.",
-  "offlineUpgrade.online.unconfirmed": "Upgrade acceptance is unconfirmed; inspect each cluster",
+  "offlineUpgrade.online.unconfirmed": "Upgrade submission is unconfirmed. A preview plan is not acceptance. Original targets are retained; this page will not infer omissions or automatically resubmit. Verify each region with read-only checks.",
   "offlineUpgrade.online.regionMismatch": "The acceptance receipt does not match the complete cluster list captured at submission. Verify every cluster before continuing.",
+  "offlineUpgrade.online.restoring": "Reading current version images and the complete cluster list to revalidate the saved upgrade.",
+  "offlineUpgrade.online.restoreInvalid": "The saved record lacks a verifiable submission receipt or regional plan. Verify each region with read-only checks; this page will not resubmit the upgrade.",
+  "offlineUpgrade.online.restoreMismatch": "The saved targets or region set differ from current version images or the complete cluster list. Original targets are retained; manual verification is required.",
+  "offlineUpgrade.online.legacyScope": "This legacy task checks every original target again. It cannot infer that a region has no embedded Console or omit an original target.",
+  "offlineUpgrade.online.notManagedNotice": "This region does not manage an embedded Console (rbd-app-ui), so it is not a target of this regional upgrade. This request does not upgrade an external Console; this notice does not mean the component completed an upgrade.",
 };

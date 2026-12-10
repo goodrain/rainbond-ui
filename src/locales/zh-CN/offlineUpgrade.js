@@ -121,6 +121,11 @@ export default {
   "offlineUpgrade.online.message": "详情",
   "offlineUpgrade.online.refreshStatus": "刷新升级状态",
   "offlineUpgrade.online.targetHint": "保留本次目标镜像用于查询；Accepted 仅表示请求已接受。",
-  "offlineUpgrade.online.unconfirmed": "升级提交结果尚未确认，请核实各集群组件状态",
+  "offlineUpgrade.online.unconfirmed": "升级提交结果尚未确认。预检计划不等于请求已接受；页面保留原始目标，不会推断组件省略或自动重新提交，请人工只读核查各区域。",
   "offlineUpgrade.online.regionMismatch": "升级回执与提交时的完整集群列表不一致，无法确认所有集群均已接受请求。请核实各集群结果。",
+  "offlineUpgrade.online.restoring": "正在读取当前版本镜像和完整集群列表，重新核实上次升级记录。",
+  "offlineUpgrade.online.restoreInvalid": "上次记录缺少可验证的实际提交回执或区域计划，暂不能确认升级结果。请人工只读核查各区域；页面不会重新提交升级。",
+  "offlineUpgrade.online.restoreMismatch": "上次记录与当前版本镜像或完整集群列表不一致，暂不能自动恢复核实。原目标保持保留，请人工核查。",
+  "offlineUpgrade.online.legacyScope": "此历史任务按原始完整目标重新读取状态，不能据此推断某区域不管理内置 Console，也不会省略原目标。",
+  "offlineUpgrade.online.notManagedNotice": "此区域不管理内置 Console（rbd-app-ui），它不属于本次区域升级目标。外置 Console 不会由此请求升级；此说明不表示该组件已完成升级。",
 };
