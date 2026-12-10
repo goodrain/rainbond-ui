@@ -1,5 +1,5 @@
 import React, { PureComponent } from 'react';
-import { Button, Icon, Spin } from 'antd';
+import { Button, Icon, Input, Spin } from 'antd';
 import PluginUtils from '@/utils/pulginUtils';
 import { formatMessage } from '@/utils/intl';
 import { categories } from './navigation';
@@ -69,6 +69,7 @@ export default class StudioCanvas extends PureComponent {
     const addAction = tab === 'code' ? addOauth : tab === 'image' && addRegistry;
     const addLabel = tab === 'code' ? label('connect') : label('addRegistry');
     const admin = currentUser?.is_enterprise_admin && currentUser?.enterprise_id;
+
     let content = llm ? this.props.llmContent : this.props.children;
     if (this.props.waitingForStores) {
       content = <div className={styles.hero}><Spin /></div>;
@@ -88,53 +89,130 @@ export default class StudioCanvas extends PureComponent {
     } else if (database && !engine) {
       content = loadingDatabase ? <Spin /> : <Hero icon="database" title={label('noEngines')} />;
     }
+
     return (
       <main className={styles.studio}>
-        <header className={styles.header}>
-          <div>
-            <h1>{label(componentMode ? 'component' : 'app')}{studio.appName && <small>{studio.appName}</small>}</h1>
-            <p>{label('intro')}</p>
+        <header className={styles.sheetHeader}>
+          <div className={styles.sheetHeaderLeft}>
+            {componentMode ? (
+              <>
+                <span className={styles.sheetTitle}>{label('component')}</span>
+                {studio.appName && (
+                  <span className={styles.sheetBadge}>{studio.appName}</span>
+                )}
+              </>
+            ) : (
+              <>
+                <span className={styles.sheetTitle}>{label('app')}</span>
+                <div className={styles.appNameInput}>
+                  <Input
+                    allowClear
+                    value={studio.customAppName || ''}
+                    onChange={e => studio.onCustomAppNameChange && studio.onCustomAppNameChange(e.target.value)}
+                    placeholder={formatMessage({
+                      id: 'studio.appName.placeholder',
+                      defaultMessage: '应用名称（可选，留空自动按首个组件命名）'
+                    })}
+                  />
+                </div>
+              </>
+            )}
           </div>
           <div className={styles.actions}>
-            {onAgent && <Button icon="robot" onClick={onAgent}>{formatMessage({ id: 'componentOverview.body.CreateComponentModal.agent_guide.action' })}</Button>}
-            <Button icon="arrow-left" onClick={studio.leave}>{label(componentMode ? 'backApp' : 'back')}</Button>
+            {onAgent && (
+              <Button icon="robot" onClick={onAgent}>
+                {formatMessage({ id: 'componentOverview.body.CreateComponentModal.agent_guide.action' })}
+              </Button>
+            )}
+            <Button icon="arrow-left" onClick={studio.leave}>
+              {label(componentMode ? 'backApp' : 'back')}
+            </Button>
           </div>
         </header>
-        <nav aria-label={label('category')} className={styles.tabs}>
-          {categories.map(([key, icon]) => (
-            <button type="button" key={key} aria-pressed={key === tab}
-              onClick={() => navigate(key)}><Icon type={icon} />
-              {label(key === 'native' && componentMode ? 'thirdParty' : key)}
-            </button>
-          ))}
-        </nav>
-        <section className={styles.card}>
-          {!(tab === 'native' && sources.length === 1) && (
-            <nav aria-label={label('source')} className={styles.sources}>
-              {sources.map(item => (
-                <button type="button" key={item.key} aria-pressed={source.key === item.key}
-                  data-testid={item.testid} onClick={() => navigate(tab, item.key)}>{item.title}</button>
-              ))}
-              {addAction && <button type="button" aria-label={addLabel} title={addLabel} onClick={addAction}><Icon type="plus" /></button>}
-            </nav>
-          )}
-          <div className={wide ? styles.wide : styles.form}>
-            {install && tab === 'market' && <Button type="link" icon="arrow-left" onClick={backToList}>{label('backList')}</Button>}
-            {tab === 'code' && this.props.repositoryDetails && <Button type="link" icon="arrow-left" onClick={backToList}>{label('backRepos')}</Button>}
-            {database && !missing && engine && (
-              <div className={styles.engines}>
-                {databaseItems.map(item => (
-                  <button type="button" aria-pressed={item.key === engine.key} key={item.key}
-                    onClick={() => this.setState({ engine: item.key })}>
-                    {item.iconSrc && <img alt="" src={item.iconSrc} />}{item.title}
+
+        <div className={styles.topTabsBar}>
+          <nav
+            aria-label={label('category')}
+            className={styles.topTabsRail}
+            role="tablist"
+            aria-orientation="horizontal"
+          >
+            {categories.map(([key, icon]) => {
+              const isActive = key === tab;
+              return (
+                <button
+                  type="button"
+                  key={key}
+                  role="tab"
+                  aria-selected={isActive}
+                  aria-pressed={isActive}
+                  className={`${styles.topTabItem} ${isActive ? styles.topTabItemActive : ''}`}
+                  onClick={() => navigate(key)}
+                >
+                  <Icon type={icon} className={styles.topTabIcon} />
+                  <span className={styles.topTabLabel}>
+                    {label(key === 'native' && componentMode ? 'thirdParty' : key)}
+                  </span>
+                </button>
+              );
+            })}
+          </nav>
+        </div>
+
+        <div className={styles.sheetBody}>
+          <section className={styles.sheetMain}>
+            {!(tab === 'native' && sources.length === 1) && (
+              <nav aria-label={label('source')} className={styles.sources}>
+                {sources.map(item => (
+                  <button
+                    type="button"
+                    key={item.key}
+                    aria-pressed={source.key === item.key}
+                    data-testid={item.testid}
+                    onClick={() => navigate(tab, item.key)}
+                  >
+                    {item.title}
                   </button>
                 ))}
-              </div>
+                {addAction && (
+                  <button type="button" aria-label={addLabel} title={addLabel} onClick={addAction}>
+                    <Icon type="plus" />
+                  </button>
+                )}
+              </nav>
             )}
-            {content}
-          </div>
-          {footer && <footer className={styles.footer}>{footer}</footer>}
-        </section>
+
+            <div className={styles.contentScroll}>
+              <div className={wide ? styles.wide : styles.form}>
+                {install && tab === 'market' && (
+                  <Button type="link" icon="arrow-left" onClick={backToList}>{label('backList')}</Button>
+                )}
+                {tab === 'code' && this.props.repositoryDetails && (
+                  <Button type="link" icon="arrow-left" onClick={backToList}>{label('backRepos')}</Button>
+                )}
+                {database && !missing && engine && (
+                  <div className={styles.engines}>
+                    {databaseItems.map(item => (
+                      <button
+                        type="button"
+                        aria-pressed={item.key === engine.key}
+                        key={item.key}
+                        onClick={() => this.setState({ engine: item.key })}
+                      >
+                        {item.iconSrc && <img alt="" src={item.iconSrc} />}
+                        {item.title}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {content}
+              </div>
+            </div>
+
+            {footer && <footer className={styles.footer}>{footer}</footer>}
+          </section>
+        </div>
+
         {dialogs}
       </main>
     );

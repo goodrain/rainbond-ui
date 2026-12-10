@@ -507,14 +507,20 @@ class EnterpriseLayout extends PureComponent {
         (activeRegionName && pluginList && pluginList[activeRegionName]) ||
         this.props.teamPluginsList ||
         [];
+      const enterprisePluginRegion =
+        Object.keys(pluginList || {}).find(regionKey =>
+          pluginUtile.isInstallEnterprisePlugin(pluginList[regionKey])
+        ) || '';
       const menuOptions = {
         eid,
         currentUser,
         platformPluginMap: pluginList,
         clusterList,
-        rainbondInfo
+        rainbondInfo,
+        showEnterprisePlugin: this.state.showEnterprisePlugin,
+        enterprisePluginRegion
       };
-      // 核心原则：左侧主侧边栏始终存在；进入「设置」相关页面时在内容区左侧展示可展开/收起的二级 Tab 栏
+      // 核心原则：左侧主侧边栏始终存在；进入「平台设置」相关页面时在内容区右侧展示统一的分组设置导航
       const sidebarMenuData = getTeamWorkspaceMenuData(
         activeTeamName,
         activeRegionName,
@@ -601,26 +607,9 @@ class EnterpriseLayout extends PureComponent {
             {showSettingsSubTabs ? (
               <Content
                 key={eid}
-                className={`rbd-inset-canvas ${styles.bgc}`}
-                style={{
-                  display: 'flex',
-                  flexDirection: 'row',
-                  overflow: 'hidden'
-                }}
+                className={`rbd-inset-canvas ${styles.bgc} ${styles.platformSettingsShell}`}
               >
-                <SettingsSubTabs
-                  items={settingsSubTabs}
-                  pathname={pathname}
-                  onNavigate={targetPath => this.props.dispatch(routerRedux.push(targetPath))}
-                />
-                <div
-                  style={{
-                    flex: 1,
-                    minWidth: 0,
-                    height: '100%',
-                    overflow: 'auto'
-                  }}
-                >
+                <div className={styles.platformSettingsMain}>
                   <div
                     key={showTransition ? '' : this.props.location.pathname}
                     className="rbd-page-fade-in"
@@ -636,6 +625,12 @@ class EnterpriseLayout extends PureComponent {
                     </Authorized>
                   </div>
                 </div>
+                <SettingsSubTabs
+                  items={settingsSubTabs}
+                  pathname={pathname}
+                  location={location}
+                  onNavigate={targetPath => this.props.dispatch(routerRedux.push(targetPath))}
+                />
               </Content>
             ) : (
               <Content

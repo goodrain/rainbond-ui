@@ -3,6 +3,7 @@
 const componentOverview = {
   'studio.more': 'Load more',
   'studio.app': 'Create application',
+  'studio.appName.placeholder': 'Application name (optional, defaults to first component)',
   'studio.component': 'Create component',
   'studio.intro': 'Install from a catalog or deploy from source, images, or cloud-native configuration.',
   'studio.market': 'App market',

@@ -280,7 +280,7 @@ function menuData(teamName, regionName, permissionsInfo, pluginList, enterpriseS
 
   if (isAdmin && enterpriseId) {
     infrastructureItems.push({
-      name: formatMessage({ id: 'menu.enterprise.team' }),
+      name: formatMessage({ id: 'menu.enterprise.team_and_user', defaultMessage: '团队与用户' }),
       icon: getMenuSvg.getSvg('teams'),
       path: `enterprise/${enterpriseId}/teams`,
       authority: ['admin', 'user']
@@ -304,8 +304,16 @@ function menuData(teamName, regionName, permissionsInfo, pluginList, enterpriseS
   return menuGroups;
 }
 
+function buildEnterpriseSettingTabPath(eid, tab, regionName) {
+  const query = [`tab=${encodeURIComponent(tab)}`];
+  if (regionName) {
+    query.push(`regionName=${encodeURIComponent(regionName)}`);
+  }
+  return `enterprise/${eid}/setting?${query.join('&')}`;
+}
+
 /**
- * 生成左下角「设置」对应的右侧画布内二级 Tab 列表（默认展示平台设置，含用户管理、应用模版、存储管理与平台插件；不含资源概览）
+ * 生成左下角「平台设置」对应的右侧竖向滑块导航（常规设置、平台管理员、应用市场、存储管理、版本更新，以及平台级插件）
  */
 export const getPlatformSettingsSubTabs = (teamName, regionName, permissionsInfo, pluginList, enterpriseSettings, options = {}) => {
   const { eid, currentUser, platformPluginMap, clusterList, rainbondInfo } = options || {};
@@ -326,20 +334,22 @@ export const getPlatformSettingsSubTabs = (teamName, regionName, permissionsInfo
 
   const items = [
     {
-      name: formatMessage({ id: 'menu.enterprise.setting', defaultMessage: '平台设置' }),
-      icon: getMenuSvg.getSvg('setting'),
-      path: `enterprise/${enterpriseId}/setting`,
+      key: 'general',
+      settingTab: 'general',
+      name: formatMessage({ id: 'menu.platformSettings.general', defaultMessage: '常规设置' }),
+      path: buildEnterpriseSettingTabPath(enterpriseId, 'general'),
       authority: ['admin', 'user']
     },
     {
-      name: formatMessage({ id: 'menu.enterprise.user', defaultMessage: '用户管理' }),
-      icon: getMenuSvg.getSvg('users'),
-      path: `enterprise/${enterpriseId}/users`,
+      key: 'management',
+      settingTab: 'management',
+      name: formatMessage({ id: 'enterpriseSetting.TabPane.enterpriseAdmin', defaultMessage: '平台管理员' }),
+      path: buildEnterpriseSettingTabPath(enterpriseId, 'management'),
       authority: ['admin', 'user']
     },
     {
-      name: formatMessage({ id: 'menu.enterprise.share' }),
-      icon: getMenuSvg.getSvg('shareAlt'),
+      key: 'share',
+      name: formatMessage({ id: 'menu.enterprise.share', defaultMessage: '应用市场' }),
       path: `enterprise/${enterpriseId}/shared/local`,
       authority: ['admin', 'user']
     }
@@ -347,9 +357,29 @@ export const getPlatformSettingsSubTabs = (teamName, regionName, permissionsInfo
 
   if (firstClusterName) {
     items.push({
+      key: 'platform-resources',
       name: formatMessage({ id: 'menu.enterprise.platform_resources', defaultMessage: '存储管理' }),
-      icon: getMenuSvg.getSvg('StorageMgtL'),
       path: `enterprise/${enterpriseId}/region/${firstClusterName}/platform-resources`,
+      authority: ['admin', 'user']
+    });
+  }
+
+  items.push({
+    key: 'updateversion',
+    settingTab: 'updateversion',
+    name: formatMessage({ id: 'enterpriseSetting.TabPane.updateVersion', defaultMessage: '版本更新' }),
+    path: buildEnterpriseSettingTabPath(enterpriseId, 'updateVersion'),
+    authority: ['admin', 'user']
+  });
+
+  // 平台级插件紧随其后（AI助手配置、计量计费、其他动态平台插件）
+  const agentEnabled = isRainbondInfoAgentEnabled(rainbondInfo);
+  const agentPlugin = PluginUtil.getPluginInfo(normalizedMap, 'rainbond-agent');
+  if (agentEnabled && agentPlugin && Object.keys(agentPlugin).length > 0) {
+    items.push({
+      key: 'rainbond-agent',
+      name: formatMessage({ id: 'menu.enterprise.agent_config', defaultMessage: 'AI助手配置' }),
+      path: buildPlatformPluginPath(enterpriseId, 'rainbond-agent', Object.keys(agentPlugin)).replace(/^\//, ''),
       authority: ['admin', 'user']
     });
   }
@@ -357,20 +387,9 @@ export const getPlatformSettingsSubTabs = (teamName, regionName, permissionsInfo
   const billPlugin = PluginUtil.getPluginInfo(normalizedMap, 'rainbond-bill');
   if (billPlugin && Object.keys(billPlugin).length !== 0) {
     items.push({
+      key: 'rainbond-bill',
       name: formatMessage({ id: 'menu.enterprise.billing', defaultMessage: '计量计费' }),
-      icon: getMenuSvg.getSvg('bill'),
       path: buildPlatformPluginPath(enterpriseId, 'rainbond-bill', Object.keys(billPlugin)).replace(/^\//, ''),
-      authority: ['admin', 'user']
-    });
-  }
-
-  const agentEnabled = isRainbondInfoAgentEnabled(rainbondInfo);
-  const agentPlugin = PluginUtil.getPluginInfo(normalizedMap, 'rainbond-agent');
-  if (agentEnabled && agentPlugin && Object.keys(agentPlugin).length > 0) {
-    items.push({
-      name: formatMessage({ id: 'menu.enterprise.agent_config', defaultMessage: 'AI助手配置' }),
-      icon: getMenuSvg.getSvg('agentConfig'),
-      path: buildPlatformPluginPath(enterpriseId, 'rainbond-agent', Object.keys(agentPlugin)).replace(/^\//, ''),
       authority: ['admin', 'user']
     });
   }
@@ -397,8 +416,8 @@ export const getPlatformSettingsSubTabs = (teamName, regionName, permissionsInfo
     const platformGroups = groupPluginsByLogicalId(platformPluginObj);
     platformGroups.forEach(({ logicalId, plugin, regionNames }) => {
       items.push({
+        key: logicalId,
         name: plugin.display_name,
-        icon: getMenuSvg.getSvg('plugin'),
         path: buildPlatformPluginPath(enterpriseId, logicalId, regionNames).replace(/^\//, ''),
         authority: ['admin', 'user']
       });
@@ -457,15 +476,9 @@ function settingsMenuData(teamName, regionName, permissionsInfo, pluginList, ent
         authority: ['admin', 'user']
       },
       {
-        name: formatMessage({ id: 'menu.enterprise.team' }),
+        name: formatMessage({ id: 'menu.enterprise.team_and_user', defaultMessage: '团队与用户' }),
         icon: getMenuSvg.getSvg('teams'),
         path: `enterprise/${enterpriseId}/teams`,
-        authority: ['admin', 'user']
-      },
-      {
-        name: formatMessage({ id: 'menu.sidebar.members', defaultMessage: '成员管理' }),
-        icon: getMenuSvg.getSvg('users'),
-        path: `enterprise/${enterpriseId}/users`,
         authority: ['admin', 'user']
       },
       {

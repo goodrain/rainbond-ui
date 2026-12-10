@@ -321,7 +321,7 @@ export const isWorkspaceEnterpriseRoute = (pathname = '') => {
   ) {
     return true;
   }
-  if (/^\/enterprise\/[^/]+\/teams(\/|$)/.test(cleanPath)) {
+  if (/^\/enterprise\/[^/]+\/(teams|users)(\/|$)/.test(cleanPath)) {
     return true;
   }
   if (/^\/enterprise\/[^/]+\/extension(\/|$)/.test(cleanPath)) {
@@ -338,7 +338,7 @@ export const isWorkspaceEnterpriseRoute = (pathname = '') => {
 };
 
 /**
- * 判断当前路由是否属于「设置」模块（展示左侧可展开/收起的二级 Tab 栏并高亮左下角设置入口）
+ * 判断当前路由是否属于「平台设置」模块（在右侧展示统一分组设置导航并高亮左下角平台设置入口）
  */
 export const isSettingsSubTabRoute = (pathname = '') => {
   const cleanPath = String(pathname || '').split('?')[0];
@@ -349,6 +349,49 @@ export const isSettingsSubTabRoute = (pathname = '') => {
     return false;
   }
   return !isWorkspaceEnterpriseRoute(cleanPath);
+};
+
+/**
+ * 解析 /enterprise/:eid/setting 页面当前激活的右侧导航 Tab（兼容旧版 ?type=updateVersion 及原内部 tab）
+ */
+export const resolveEnterpriseSettingTab = (location = {}) => {
+  const query = (location && location.query) || {};
+  let tab = query.tab;
+  let type = query.type;
+  if (!tab && !type && location && location.search) {
+    const params = new URLSearchParams(location.search);
+    tab = params.get('tab');
+    type = params.get('type');
+  }
+  const normalizedTab = String(tab || '').trim().toLowerCase();
+  const normalizedType = String(type || '').trim().toLowerCase();
+  if (normalizedTab === 'management') {
+    return 'management';
+  }
+  if (normalizedTab === 'updateversion' || normalizedType === 'updateversion') {
+    return 'updateversion';
+  }
+  return 'general';
+};
+
+/**
+ * 解析「常规设置」内部的二级子项（基础设置 / 个性化配置）
+ */
+export const resolveGeneralSettingSubTab = (location = {}) => {
+  const query = (location && location.query) || {};
+  let tab = query.tab;
+  let sub = query.sub;
+  if (!tab && !sub && location && location.search) {
+    const params = new URLSearchParams(location.search);
+    tab = params.get('tab');
+    sub = params.get('sub');
+  }
+  const normalizedSub = String(sub || '').trim().toLowerCase();
+  const normalizedTab = String(tab || '').trim().toLowerCase();
+  if (normalizedSub === 'individuation' || normalizedTab === 'individuation') {
+    return 'individuation';
+  }
+  return 'infrastructure';
 };
 
 /**

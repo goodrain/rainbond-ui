@@ -595,6 +595,7 @@ export default class app extends Component {
         key: 'addComponent',
         type: 'button',
         icon: 'plus',
+        buttonType: 'primary',
         text: <FormattedMessage id="versionUpdata_6_4.overview.add" defaultMessage="添加" />,
         show: isCreate && !isSlidePanel,
         disabled: false,
@@ -752,8 +753,9 @@ export default class app extends Component {
       content.push(
         <Button
           key="appDetail"
-          type={isAdvancedOpen ? 'primary' : 'default'}
+          type="default"
           icon="setting"
+          className={isAdvancedOpen ? styles.advancedActiveButton : undefined}
           onClick={() => (isAdvancedOpen ? this.handleClose() : this.handleOpenAdvanced('overview'))}
           style={{ marginRight: 8 }}
         >
@@ -1069,7 +1071,7 @@ export default class app extends Component {
     const showStorageUsed = shouldLoadStorageUsage(pluginsList);
     return (
       <div className={styles.container}>
-        <div className={styles.header_container}>
+        <div className={`${styles.header_container} ${addComponentOrAppDetail === 'appDetail' && !isExiting ? styles.header_container_hidden : ''}`}>
           <div
             className={styles.header_left}
             onMouseEnter={() => this.setState({ headerLeftExpanded: true })}
@@ -1108,18 +1110,18 @@ export default class app extends Component {
             {this.checkPermissions()}
           </div>
         </div>
-        {addComponentOrAppDetail && (
+        {addComponentOrAppDetail === 'appDetail' && (
           <div
-            className={`${styles.content_container} ${styles.animatedContainer} ${isExiting ? styles.exit : ''}`}
+            className={styles.advanced_slide_backdrop}
+            onClick={e => {
+              if (e.target === e.currentTarget) {
+                this.handleClose();
+              }
+            }}
           >
-            {addComponentOrAppDetail !== 'appDetail' && (
-              <Button onClick={this.handleClose} style={{ position: 'absolute', top: 12, right: 6, zIndex: 10 }} type='link'>
-                <Icon type="close" style={{ fontSize: 20 }} />
-              </Button>
-            )}
-
-            {addComponentOrAppDetail === 'appDetail' && (
+            <div className={`${styles.advanced_slide_panel} ${isExiting ? styles.advanced_slide_panel_exit : ''}`}>
               <AppAdvancedPanel
+                appName={currApp.group_name || groupDetail.group_name}
                 activeTab={this.state.advancedTab}
                 onTabChange={this.handleAdvancedTabChange}
                 onClose={this.handleClose}
@@ -1295,11 +1297,20 @@ export default class app extends Component {
                     <p>{formatMessage({ id: 'appOverview.config' })}</p>
                     <h6>{currApp.config_group_num || 0}</h6>
                   </div>
+                  </div>
                 </div>
-              </div>
                 )}
               />
-            )}
+            </div>
+          </div>
+        )}
+        {addComponentOrAppDetail && addComponentOrAppDetail !== 'appDetail' && (
+          <div
+            className={`${styles.content_container} ${styles.animatedContainer} ${isExiting ? styles.exit : ''}`}
+          >
+            <Button onClick={this.handleClose} style={{ position: 'absolute', top: 12, right: 6, zIndex: 10 }} type='link'>
+              <Icon type="close" style={{ fontSize: 20 }} />
+            </Button>
             {addComponentOrAppDetail === 'addComponent' && (
               <div className={styles.add_component_container}>
                 <AddServiceComponent

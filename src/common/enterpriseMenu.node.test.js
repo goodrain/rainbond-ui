@@ -50,4 +50,9 @@ assert.ok(
   'enterprise platform plugin menus should not render one item per region'
 );
 
+assert.ok(
+  source.includes('/^\\/enterprise\\/[^/]+\\/(teams|users)(\\/|$)/'),
+  'enterprise menu should treat both teams and legacy users routes as workspace routes'
+);
+
 console.log('enterprise menu monitoring center tests passed');

@@ -13,6 +13,8 @@
     justify-content: space-between;
     border-top-left-radius: 5px;
     border-top-right-radius: 5px;
+    transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+    transform-origin: top;
 
     .header_left {
       display: flex;
@@ -63,6 +65,12 @@
     }
 
     .header_right {
+      .advancedActiveButton {
+        color: @primary-color !important;
+        background: fade(@primary-color, 8%) !important;
+        border-color: fade(@primary-color, 35%) !important;
+      }
+
       .operationButtonWrap {
         display: inline-block;
         margin-right: 8px;
@@ -100,6 +108,69 @@
         }
       }
     }
+  }
+
+  .header_container_hidden {
+    opacity: 0;
+    transform: translateY(-100%) scale(0.95);
+    filter: blur(4px);
+    pointer-events: none;
+  }
+}
+
+.advanced_slide_backdrop {
+  position: absolute;
+  top: -16px;
+  left: -20px;
+  right: -20px;
+  height: calc(100vh - var(--rbd-header-height, 48px) - var(--rbd-app-tabs-height, 0px));
+  background: transparent;
+  z-index: 300;
+  overflow: hidden;
+}
+
+.advanced_slide_panel {
+  padding: 12px 18px;
+  box-sizing: border-box;
+  width: 68%;
+  height: 98%;
+  background-color: #fff;
+  position: absolute;
+  right: .6%;
+  bottom: 1%;
+  border-radius: 10px;
+  border: 1px solid #ddd;
+  box-shadow: 0 0 10px 0 rgba(0, 0, 0, 0.1);
+  padding-top: 18px;
+  z-index: 300;
+  animation: slidePanelIn 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
+  will-change: transform, opacity;
+}
+
+.advanced_slide_panel_exit {
+  animation: slidePanelOut 0.4s cubic-bezier(0.4, 0, 0.6, 1) forwards;
+  pointer-events: none;
+}
+
+@keyframes slidePanelIn {
+  from {
+    transform: translate(100%, 100%);
+    opacity: 0;
+  }
+  to {
+    transform: translate(0, 0);
+    opacity: 1;
+  }
+}
+
+@keyframes slidePanelOut {
+  from {
+    transform: translate(0, 0);
+    opacity: 1;
+  }
+  to {
+    transform: translate(100%, 100%);
+    opacity: 0;
   }
 }
 
@@ -165,6 +236,7 @@
       display: flex;
       align-items: center;
       justify-content: center;
+      flex-wrap: wrap;
 
       &>span:nth-of-type(1) {
         font-size: @rbd-content-size;
@@ -189,7 +261,7 @@
     justify-content: space-around;
 
     &>div {
-      width: 18%;
+      width: 23%;
       height: 140px;
       padding: 16px;
 

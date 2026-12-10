@@ -8,7 +8,7 @@ import apiconfig from '../../../config/api.config';
 import cookie from '../../utils/cookie';
 import { pinyin } from 'pinyin-pro';
 import styles from './index.less';
-const { normalizeRegionOptions } = require('./regionOptions');
+const { normalizeRegionOptions, normalizeSingleRegionPayload } = require('./regionOptions');
 
 const FormItem = Form.Item;
 const { Option } = Select;
@@ -82,9 +82,13 @@ class CreateTeam extends PureComponent {
       .then(data => {
         const regions = normalizeRegionOptions(data && data.list);
         this.setState({ regions, regionLoading: false }, () => {
-          // 如果只有一个集群，在 bind tab 下自动选中
-          if (regions.length === 1 && this.state.activeTab === 'bind') {
-            this.loadNamespaces(regions[0].region_name);
+          // 仅有一个集群时自动默认选中
+          if (regions.length === 1) {
+            if (this.state.activeTab === 'bind') {
+              this.loadNamespaces(regions[0].region_name);
+            } else if (this.props.form && !this.props.form.getFieldValue('useable_regions')) {
+              this.props.form.setFieldsValue({ useable_regions: regions[0].region_name });
+            }
           }
         });
       })
@@ -154,7 +158,10 @@ class CreateTeam extends PureComponent {
         if (values.logo) {
           values.logo = imageUrl;
         }
-        onOk(values);
+        onOk({
+          ...values,
+          useable_regions: normalizeSingleRegionPayload(values.useable_regions)
+        });
       }
     });
   };
@@ -319,7 +326,6 @@ class CreateTeam extends PureComponent {
                 })(
                   <Select
                     getPopupContainer={triggerNode => triggerNode.parentNode}
-                    mode="multiple"
                     style={{ width: '100%' }}
                     placeholder={formatMessage({ id: 'popover.enterpriseOverview.setUpTeam.message.colony' })}
                   >

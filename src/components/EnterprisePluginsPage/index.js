@@ -31,7 +31,7 @@ export default class Backup extends Component {
   loadEnterpriseClusters = () => {
     const urlParams = new URLSearchParams(window.location.search || window.location.hash.split('?')[1]);
     const region_name = urlParams.get('regionName');
-    const regionName = Global.getCurrRegionName() || this.props?.match?.params?.regionID  || region_name 
+    const regionName = Global.getCurrRegionName() || this.props?.match?.params?.regionID || region_name || this.props?.regionName;
     this.loadPluginList(regionName);
   };
   loadPluginList = (regionName) => {

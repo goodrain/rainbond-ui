@@ -12,17 +12,37 @@ class UserRemoteSelect extends React.Component {
     this.lastFetchId = 0;
     this.state = {
       data: [],
-      value: [],
+      value: props.value || [],
       fetching: false
     };
   }
   componentDidMount() {
     this.fetchUser();
   }
+  componentDidUpdate(prevProps) {
+    if (
+      prevProps.teamName !== this.props.teamName ||
+      prevProps.refreshKey !== this.props.refreshKey
+    ) {
+      this.fetchUser();
+    }
+    if (
+      this.props.value !== undefined &&
+      prevProps.value !== this.props.value
+    ) {
+      this.setState({ value: this.props.value || [] });
+    }
+  }
   fetchUser = value => {
+    const { dispatch, teamName } = this.props;
+    const team_name = teamName || globalUtil.getCurrTeamName();
+    if (!team_name) {
+      this.setState({ data: [], fetching: false });
+      return;
+    }
+    this.lastFetchId += 1;
+    const fetchId = this.lastFetchId;
     this.setState({ data: [], fetching: true });
-    const { dispatch } = this.props;
-    const team_name = globalUtil.getCurrTeamName();
 
     dispatch({
       type: 'user/searchEnterpriseNoTeamUser',
@@ -33,9 +53,14 @@ class UserRemoteSelect extends React.Component {
         page: 1
       },
       callback: response => {
+        if (fetchId !== this.lastFetchId) {
+          return;
+        }
         if (response) {
           const data = response.list || [];
           this.setState({ data, fetching: false });
+        } else {
+          this.setState({ fetching: false });
         }
       }
     });
@@ -49,13 +74,15 @@ class UserRemoteSelect extends React.Component {
   };
   render() {
     const { fetching, data, value } = this.state;
+    const { placeholder } = this.props;
+    const currentValue = this.props.value !== undefined ? this.props.value : value;
     return (
       <Select
         getPopupContainer={triggerNode => triggerNode.parentNode}
         mode="multiple"
         labelInValue
-        value={value}
-        placeholder={formatMessage({id:'placeholder.userName.search'})}
+        value={currentValue}
+        placeholder={placeholder || formatMessage({id:'placeholder.userName.search'})}
         notFoundContent={fetching ? <Spin size="small" /> : null}
         filterOption={false}
         onSearch={this.fetchUser}
@@ -63,7 +90,11 @@ class UserRemoteSelect extends React.Component {
         style={{ width: '100%' }}
       >
         {data.map(d => (
-          <Option key={d.user_id}>{d.nick_name}</Option>
+          <Option key={d.user_id} value={d.user_id}>
+            {d.real_name && d.real_name !== d.nick_name
+              ? `${d.nick_name} (${d.real_name})`
+              : d.nick_name}
+          </Option>
         ))}
       </Select>
     );

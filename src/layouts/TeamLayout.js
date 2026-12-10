@@ -1504,31 +1504,32 @@ class TeamLayout extends PureComponent {
                     flex: 1,
                     minWidth: 0,
                     height: '100%',
-                    overflow: this.isAppOverviewPath(pathname) ? 'hidden' : 'auto',
+                    overflow: this.isAppOverviewPath(pathname) || isCreateStudio ? 'hidden' : 'auto',
                     padding: this.isAppOverviewPath(pathname) || isCreateStudio || (pathname && pathname.includes('/helminstall')) ? '0' : '16px 24px 0'
                   }}
                 >
                   {renderContent()}
-                  {showFooter && <CustomFooter />}
+                  {showFooter && !isCreateStudio && <CustomFooter />}
                 </div>
               </Content>
             ) : (
               <Content
                 className="rbd-inset-canvas"
                 style={{
-                  overflow: this.state.GroupShow ? (overflow || 'auto') : 'auto'
+                  overflow: isCreateStudio ? 'hidden' : (this.state.GroupShow ? (overflow || 'auto') : 'auto')
                 }}
               >
                 <div
                   key={this.props.location.pathname}
                   className="rbd-page-fade-in"
                   style={{
+                    height: isCreateStudio ? '100%' : undefined,
                     minHeight: '100%',
                     padding: !isCreateStudio && !this.state.GroupShow && isApp ? '16px 24px 0' : '0'
                   }}
                 >
                   {renderContent()}
-                  {showFooter && <CustomFooter />}
+                  {showFooter && !isCreateStudio && <CustomFooter />}
                 </div>
               </Content>
             )}

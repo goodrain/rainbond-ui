@@ -1,5 +1,5 @@
 const assert = require('assert');
-const { normalizeRegionOptions } = require('./regionOptions');
+const { normalizeRegionOptions, normalizeSingleRegionPayload } = require('./regionOptions');
 
 const source = [
   { region_name: 'rainbond', region_alias: 'Default' },
@@ -15,5 +15,11 @@ assert.deepStrictEqual(normalizeRegionOptions(source), [
 ]);
 assert.deepStrictEqual(normalizeRegionOptions({ list: source }), []);
 assert.deepStrictEqual(normalizeRegionOptions(null), []);
+
+assert.deepStrictEqual(normalizeSingleRegionPayload('rainbond'), ['rainbond']);
+assert.deepStrictEqual(normalizeSingleRegionPayload('  edge  '), ['edge']);
+assert.deepStrictEqual(normalizeSingleRegionPayload(['rainbond', 'edge']), ['rainbond']);
+assert.deepStrictEqual(normalizeSingleRegionPayload(''), []);
+assert.deepStrictEqual(normalizeSingleRegionPayload(null), []);
 
 console.log('create team region option tests passed');

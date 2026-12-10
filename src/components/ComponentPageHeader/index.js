@@ -19,7 +19,11 @@ export default class PageHeader extends PureComponent {
       this.props.onTabChange(key);
     }
   };
-  handleClose = () => {    
+  handleClose = () => {
+    if (typeof this.props.onClose === 'function') {
+      this.props.onClose();
+      return;
+    }
     this.props.dispatch(
       routerRedux.push(
         `/team/${globalUtil.getCurrTeamName()}/region/${globalUtil.getCurrRegionName()}/apps/${globalUtil.getAppID()}/overview`

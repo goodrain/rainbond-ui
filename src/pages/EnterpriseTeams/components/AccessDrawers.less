@@ -1,0 +1,88 @@
+@import '~antd/lib/style/themes/default.less';
+
+.drawerHeaderMeta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.drawerSubInfo {
+  font-size: @rbd-auxiliary-size;
+  color: @text-color-secondary;
+  font-weight: normal;
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.toolbarActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.addPanel {
+  background: @rbd-background-color;
+  border: 1px solid @border-color-base;
+  border-radius: 6px;
+  padding: 16px;
+  margin-bottom: 16px;
+}
+
+.addPanelRow {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.addPanelLabel {
+  font-size: @rbd-auxiliary-size;
+  color: @text-color-secondary;
+  margin-bottom: 4px;
+}
+
+.addPanelFooter {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.roleTagList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.notJoinedText {
+  color: @rbd-label-color;
+  font-size: @rbd-auxiliary-size;
+}
+
+.inlineActionGroup {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.dangerLink {
+  color: @error-color;
+
+  &:hover {
+    color: @error-color;
+    opacity: 0.85;
+  }
+}
+
+.disabledLink {
+  color: @rbd-label-color;
+  cursor: not-allowed;
+}

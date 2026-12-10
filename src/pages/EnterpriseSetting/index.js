@@ -1,4 +1,3 @@
-import { Tabs } from 'antd';
 import { connect } from 'dva';
 import { routerRedux } from 'dva/router';
 import React, { PureComponent } from 'react';
@@ -6,20 +5,21 @@ import { TransitionGroup, CSSTransition } from 'react-transition-group';
 import PageHeaderLayout from '../../layouts/PageHeaderLayout';
 import userUtil from '../../utils/user';
 import pageheaderSvg from '@/utils/pageHeaderSvg';
-import DeferredConsolePage from '../DeferredConsolePage';
 import Infrastructure from './infrastructure';
 import { FormattedMessage } from 'umi';
+import { formatMessage } from '@/utils/intl';
 import Management from './management';
 import rainbondUtil from '../../utils/rainbond';
-import pluginUtile from '../../utils/pulginUtils'
+import pluginUtile from '../../utils/pulginUtils';
 import global from '@/utils/global';
 import UpdateVersion from './updateVersion';
-import EnterprisePluginsPage from '../../components/EnterprisePluginsPage'
+import EnterprisePluginsPage from '../../components/EnterprisePluginsPage';
+import {
+  resolveEnterpriseSettingTab,
+  resolveGeneralSettingSubTab
+} from '../../common/enterpriseMenu';
 import defaultLogo from '../../../public/logo-icon.png';
-import styles from "./index.less"
-
-
-const { TabPane } = Tabs;
+import styles from './index.less';
 
 @connect(({ user, list, loading, global, index, region }) => ({
   user: user.currentUser,
@@ -42,30 +42,29 @@ export default class EnterpriseSetting extends PureComponent {
     const adminer = userUtil.isCompanyAdmin(user);
     this.state = {
       adminer,
-      activeKey: 'infrastructure',
-      showEnterprisePlugin: false
+      showEnterprisePlugin: false,
+      region_name: ''
     };
   }
+
   componentWillMount() {
     const { adminer } = this.state;
-    const { dispatch, location } = this.props;
+    const { dispatch } = this.props;
     if (!adminer) {
-      dispatch(routerRedux.push(`/`));
+      dispatch(routerRedux.push('/'));
+      return;
     }
-    this.isShowEnterprisePlugin()
-    // 判断地址栏是否有showupdate, 存在显示版本更新列表
-    if (location.query.type == 'updateVersion') {
-      this.setState({ activeKey: 'updateversion' })
+    this.isShowEnterprisePlugin();
+  }
+
+  componentDidUpdate(prevProps) {
+    if (
+      prevProps.cluster_info !== this.props.cluster_info &&
+      !this.state.showEnterprisePlugin
+    ) {
+      this.isShowEnterprisePlugin();
     }
   }
-  onChange = key => {
-    const { dispatch } = this.props
-    const { region_name } = this.state
-    this.setState({ activeKey: key });
-    if (key == 'upload' || key == 'individuation' || key == 'OverMark') {
-      dispatch(routerRedux.push(`/enterprise/${global.getCurrEnterpriseId()}/setting?regionName=${region_name}`));
-    }
-  };
 
   isShowEnterprisePlugin = () => {
     const { dispatch, cluster_info } = this.props;
@@ -74,34 +73,43 @@ export default class EnterpriseSetting extends PureComponent {
       dispatch({
         type: 'global/getPluginList',
         payload: { enterprise_id: global.getCurrEnterpriseId(), region_name: item.region_name },
-        callback: (res) => {
+        callback: res => {
           if (res && res.list) {
-            const showEnterprisePlugin = pluginUtile.isInstallEnterprisePlugin(res.list)
+            const showEnterprisePlugin = pluginUtile.isInstallEnterprisePlugin(res.list);
             if (showEnterprisePlugin) {
               this.setState({
                 showEnterprisePlugin: true,
                 region_name: item.region_name
-              })
+              });
             }
           }
         },
-        handleError: () => {
-          this.setState({ plugins: {}, loading: false });
-        },
+        handleError: () => {}
       });
-    })
+    });
+  };
 
-  }
-
-  handlePlatformBasicInfo = () => {
+  handleGeneralSubTabChange = subKey => {
     const {
+      dispatch,
       match: {
         params: { eid }
-      },
-      rainbondInfo,
-      enterprise,
-      objectStorageLongin
-    } = this.props
+      }
+    } = this.props;
+    const { region_name } = this.state;
+    const enterpriseId = eid || global.getCurrEnterpriseId();
+    if (subKey === 'individuation') {
+      const regionQuery = region_name ? `&regionName=${encodeURIComponent(region_name)}` : '';
+      dispatch(
+        routerRedux.push(`/enterprise/${enterpriseId}/setting?tab=general&sub=individuation${regionQuery}`)
+      );
+      return;
+    }
+    dispatch(routerRedux.push(`/enterprise/${enterpriseId}/setting?tab=general`));
+  };
+
+  handlePlatformBasicInfo = () => {
+    const { rainbondInfo, enterprise } = this.props;
     let infos = {};
     if (rainbondInfo) {
       const fetchLogo = (rainbondInfo?.disable_logo
@@ -111,16 +119,16 @@ export default class EnterpriseSetting extends PureComponent {
         ? rainbondInfo.favicon.value
         : rainbondUtil.fetchFavicon(rainbondInfo);
       const title =
-        (rainbondInfo && rainbondInfo.title && rainbondInfo.title.value) || (rainbondInfo.diy_customer == 'rainbond' ? '云原生应用管理平台' : '煤科云PaaS平台');
+        (rainbondInfo && rainbondInfo.title && rainbondInfo.title.value) ||
+        (rainbondInfo.diy_customer == 'rainbond' ? '云原生应用管理平台' : '煤科云PaaS平台');
       const enterpriseTitle =
         (enterprise && enterprise.enterprise_alias) ||
         (rainbondInfo && rainbondInfo.enterprise_alias);
       const doc_url = rainbondUtil.documentPlatform_url(enterprise);
       const officialDemo = rainbondUtil.officialDemoEnable(enterprise);
-      const footer = rainbondInfo.footer && rainbondInfo.footer.value || '';
+      const footer = (rainbondInfo.footer && rainbondInfo.footer.value) || '';
       const showSecurityRestrictions = rainbondInfo?.security_restrictions?.enable;
       const login_image = rainbondInfo?.login_image?.value || '';
-      // eslint-disable-next-line no-const-assign
       infos = {
         logo: fetchLogo,
         title,
@@ -134,46 +142,99 @@ export default class EnterpriseSetting extends PureComponent {
         rainbondInfo
       };
     }
-    return infos
-  }
+    return infos;
+  };
 
-  render() {
-    const { adminer, activeKey, showEnterprisePlugin } = this.state;
+  getHeaderMeta = activeKey => {
+    switch (activeKey) {
+      case 'management':
+        return {
+          title: <FormattedMessage id="enterpriseSetting.TabPane.enterpriseAdmin" />,
+          content: ''
+        };
+      case 'updateversion':
+        return {
+          title: <FormattedMessage id="enterpriseSetting.TabPane.updateVersion" />,
+          content: ''
+        };
+      case 'general':
+      default:
+        return {
+          title: formatMessage({ id: 'menu.platformSettings.general', defaultMessage: '常规设置' }),
+          content: <FormattedMessage id="enterpriseSetting.PageHeaderLayout.content" />
+        };
+    }
+  };
+
+  renderGeneralContent = generalSubTab => {
+    const { showEnterprisePlugin, region_name } = this.state;
     const {
       match: {
         params: { eid }
       },
-      rainbondInfo,
-      enterprise,
-      objectStorageLongin,
-    } = this.props
+      objectStorageLongin
+    } = this.props;
+    const platformBasicInfo = this.handlePlatformBasicInfo();
+    const effectiveSubTab = showEnterprisePlugin ? generalSubTab : 'infrastructure';
+
+    return (
+      <div className={styles.generalPanel}>
+        {showEnterprisePlugin && (
+          <div className={styles.generalSubTabs} role="tablist" aria-orientation="horizontal">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={effectiveSubTab === 'infrastructure'}
+              aria-pressed={effectiveSubTab === 'infrastructure'}
+              onClick={() => this.handleGeneralSubTabChange('infrastructure')}
+            >
+              <FormattedMessage id="enterpriseSetting.TabPane.basicsSetting" />
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={effectiveSubTab === 'individuation'}
+              aria-pressed={effectiveSubTab === 'individuation'}
+              onClick={() => this.handleGeneralSubTabChange('individuation')}
+            >
+              <FormattedMessage id="enterpriseSetting.TabPane.individuation" />
+            </button>
+          </div>
+        )}
+
+        {effectiveSubTab === 'individuation' ? (
+          <EnterprisePluginsPage
+            key="Customization"
+            type="Customization"
+            regionName={region_name}
+            componentData={{ eid, loading: objectStorageLongin, data: platformBasicInfo }}
+          />
+        ) : (
+          <Infrastructure
+            {...this.props}
+            showEnterprisePlugin={showEnterprisePlugin}
+            enterprisePluginRegion={region_name}
+            platformBasicInfo={platformBasicInfo}
+            objectStorageLongin={objectStorageLongin}
+          />
+        )}
+      </div>
+    );
+  };
+
+  render() {
+    const { adminer } = this.state;
+    const { location } = this.props;
+    const activeKey = resolveEnterpriseSettingTab(location);
+    const generalSubTab = resolveGeneralSettingSubTab(location);
+    const { title, content } = this.getHeaderMeta(activeKey);
 
     const renderContent = () => {
       switch (activeKey) {
-        case 'infrastructure':
-          return <Infrastructure {...this.props} />;
+        case 'general':
+          return this.renderGeneralContent(generalSubTab);
         case 'management':
           return adminer ? <Management {...this.props} /> : null;
-        case 'individuation':
-          return showEnterprisePlugin ? (
-            <EnterprisePluginsPage
-              key="Customization"
-              type="Customization"
-              componentData={{ eid: eid, loading: objectStorageLongin, data: this.handlePlatformBasicInfo() }}
-            />
-          ) : null;
-        case 'backup':
-          return <DeferredConsolePage />;
-        case 'upload':
-          return showEnterprisePlugin ? <EnterprisePluginsPage type="PackageUpload" key="PackageUpload" /> : null;
-        case 'OverMark':
-          return showEnterprisePlugin ? (
-            <EnterprisePluginsPage
-              key="OverMark"
-              type="OverMark"
-              componentData={{ eid: eid, loading: objectStorageLongin, data: this.handlePlatformBasicInfo() }}
-            />
-          ) : null;
         case 'updateversion':
           return <UpdateVersion {...this.props} />;
         default:
@@ -181,88 +242,34 @@ export default class EnterpriseSetting extends PureComponent {
       }
     };
 
-    const settingTabs = [
-      {
-        key: 'infrastructure',
-        label: <FormattedMessage id='enterpriseSetting.TabPane.basicsSetting' />
-      },
-      adminer && {
-        key: 'management',
-        label: <FormattedMessage id='enterpriseSetting.TabPane.enterpriseAdmin' />
-      },
-      showEnterprisePlugin && {
-        key: 'individuation',
-        label: <FormattedMessage id='enterpriseSetting.TabPane.individuation' />
-      },
-      showEnterprisePlugin && {
-        key: 'upload',
-        label: <FormattedMessage id='enterpriseSetting.TabPane.upload' />
-      },
-      showEnterprisePlugin && {
-        key: 'OverMark',
-        label: '超分比例'
-      },
-      {
-        key: 'updateversion',
-        label: <FormattedMessage id='enterpriseSetting.TabPane.updateVersion' />
-      }
-    ].filter(Boolean);
-
-    const activeIndex = Math.max(
-      0,
-      settingTabs.findIndex(item => item.key === activeKey)
-    );
+    const transitionKey = activeKey === 'general' ? `general-${generalSubTab}` : activeKey;
 
     return (
       <PageHeaderLayout
-        title={<FormattedMessage id='enterpriseSetting.PageHeaderLayout.title' />}
-        content={<FormattedMessage id='enterpriseSetting.PageHeaderLayout.content' />}
-        titleSvg={pageheaderSvg.getPageHeaderSvg("setting", 18)}
-        isContent={true}
+        title={title}
+        content={content}
+        titleSvg={pageheaderSvg.getPageHeaderSvg('setting', 18)}
+        isContent={Boolean(content)}
       >
-        <div className={styles.settingsSplitLayout}>
-          <div className={styles.settingsMainPanel}>
-            <TransitionGroup
-              style={{
-                position: 'relative',
-                overflow: 'hidden',
-                minHeight: 400
-              }}
+        <div className={styles.settingsMainPanel}>
+          <TransitionGroup
+            style={{
+              position: 'relative',
+              overflow: 'hidden',
+              minHeight: 400
+            }}
+          >
+            <CSSTransition
+              key={transitionKey}
+              timeout={200}
+              classNames="page-zoom"
+              unmountOnExit
             >
-              <CSSTransition
-                key={activeKey}
-                timeout={700}
-                classNames="page-zoom"
-                unmountOnExit
-              >
-                <div style={{ width: '100%' }}>
-                  {renderContent()}
-                </div>
-              </CSSTransition>
-            </TransitionGroup>
-          </div>
-
-          <div className={styles.settingsSliderRail} role="tablist" aria-orientation="vertical">
-            <div
-              className={styles.settingsSliderIndicator}
-              style={{ transform: `translateY(${activeIndex * 42}px)` }}
-            />
-            {settingTabs.map(tab => {
-              const isActive = tab.key === activeKey;
-              return (
-                <button
-                  key={tab.key}
-                  type="button"
-                  role="tab"
-                  aria-selected={isActive}
-                  className={`${styles.settingsSliderItem} ${isActive ? styles.settingsSliderItemActive : ''}`}
-                  onClick={() => this.onChange(tab.key)}
-                >
-                  {tab.label}
-                </button>
-              );
-            })}
-          </div>
+              <div style={{ width: '100%' }}>
+                {renderContent()}
+              </div>
+            </CSSTransition>
+          </TransitionGroup>
         </div>
       </PageHeaderLayout>
     );

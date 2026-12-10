@@ -200,7 +200,7 @@ function buildCommandItems({
       {
         id: 'ent-users',
         title: translate('menu.enterprise.user', '用户管理'),
-        path: `/enterprise/${eid}/users`,
+        path: `/enterprise/${eid}/teams?tab=users`,
         icon: 'user',
         keywords: ['users', '用户管理']
       },

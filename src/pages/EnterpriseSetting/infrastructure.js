@@ -13,6 +13,7 @@ import rainbondUtil from '../../utils/rainbond';
 import styles from './index.less';
 import { FormattedMessage } from 'umi';
 import { formatMessage } from '@/utils/intl';
+import EnterprisePluginsPage from '../../components/EnterprisePluginsPage';
 import OauthTable from './oauthTable';
 
 @connect(({ loading, global }) => ({
@@ -38,6 +39,8 @@ class Infrastructure extends PureComponent {
       AppstoreImageHubValue: rainbondUtil.fetchAppstoreImageHub(enterprise),
       openSmsConfig: false,
       openGlobalImageHub: false,
+      openPackageUpload: false,
+      openOverMark: false,
       globalImageHubList: [],
       globalImageHubLoading: false,
       pendingEnableGlobalImageHub: false,
@@ -51,7 +54,33 @@ class Infrastructure extends PureComponent {
     });
     this.fetchGlobalImageHub();
     this.fetchPlatformSettings();
+    this.syncLegacyPluginModalFromLocation();
   }
+
+  componentDidUpdate(prevProps) {
+    if (
+      prevProps.showEnterprisePlugin !== this.props.showEnterprisePlugin ||
+      (prevProps.location && prevProps.location.search) !== (this.props.location && this.props.location.search)
+    ) {
+      this.syncLegacyPluginModalFromLocation();
+    }
+  }
+
+  syncLegacyPluginModalFromLocation = () => {
+    const { showEnterprisePlugin, location } = this.props;
+    if (!showEnterprisePlugin || !location) {
+      return;
+    }
+    const queryTab =
+      (location.query && location.query.tab) ||
+      (location.search ? new URLSearchParams(location.search).get('tab') : '');
+    const normalizedTab = String(queryTab || '').trim().toLowerCase();
+    if (normalizedTab === 'upload' && !this.state.openPackageUpload) {
+      this.setState({ openPackageUpload: true });
+    } else if (normalizedTab === 'overmark' && !this.state.openOverMark) {
+      this.setState({ openOverMark: true });
+    }
+  };
 
   onRegistChange = checked => {
     this.props.dispatch({
@@ -365,6 +394,10 @@ class Infrastructure extends PureComponent {
       enterprise,
       smsConfigLoading,
       resourceViewUpdating,
+      showEnterprisePlugin,
+      enterprisePluginRegion,
+      platformBasicInfo,
+      objectStorageLongin,
       match: {
         params: { eid }
       }
@@ -383,6 +416,8 @@ class Infrastructure extends PureComponent {
       closeImageHub,
       openSmsConfig,
       openGlobalImageHub,
+      openPackageUpload,
+      openOverMark,
       globalImageHubList,
       globalImageHubLoading,
       smsConfig
@@ -563,6 +598,50 @@ class Infrastructure extends PureComponent {
         </Row>
       </Card>
     );
+    const ComponentLanguageVersion = (
+      <Card hoverable bordered={false} className={styles.infrastructureCard}>
+        <Row type="flex" align="middle">
+          <Col span={3}>
+            <FormattedMessage id='enterpriseSetting.TabPane.upload' />
+          </Col>
+          <Col span={17}>
+            <span style={{ color: 'rgba(0, 0, 0, 0.45)' }}>
+              <FormattedMessage
+                id='enterpriseSetting.basicsSetting.upload.content'
+                defaultMessage='管理源码构建所需的离线语言运行环境与依赖包，支持上传与版本维护。'
+              />
+            </span>
+          </Col>
+          <Col span={4} style={{ textAlign: 'right' }}>
+            <a onClick={() => this.setState({ openPackageUpload: true })}>
+              <FormattedMessage id='enterpriseSetting.basicsSetting.checkTheConfiguration' />
+            </a>
+          </Col>
+        </Row>
+      </Card>
+    );
+    const OverMarkConfig = (
+      <Card hoverable bordered={false} className={styles.infrastructureCard}>
+        <Row type="flex" align="middle">
+          <Col span={3}>
+            <FormattedMessage id='menu.platformSettings.overMark' defaultMessage='超分比例' />
+          </Col>
+          <Col span={17}>
+            <span style={{ color: 'rgba(0, 0, 0, 0.45)' }}>
+              <FormattedMessage
+                id='enterpriseSetting.basicsSetting.overMark.content'
+                defaultMessage='配置平台计算资源的 CPU 与内存超分比例策略，优化集群资源利用率。'
+              />
+            </span>
+          </Col>
+          <Col span={4} style={{ textAlign: 'right' }}>
+            <a onClick={() => this.setState({ openOverMark: true })}>
+              <FormattedMessage id='enterpriseSetting.basicsSetting.checkTheConfiguration' />
+            </a>
+          </Col>
+        </Row>
+      </Card>
+    );
     return (
       <Fragment>
         {openSmsConfig && (
@@ -640,18 +719,87 @@ class Infrastructure extends PureComponent {
             }}
           />
         )}
+        {openPackageUpload && showEnterprisePlugin && (
+          <Modal
+            title={formatMessage({ id: 'enterpriseSetting.TabPane.upload', defaultMessage: '组件语言版本' })}
+            visible
+            width={960}
+            footer={null}
+            onCancel={() => this.setState({ openPackageUpload: false })}
+            destroyOnClose
+          >
+            <EnterprisePluginsPage
+              type="PackageUpload"
+              key="PackageUpload"
+              regionName={enterprisePluginRegion}
+            />
+          </Modal>
+        )}
+        {openOverMark && showEnterprisePlugin && (
+          <Modal
+            title={formatMessage({ id: 'menu.platformSettings.overMark', defaultMessage: '超分比例' })}
+            visible
+            width={960}
+            footer={null}
+            onCancel={() => this.setState({ openOverMark: false })}
+            destroyOnClose
+          >
+            <EnterprisePluginsPage
+              key="OverMark"
+              type="OverMark"
+              regionName={enterprisePluginRegion}
+              componentData={{ eid, loading: objectStorageLongin, data: platformBasicInfo }}
+            />
+          </Modal>
+        )}
         {enterpriseAdminLoading ? (
           <div className={styles.example}>
             <Spin />
           </div>
         ) : (
           <div>
-            {UserRegistered}
-            {Oauth}
-            {MirrorWarehouseInformation}
-            {GlobalImageWarehouseInformation}
-            {TeamResourceView}
-            {ExternalTelemetry}
+            <div className={styles.settingSection}>
+              <div className={styles.settingSectionTitle}>
+                <FormattedMessage
+                  id='enterpriseSetting.basicsSetting.section.auth'
+                  defaultMessage='账号与认证'
+                />
+              </div>
+              {UserRegistered}
+              {Oauth}
+            </div>
+            <div className={styles.settingSection}>
+              <div className={styles.settingSectionTitle}>
+                <FormattedMessage
+                  id='enterpriseSetting.basicsSetting.section.registry'
+                  defaultMessage='镜像仓库'
+                />
+              </div>
+              {MirrorWarehouseInformation}
+              {GlobalImageWarehouseInformation}
+            </div>
+            <div className={styles.settingSection}>
+              <div className={styles.settingSectionTitle}>
+                <FormattedMessage
+                  id='enterpriseSetting.basicsSetting.section.platform'
+                  defaultMessage='平台功能'
+                />
+              </div>
+              {TeamResourceView}
+              {ExternalTelemetry}
+            </div>
+            {showEnterprisePlugin && (
+              <div className={styles.settingSection}>
+                <div className={styles.settingSectionTitle}>
+                  <FormattedMessage
+                    id='enterpriseSetting.basicsSetting.section.enterprise'
+                    defaultMessage='构建与资源策略'
+                  />
+                </div>
+                {ComponentLanguageVersion}
+                {OverMarkConfig}
+              </div>
+            )}
           </div>
         )}
       </Fragment>

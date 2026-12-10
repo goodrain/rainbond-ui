@@ -155,11 +155,14 @@ export async function createTeam(
   },
   handleError
 ) {
+  const useableRegions = Array.isArray(body.useable_regions)
+    ? body.useable_regions.slice(0, 1).join(',')
+    : (body.useable_regions || '');
   return request(`${apiconfig.baseUrl}/console/teams/add-teams`, {
     method: 'post',
     data: {
       team_alias: body.team_name,
-      useable_regions: body.useable_regions.join(','),
+      useable_regions: useableRegions,
       namespace: body.namespace,
       logo: body.logo,
       bind_existing_namespace: body.bind_existing_namespace || false

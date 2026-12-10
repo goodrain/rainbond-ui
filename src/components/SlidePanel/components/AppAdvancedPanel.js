@@ -1,11 +1,12 @@
 import React, { Component } from 'react';
-import { Icon } from 'antd';
 import { connect } from 'dva';
 import { formatMessage } from '@/utils/intl';
 import globalUtil from '@/utils/global';
 import roleUtil from '@/utils/newRole';
 import PluginUtil from '@/utils/pulginUtils';
+import pageheaderSvg from '@/utils/pageHeaderSvg';
 import { isPluginBaseId } from '@/utils/pluginArchUtils';
+import PageHeader from '../../ComponentPageHeader';
 import deferredComponent from '../../DeferredComponent';
 import styles from './AppAdvancedPanel.less';
 
@@ -195,51 +196,31 @@ export default class AppAdvancedPanel extends Component {
   };
 
   render() {
-    const { activeTab, onTabChange, onClose } = this.props;
+    const { appName, activeTab, onTabChange, onClose } = this.props;
     const tabList = this.getTabList();
     const activeKey = this.resolveActiveKey(activeTab, tabList);
-    const activeIndex = Math.max(
-      0,
-      tabList.findIndex(item => item.key === activeKey)
-    );
+    const advancedLabel = formatMessage({ id: 'appOverview.btn.advanced', defaultMessage: '高级' });
+    const headerTabList = tabList.map(item => ({
+      key: item.key,
+      tab: item.label
+    }));
 
     return (
       <div className={styles.panel}>
-        <div className={styles.main}>
+        <PageHeader
+          titleSvg={pageheaderSvg.getSvg('appIcon', 18)}
+          title={appName || advancedLabel}
+          content={formatMessage({
+            id: 'appOverview.advanced.desc',
+            defaultMessage: '管理应用概览、应用版本、应用备份、K8s 资源及配置与变量'
+          })}
+          tabList={headerTabList}
+          tabActiveKey={activeKey}
+          onTabChange={key => onTabChange && onTabChange(key)}
+          onClose={onClose}
+        />
+        <div className={styles.content}>
           {this.renderMainContent(activeKey)}
-        </div>
-        <div className={styles.rightSide}>
-          <div className={styles.closeRow}>
-            <button
-              type="button"
-              className={styles.closeBtn}
-              onClick={onClose}
-              aria-label={formatMessage({ id: 'button.close', defaultMessage: '关闭' })}
-            >
-              <Icon type="close" style={{ fontSize: 16 }} />
-            </button>
-          </div>
-          <div className={styles.sliderRail} role="tablist" aria-orientation="vertical">
-            <div
-              className={styles.sliderIndicator}
-              style={{ transform: `translateY(${activeIndex * 42}px)` }}
-            />
-            {tabList.map(item => {
-              const isActive = item.key === activeKey;
-              return (
-                <button
-                  key={item.key}
-                  type="button"
-                  role="tab"
-                  aria-selected={isActive}
-                  className={`${styles.sliderItem} ${isActive ? styles.sliderItemActive : ''}`}
-                  onClick={() => onTabChange && onTabChange(item.key)}
-                >
-                  <span className={styles.sliderItemLabel}>{item.label}</span>
-                </button>
-              );
-            })}
-          </div>
         </div>
       </div>
     );

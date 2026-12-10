@@ -24,4 +24,15 @@ function normalizeRegionOptions(regions) {
   }, []);
 }
 
-module.exports = { normalizeRegionOptions };
+function normalizeSingleRegionPayload(useableRegions) {
+  if (Array.isArray(useableRegions)) {
+    const first = useableRegions.find(item => typeof item === 'string' && item.trim());
+    return first ? [first.trim()] : [];
+  }
+  if (typeof useableRegions === 'string' && useableRegions.trim()) {
+    return [useableRegions.trim()];
+  }
+  return [];
+}
+
+module.exports = { normalizeRegionOptions, normalizeSingleRegionPayload };

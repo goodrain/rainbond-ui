@@ -27,6 +27,31 @@
     background-color: var(--rbd-canvas-bg, #ffffff);
 }
 
+.platformSettingsShell {
+    display: flex;
+    flex-direction: row;
+    overflow: hidden;
+}
+
+.platformSettingsMain {
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    overflow: auto;
+}
+
+@media (max-width: 960px) {
+    .platformSettingsShell {
+        flex-direction: column-reverse;
+    }
+
+    .platformSettingsMain {
+        flex: 1;
+        min-height: 0;
+        height: auto;
+    }
+}
+
 // 轻量路由淡入动画（替代原有 700ms 滑动动画）
 :global {
     .page-zoom-enter {

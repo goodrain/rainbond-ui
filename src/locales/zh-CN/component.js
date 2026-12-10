@@ -3,6 +3,7 @@
 const componentOverview = {
   'studio.more': '加载更多',
   'studio.app': '新建应用',
+  'studio.appName.placeholder': '应用名称（可选，留空自动按首个组件命名）',
   'studio.component': '新建组件',
   'studio.intro': '从应用市场安装，或使用源码、镜像与云原生配置部署。',
   'studio.market': '应用市场',

@@ -1,6 +1,6 @@
 import React, { PureComponent } from 'react';
-import { Icon, Tooltip } from 'antd';
-import ModernIcon from '../../components/ModernIcon';
+import { formatMessage } from '@/utils/intl';
+import { resolveEnterpriseSettingTab } from '../../common/enterpriseMenu';
 import styles from './SettingsSubTabs.less';
 
 const normalizePath = path => {
@@ -8,72 +8,62 @@ const normalizePath = path => {
   return `/${String(path).split('?')[0]}`.replace(/\/+/g, '/').replace(/\/$/, '');
 };
 
-const renderTabIcon = icon => {
-  if (!icon) return null;
-  if (typeof icon === 'string' && icon.indexOf('http') === 0) {
-    return <img src={icon} alt="" className={styles.tabIcon} />;
-  }
-  if (icon === 'dashboard') {
-    return (
-      <span className={styles.tabIcon}>
-        <ModernIcon name="overview" size={20} />
-      </span>
-    );
-  }
-  if (typeof icon === 'string') {
-    return <Icon type={icon} className={styles.tabIcon} />;
-  }
-  return <span className={styles.tabIcon}>{icon}</span>;
-};
+const isEnterpriseSettingPath = path => /^\/enterprise\/[^/]+\/setting$/.test(normalizePath(path));
 
 export default class SettingsSubTabs extends PureComponent {
-  constructor(props) {
-    super(props);
-    this.state = {
-      expanded: false
-    };
-  }
-
-  isTabActive = (itemPath, currentPathname) => {
-    const normalizedItem = normalizePath(itemPath);
+  isTabActive = (item, currentPathname, currentLocation) => {
+    const normalizedItem = normalizePath(item && item.path);
     const normalizedCurrent = normalizePath(currentPathname);
     if (!normalizedItem || !normalizedCurrent) {
       return false;
     }
-    if (normalizedItem === normalizedCurrent) {
-      return true;
+
+    if (item.settingTab && isEnterpriseSettingPath(normalizedItem)) {
+      if (!isEnterpriseSettingPath(normalizedCurrent)) {
+        return false;
+      }
+      return resolveEnterpriseSettingTab(currentLocation) === item.settingTab;
     }
+
     if (
       /^\/enterprise\/[^/]+\/shared\/local$/.test(normalizedItem) &&
       /^\/enterprise\/[^/]+\/shared(\/|$)/.test(normalizedCurrent)
     ) {
       return true;
     }
+
+    if (
+      /^\/enterprise\/[^/]+\/region\/[^/]+\/platform-resources$/.test(normalizedItem) &&
+      /^\/enterprise\/[^/]+\/region\/[^/]+\/platform-resources(\/|$)/.test(normalizedCurrent)
+    ) {
+      return true;
+    }
+
+    if (normalizedItem === normalizedCurrent) {
+      return true;
+    }
+
     if (normalizedCurrent.indexOf(`${normalizedItem}/`) === 0) {
       return true;
     }
+
     return false;
   };
 
-  handleTabClick = itemPath => {
-    const { onNavigate, pathname } = this.props;
-    if (!itemPath || !onNavigate) {
+  handleTabClick = item => {
+    const { onNavigate, pathname, location } = this.props;
+    if (!item || !item.path || !onNavigate) {
       return;
     }
-    const target = itemPath.startsWith('/') ? itemPath : `/${itemPath}`;
-    if (normalizePath(pathname) === normalizePath(target)) {
+    const target = item.path.startsWith('/') ? item.path : `/${item.path}`;
+    if (this.isTabActive(item, pathname, location)) {
       return;
     }
     onNavigate(target);
   };
 
-  toggleExpanded = () => {
-    this.setState(prev => ({ expanded: !prev.expanded }));
-  };
-
   render() {
-    const { items = [], pathname } = this.props;
-    const { expanded } = this.state;
+    const { items = [], pathname, location } = this.props;
     const visibleItems = (Array.isArray(items) ? items : []).filter(
       item => item && item.name && !item.hideInMenu
     );
@@ -82,59 +72,42 @@ export default class SettingsSubTabs extends PureComponent {
       return null;
     }
 
-    const toggleLabel = expanded ? '收起设置菜单' : '展开设置菜单';
+    const activeIndex = visibleItems.findIndex(item =>
+      this.isTabActive(item, pathname, location)
+    );
 
     return (
-      <div
-        className={`${styles.settingsTabsRail} ${expanded ? styles.expanded : ''}`}
-        role="tablist"
-        aria-orientation="vertical"
-      >
-        <Tooltip title={toggleLabel} placement="right">
-          <button
-            type="button"
-            className={styles.edgeCollapseHandle}
-            onClick={this.toggleExpanded}
-            aria-label={toggleLabel}
-          >
-            <ModernIcon
-              name="chevron"
-              size={13}
-              className={`${styles.edgeCollapseIcon} ${expanded ? '' : styles.edgeCollapseIconExpand}`}
+      <aside className={styles.rightSide}>
+        <nav
+          aria-label={formatMessage({ id: 'menu.sidebar.settings', defaultMessage: '平台设置' })}
+          className={styles.sliderRail}
+          role="tablist"
+          aria-orientation="vertical"
+        >
+          {activeIndex >= 0 && (
+            <div
+              className={styles.sliderIndicator}
+              style={{ transform: `translateY(${activeIndex * 42}px)` }}
             />
-          </button>
-        </Tooltip>
-
-        <div className={styles.tabList}>
+          )}
           {visibleItems.map(item => {
-            const active = this.isTabActive(item.path, pathname);
-            const button = (
+            const isActive = this.isTabActive(item, pathname, location);
+            return (
               <button
-                key={item.path}
+                key={item.key || item.path}
                 type="button"
                 role="tab"
-                aria-selected={active}
-                aria-label={item.name}
-                className={`${styles.tabItem} ${active ? styles.tabItemActive : ''}`}
-                onClick={() => this.handleTabClick(item.path)}
+                aria-selected={isActive}
+                aria-pressed={isActive}
+                className={`${styles.sliderItem} ${isActive ? styles.sliderItemActive : ''}`}
+                onClick={() => this.handleTabClick(item)}
               >
-                {renderTabIcon(item.icon)}
-                {expanded && <span className={styles.tabLabel}>{item.name}</span>}
+                <span className={styles.sliderItemLabel}>{item.name}</span>
               </button>
             );
-
-            if (!expanded) {
-              return (
-                <Tooltip key={item.path} title={item.name} placement="right">
-                  {button}
-                </Tooltip>
-              );
-            }
-
-            return button;
           })}
-        </div>
-      </div>
+        </nav>
+      </aside>
     );
   }
 }

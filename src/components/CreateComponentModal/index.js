@@ -541,15 +541,16 @@ const CreateComponentModal = ({ visible, onCancel, studio, Canvas, dispatch, cur
         installApp(group_id);
       } else if (installIntent.groupId) {
         installApp(installIntent.groupId, true);
-      } else if (vals.install_type === 'new' && vals.group_name) {
+      } else if (vals.install_type === 'new' && (vals.group_name || (studio && studio.customAppName && studio.customAppName.trim()))) {
         // 创建新应用,先创建应用获取 group_id,再安装
-        const k8s_app = generateEnglishName(vals.group_name);
+        const resolvedGroupName = (studio && studio.customAppName && studio.customAppName.trim()) || vals.group_name;
+        const k8s_app = generateEnglishName(resolvedGroupName);
         dispatch({
           type: 'application/addGroup',
           payload: {
             region_name: regionName,
             team_name: teamName,
-            group_name: vals.group_name,
+            group_name: resolvedGroupName,
             k8s_app: k8s_app,
             note: '',
           },
@@ -658,15 +659,16 @@ const CreateComponentModal = ({ visible, onCancel, studio, Canvas, dispatch, cur
         installApp(group_id);
       } else if (installIntent.groupId) {
         installApp(installIntent.groupId, true);
-      } else if (vals.install_type === 'new' && vals.group_name) {
+      } else if (vals.install_type === 'new' && (vals.group_name || (studio && studio.customAppName && studio.customAppName.trim()))) {
         // 创建新应用,先创建应用获取 group_id,再安装
-        const k8s_app = generateEnglishName(vals.group_name);
+        const resolvedGroupName = (studio && studio.customAppName && studio.customAppName.trim()) || vals.group_name;
+        const k8s_app = generateEnglishName(resolvedGroupName);
         dispatch({
           type: 'application/addGroup',
           payload: {
             region_name: regionName,
             team_name: teamName,
-            group_name: vals.group_name,
+            group_name: resolvedGroupName,
             k8s_app: k8s_app,
             note: '',
           },
@@ -2465,13 +2467,18 @@ const CreateComponentModal = ({ visible, onCancel, studio, Canvas, dispatch, cur
         handleFormSubmit(value, event_id);
       } else {
         // 新建应用再创建组件
+        const customName = studio && studio.customAppName && studio.customAppName.trim();
+        const resolvedGroupName = customName || value.group_name || value.service_cname || '新应用';
+        const resolvedK8sApp = customName
+          ? generateEnglishName(customName)
+          : (value.k8s_app || generateEnglishName(resolvedGroupName));
         dispatch({
           type: 'application/addGroup',
           payload: {
             region_name: regionName,
             team_name: teamName,
-            group_name: value.group_name,
-            k8s_app: value.k8s_app,
+            group_name: resolvedGroupName,
+            k8s_app: resolvedK8sApp,
             note: '',
           },
           callback: (res) => {
@@ -2536,13 +2543,18 @@ const CreateComponentModal = ({ visible, onCancel, studio, Canvas, dispatch, cur
         createThirdApp();
       } else {
         // 新建应用再创建组件
+        const customName = studio && studio.customAppName && studio.customAppName.trim();
+        const resolvedGroupName = customName || value.group_name || value.service_cname || '新应用';
+        const resolvedK8sApp = customName
+          ? generateEnglishName(customName)
+          : (value.k8s_app || generateEnglishName(resolvedGroupName));
         dispatch({
           type: 'application/addGroup',
           payload: {
             region_name: regionName,
             team_name: teamName,
-            group_name: value.group_name,
-            k8s_app: value.k8s_app,
+            group_name: resolvedGroupName,
+            k8s_app: resolvedK8sApp,
             note: '',
           },
           callback: (res) => {

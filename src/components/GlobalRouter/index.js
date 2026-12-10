@@ -739,7 +739,7 @@ export default class GlobalRouter extends PureComponent {
   };
 
   /**
-   * 渲染左下角固定「设置」入口（点击默认进平台设置，并展开画布左侧可收起/展开的二级 Tab 栏）
+   * 渲染左下角固定「平台设置」入口（点击默认进平台设置，右侧展示统一的分组设置导航）
    */
   renderSettingsFooterRow = () => {
     const { navMode = 'workspace', pathname } = this.props;
@@ -755,7 +755,7 @@ export default class GlobalRouter extends PureComponent {
     }
 
     const isSettingsActive = isSettingsSubTabRoute(pathname);
-    const settingsLabel = formatMessage({ id: 'menu.sidebar.settings', defaultMessage: '设置' });
+    const settingsLabel = formatMessage({ id: 'menu.sidebar.settings', defaultMessage: '平台设置' });
 
     if (collapsed) {
       return (

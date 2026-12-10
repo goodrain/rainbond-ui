@@ -3356,7 +3356,7 @@ export default class AppVersion extends PureComponent {
     const { embedded } = this.props;
     const content = (
       <>
-        <div className={styles.page}>
+        <div className={`${styles.page} ${embedded ? styles.pageEmbedded : ''}`}>
           {this.state.loading ? (
             <Spin />
           ) : (

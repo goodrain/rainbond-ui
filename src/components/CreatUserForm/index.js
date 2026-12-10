@@ -4,6 +4,7 @@ import React, { PureComponent } from 'react';
 import { formatMessage } from '@/utils/intl';
 import TenantSelect from '../../components/TenantSelect';
 import cookie from '../../utils/cookie';
+import roleUtil from '../../utils/role';
 import styles from '../CreateTeam/index.less';
 
 const FormItem = Form.Item;
@@ -18,6 +19,12 @@ class CreateUserForm extends PureComponent {
       language: cookie.get('language') === 'zh-CN' ? true : false
     };
   }
+  componentDidMount() {
+    const { userInfo, defaultTeamName } = this.props;
+    if (!userInfo && defaultTeamName) {
+      this.handleSelect(defaultTeamName);
+    }
+  }
   /**
    * 表单
    */
@@ -25,17 +32,25 @@ class CreateUserForm extends PureComponent {
   handleSelect = selectedTeam => {
     const { dispatch, form } = this.props;
     const { setFieldsValue } = form;
+    if (!selectedTeam) {
+      this.setState({ authorityList: [] }, () => {
+        setFieldsValue({ role_ids: [] });
+      });
+      return;
+    }
 
     dispatch({
       type: 'teamControl/fetchTeamRoles',
       payload: {
-        team_name: selectedTeam
+        team_name: selectedTeam,
+        page_size: -1,
+        page: 1
       },
       callback: data => {
         if (data) {
           this.setState(
             {
-              authorityList: data.list
+              authorityList: data.list || []
             },
             () => {
               setFieldsValue({ role_ids: [] });
@@ -77,7 +92,10 @@ class CreateUserForm extends PureComponent {
       title,
       userInfo,
       form,
-      loading = false
+      loading = false,
+      defaultTeamName,
+      defaultTeamAlias,
+      lockTeam = false
     } = this.props;
 
     const { getFieldDecorator } = form;
@@ -228,19 +246,26 @@ class CreateUserForm extends PureComponent {
             <div>
               <FormItem {...is_language} label={formatMessage({id:'enterpriseUser.form.label.tenant_name'})}>
                 {getFieldDecorator('tenant_name', {
-                  rules: [{ required: false, message: formatMessage({id:'placeholder.createUser.selectTeam'}) }]
+                  initialValue: defaultTeamName || undefined,
+                  rules: [{ required: lockTeam, message: formatMessage({id:'placeholder.createUser.selectTeam'}) }]
                 })(
-                  <TenantSelect
-                    placeholder={formatMessage({id:'placeholder.createUser.tenant_name'})}
-                    eid={eid}
-                    onSelect={this.handleSelect}
-                  />
+                  lockTeam && defaultTeamName ? (
+                    <Select disabled value={defaultTeamName} style={{ width: '100%' }}>
+                      <Option value={defaultTeamName}>{defaultTeamAlias || defaultTeamName}</Option>
+                    </Select>
+                  ) : (
+                    <TenantSelect
+                      placeholder={formatMessage({id:'placeholder.createUser.tenant_name'})}
+                      eid={eid}
+                      onSelect={this.handleSelect}
+                    />
+                  )
                 )}
               </FormItem>
               <FormItem {...is_language} label={formatMessage({id:'enterpriseUser.form.label.role_ids'})}>
                 {getFieldDecorator('role_ids', {
                   initialValue: [],
-                  rules: [{ required: false, message: formatMessage({id:'placeholder.createUser.role_ids'}) }]
+                  rules: [{ required: lockTeam, message: formatMessage({id:'placeholder.createUser.role_ids'}) }]
                 })(
                   <Select
                     getPopupContainer={triggerNode => triggerNode.parentNode}
@@ -252,7 +277,7 @@ class CreateUserForm extends PureComponent {
                       const { ID, name } = item;
                       return (
                         <Option key={ID} value={ID}>
-                          {name}
+                          {roleUtil.actionMap(name, language)}
                         </Option>
                       );
                     })}

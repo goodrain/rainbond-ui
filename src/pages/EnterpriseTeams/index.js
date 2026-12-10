@@ -6,13 +6,13 @@
 /* eslint-disable camelcase */
 import {
   Button,
+  Divider,
   Dropdown,
   Icon,
   Input,
   Menu,
   notification,
   Table,
-  Tooltip,
   Spin,
   Modal,
   Alert,
@@ -21,11 +21,9 @@ import {
 } from 'antd';
 import { connect } from 'dva';
 import { routerRedux } from 'dva/router';
-import ScrollerX from '@/components/ScrollerX'
 import React, { PureComponent } from 'react';
 import ConfirmModal from '../../components/ConfirmModal';
 import CreateTeam from '../../components/CreateTeam';
-import OpenRegion from '../../components/OpenRegion';
 import PageHeaderLayout from '../../layouts/PageHeaderLayout';
 import userUtil from '../../utils/user';
 import pageheaderSvg from '@/utils/pageHeaderSvg';
@@ -34,13 +32,29 @@ import globalUtil from '../../utils/global';
 import styles from './index.less';
 import { FormattedMessage } from 'umi';
 import { formatMessage } from '@/utils/intl';
-import pluginUtile from '../../utils/pulginUtils'
+import pluginUtile from '../../utils/pulginUtils';
+import TeamMemberDrawer from './components/TeamMemberDrawer';
+import UsersPanel from './components/UsersPanel';
 
 const { Search } = Input;
 
-@Form.create()
+const resolveActiveTab = location => {
+  const queryTab = location && location.query && location.query.tab;
+  if (queryTab === 'users') {
+    return 'users';
+  }
+  const search = (location && location.search) || '';
+  if (search) {
+    const params = new URLSearchParams(search);
+    if (params.get('tab') === 'users') {
+      return 'users';
+    }
+  }
+  return 'teams';
+};
 
-@connect(({ user, global, rbdPlugin, region }) => ({
+@Form.create()
+@connect(({ user, global, region }) => ({
   user: user.currentUser,
   pluginsList: global.pluginsList,
   cluster_info: region.cluster_info
@@ -48,9 +62,11 @@ const { Search } = Input;
 export default class EnterpriseTeams extends PureComponent {
   constructor(props) {
     super(props);
-    const { user } = this.props;
+    const { user, location } = this.props;
     const adminer = userUtil.isCompanyAdmin(user);
     this.state = {
+      activeTab: resolveActiveTab(location),
+      usersRefreshKey: 0,
       teamList: [],
       showAddTeam: false,
       exitTeamName: '',
@@ -62,46 +78,77 @@ export default class EnterpriseTeams extends PureComponent {
       name: '',
       total: 1,
       delTeamLoading: false,
-      showOpenRegion: false,
       initShow: false,
       searchConfig: false,
-      language: cookie.get('language') === 'zh-CN' ? true : false,
-      showEnterprisePlugin: false
+      language: cookie.get('language') === 'zh-CN',
+      showEnterprisePlugin: false,
+      activeMemberTeam: null
     };
   }
+
   componentDidMount() {
     const { adminer } = this.state;
     const { dispatch } = this.props;
     if (!adminer) {
-      dispatch(routerRedux.push(`/`));
+      dispatch(routerRedux.push('/'));
       return;
     }
     this.load();
-    this.isShowEnterprisePlugin()
+    this.isShowEnterprisePlugin();
   }
+
+  componentDidUpdate(prevProps) {
+    const prevSearch = prevProps.location && prevProps.location.search;
+    const nextSearch = this.props.location && this.props.location.search;
+    if (prevSearch !== nextSearch) {
+      const nextTab = resolveActiveTab(this.props.location);
+      if (nextTab !== this.state.activeTab) {
+        this.setState({ activeTab: nextTab });
+      }
+    }
+  }
+
+  handleTabChange = key => {
+    const {
+      dispatch,
+      match: {
+        params: { eid }
+      }
+    } = this.props;
+    this.setState({ activeTab: key });
+    const targetUrl =
+      key === 'users'
+        ? `/enterprise/${eid}/teams?tab=users`
+        : `/enterprise/${eid}/teams`;
+    dispatch(routerRedux.replace(targetUrl));
+  };
+
   isShowEnterprisePlugin = () => {
     const { dispatch, cluster_info } = this.props;
     const clusters = Array.isArray(cluster_info) ? cluster_info : [];
     clusters.forEach(item => {
       dispatch({
         type: 'global/getPluginList',
-        payload: { enterprise_id: globalUtil.getCurrEnterpriseId(), region_name: item.region_name },
-        callback: (res) => {
+        payload: {
+          enterprise_id: globalUtil.getCurrEnterpriseId(),
+          region_name: item.region_name
+        },
+        callback: res => {
           if (res && res.list) {
-            const showEnterprisePlugin = pluginUtile.isInstallEnterprisePlugin(res.list)
+            const showEnterprisePlugin = pluginUtile.isInstallEnterprisePlugin(res.list);
             if (showEnterprisePlugin) {
               this.setState({
-                showEnterprisePlugin: true,
-              })
+                showEnterprisePlugin: true
+              });
             }
           }
         },
         handleError: () => {
           this.setState({ plugins: {}, loading: false });
-        },
+        }
       });
-    })
-  }
+    });
+  };
 
   onPageChangeTeam = (page, pageSize) => {
     this.setState({ page, page_size: pageSize }, () => {
@@ -140,9 +187,11 @@ export default class EnterpriseTeams extends PureComponent {
       }
     });
   };
+
   load = () => {
     this.getEnterpriseTeams();
   };
+
   handleSearchTeam = name => {
     this.setState(
       {
@@ -160,16 +209,15 @@ export default class EnterpriseTeams extends PureComponent {
     this.props.dispatch({
       type: 'teamControl/createTeam',
       payload: values,
-      callback: (res) => {
-        const { response_data } = res
+      callback: res => {
+        const { response_data } = res || {};
         if (response_data && response_data.code) {
           if (response_data.code === 400) {
             notification.warning({ message: response_data.msg_show });
           } else {
-            notification.success({ message: response_data.msg_show })
+            notification.success({ message: response_data.msg_show });
           }
         }
-        // 添加完查询企业团队列表
         this.load();
         this.cancelCreateTeam();
       }
@@ -179,12 +227,15 @@ export default class EnterpriseTeams extends PureComponent {
   onAddTeam = () => {
     this.setState({ showAddTeam: true });
   };
+
   cancelCreateTeam = () => {
     this.setState({ showAddTeam: false, initShow: false });
   };
+
   showCloseAllComponent = exitTeamName => {
     this.setState({ showCloseAllComponent: true, exitTeamName });
   };
+
   hideCloseAllComponent = () => {
     this.setState({ showCloseAllComponent: false, exitTeamName: '' });
   };
@@ -196,6 +247,19 @@ export default class EnterpriseTeams extends PureComponent {
   hideDelTeam = () => {
     this.setState({ showExitTeam: false, showDelTeam: false });
   };
+
+  openTeamMembersDrawer = team => {
+    this.setState({ activeMemberTeam: team });
+  };
+
+  closeTeamMembersDrawer = () => {
+    this.setState({ activeMemberTeam: null });
+  };
+
+  handleUsersChanged = () => {
+    this.setState(prev => ({ usersRefreshKey: prev.usersRefreshKey + 1 }));
+  };
+
   handleCloseAllComponentInTeam = () => {
     const { exitTeamName, closeTeamComponentLoading } = this.state;
     if (closeTeamComponentLoading) {
@@ -210,7 +274,9 @@ export default class EnterpriseTeams extends PureComponent {
       callback: res => {
         this.setState({ closeTeamComponentLoading: false });
         if (res && res.status_code === 200) {
-          notification.success({ message: formatMessage({ id: 'notification.success.operate_successfully_close' }) });
+          notification.success({
+            message: formatMessage({ id: 'notification.success.operate_successfully_close' })
+          });
         }
         this.hideCloseAllComponent();
       },
@@ -227,6 +293,7 @@ export default class EnterpriseTeams extends PureComponent {
       }
     });
   };
+
   handleDelTeam = () => {
     const { exitTeamName, delTeamLoading } = this.state;
     if (delTeamLoading) {
@@ -251,7 +318,9 @@ export default class EnterpriseTeams extends PureComponent {
           );
 
           this.hideDelTeam();
-          notification.success({ message: formatMessage({ id: 'notification.success.project_team_delete' }) });
+          notification.success({
+            message: formatMessage({ id: 'notification.success.project_team_delete' })
+          });
         }
       },
       handleError: err => {
@@ -265,66 +334,35 @@ export default class EnterpriseTeams extends PureComponent {
     });
   };
 
-  showRegions = (team_name, regions) => {
-    return (
-      regions &&
-      regions.length > 0 &&
-      regions.map(item => {
-        return (
-          <Tooltip placement="top" title={item.region_alias} key={`${item.region_name}region`}>
-            <Button
-              className={styles.regionShow}
-              onClick={() => {
-                this.onJumpTeam(team_name, item.region_name);
-              }}
-            >
-              {item.region_alias}
-              <Icon type="right" />
-            </Button>
-          </Tooltip>
-        );
-      })
-    );
-  };
-
-  handleOpenRegion = regions => {
-    const { openRegionTeamName } = this.state;
-    this.props.dispatch({
-      type: 'teamControl/openRegion',
-      payload: {
-        team_name: openRegionTeamName,
-        region_names: regions.join(',')
-      },
-      callback: () => {
-        this.load();
-        this.cancelOpenRegion();
-      }
-    });
-  };
-
-  cancelOpenRegion = () => {
-    this.setState({ showOpenRegion: false, openRegionTeamName: '' });
+  showRegion = regions => {
+    const region = Array.isArray(regions) && regions.length > 0 ? regions[0] : null;
+    if (!region) {
+      return <span>-</span>;
+    }
+    return <span>{region.region_alias || region.region_name || '-'}</span>;
   };
 
   onJumpTeam = (team_name, region) => {
+    if (!team_name || !region) {
+      return;
+    }
     const { dispatch } = this.props;
     dispatch(routerRedux.push(`/team/${team_name}/region/${region}/index`));
   };
-  /**
- * 设置团队限制。
- * @param {string} name - 团队名称。
- * @param {Array} teamList - 团队列表。
- * 该函数用于设置团队的资源限制，并显示相应的对话框。
- */
+
   setTenantLimit = (name, teamList) => {
-    let info = {}
-    teamList && teamList.length > 0 &&
+    let info = {};
+    teamList &&
+      teamList.length > 0 &&
       teamList.map(item => {
         if (item.team_name == name) {
-          info = item
+          info = item;
         }
-      })
-    const { region_list } = info
+      });
+    const { region_list } = info;
+    if (!region_list || !region_list[0]) {
+      return;
+    }
     this.setState({
       setTenantLimitShow: true,
       limitTenantName: info.team_name,
@@ -336,18 +374,11 @@ export default class EnterpriseTeams extends PureComponent {
       initLimitStorageValue: info.set_limit_storage || 0
     });
   };
-  /**
-* 提交资源限制设置。
-* @param {Object} e - 事件对象。
-* 该函数验证表单字段，如果验证通过，则发送设置企业租户限制的请求，并在请求成功后显示操作成功的通知。
-*/
+
   submitLimit = e => {
     e.preventDefault();
-    const {
-      form,
-      dispatch
-    } = this.props;
-    const eid = globalUtil.getCurrEnterpriseId()
+    const { form, dispatch } = this.props;
+    const eid = globalUtil.getCurrEnterpriseId();
     const { limitTenantName, showTenantListRegion } = this.state;
     form.validateFields(
       {
@@ -367,7 +398,7 @@ export default class EnterpriseTeams extends PureComponent {
               limit_storage: values.limit_storage
             },
             callback: () => {
-              this.getEnterpriseTeams()
+              this.getEnterpriseTeams();
               notification.success({
                 message: formatMessage({ id: 'notification.success.setting_successfully' })
               });
@@ -375,7 +406,6 @@ export default class EnterpriseTeams extends PureComponent {
                 limitSummitLoading: false,
                 setTenantLimitShow: false
               });
-
             },
             handleError: () => {
               notification.warning({
@@ -388,13 +418,10 @@ export default class EnterpriseTeams extends PureComponent {
       }
     );
   };
-  /**
- * 隐藏设置团队限制的对话框。
- * 该函数将组件状态中的setTenantLimitShow设置为false，从而隐藏设置团队限制的对话框。
- */
+
   hideTenantListShow = () => {
     this.setState({
-      setTenantLimitShow: false,
+      setTenantLimitShow: false
     });
   };
 
@@ -403,8 +430,7 @@ export default class EnterpriseTeams extends PureComponent {
       match: {
         params: { eid }
       },
-      form,
-      pluginsList
+      form
     } = this.props;
     const formItemLayout = {
       labelCol: {
@@ -418,6 +444,8 @@ export default class EnterpriseTeams extends PureComponent {
     };
     const { getFieldDecorator } = form;
     const {
+      activeTab,
+      usersRefreshKey,
       teamList,
       enterpriseTeamsLoading,
       delTeamLoading,
@@ -432,35 +460,10 @@ export default class EnterpriseTeams extends PureComponent {
       regionAlias,
       limitSummitLoading,
       initLimitStorageValue,
-      showEnterprisePlugin
+      showEnterprisePlugin,
+      activeMemberTeam
     } = this.state;
-    const moreSvg = () => (
-      <svg
-        t="1581212425061"
-        viewBox="0 0 1024 1024"
-        version="1.1"
-        xmlns="http://www.w3.org/2000/svg"
-        p-id="1314"
-        width="32"
-        height="32"
-      >
-        <path
-          d="M512 192m-64 0a64 64 0 1 0 128 0 64 64 0 1 0-128 0Z"
-          p-id="1315"
-          fill="#999999"
-        />
-        <path
-          d="M512 512m-64 0a64 64 0 1 0 128 0 64 64 0 1 0-128 0Z"
-          p-id="1316"
-          fill="#999999"
-        />
-        <path
-          d="M512 832m-64 0a64 64 0 1 0 128 0 64 64 0 1 0-128 0Z"
-          p-id="1317"
-          fill="#999999"
-        />
-      </svg>
-    );
+
     const managementMenu = exitTeamName => {
       return (
         <Menu>
@@ -470,59 +473,45 @@ export default class EnterpriseTeams extends PureComponent {
                 this.showCloseAllComponent(exitTeamName);
               }}
             >
-              {/* 关闭所有组件 */}
-              <FormattedMessage id='enterpriseTeamManagement.admin.handle.turnoff' />
+              <FormattedMessage id="enterpriseTeamManagement.admin.handle.turnoff" />
             </a>
           </Menu.Item>
-          <Menu.Item>
-            <a
-              onClick={() => {
-                this.setState({
-                  showOpenRegion: true,
-                  openRegionTeamName: exitTeamName
-                });
-              }}
-            >
-              {/* 开通集群 */}
-              <FormattedMessage id='enterpriseTeamManagement.admin.handle.open' />
-            </a>
-          </Menu.Item>
-          {showEnterprisePlugin &&
+          {showEnterprisePlugin && (
             <Menu.Item>
               <a
                 onClick={() => {
-                  this.setTenantLimit(exitTeamName, teamList)
+                  this.setTenantLimit(exitTeamName, teamList);
                 }}
               >
-                <FormattedMessage id='enterpriseColony.table.handle.quota' />
+                <FormattedMessage id="enterpriseColony.table.handle.quota" />
               </a>
             </Menu.Item>
-          }
+          )}
           <Menu.Item>
             <a
+              className={styles.dangerMenuLink}
               onClick={() => {
                 this.showDelTeam(exitTeamName);
               }}
             >
-              {/* 删除项目/团队 */}
-              <FormattedMessage id='enterpriseTeamManagement.admin.handle.delete' />
+              <FormattedMessage id="enterpriseTeamManagement.admin.handle.delete" />
             </a>
           </Menu.Item>
         </Menu>
       );
     };
-    // 基础列定义
+
     const baseColumns = [
       {
         title: formatMessage({ id: 'enterpriseTeamManagement.table.teamName' }),
         dataIndex: 'team_alias',
         align: 'center',
-        width: 180,
-        fixed: 'left',
         render: (val, row) => (
           <a
-            style={{ color: globalUtil.getPublicColor(), fontWeight: '600', fontSize: '16px' }}
-            onClick={() => this.onJumpTeam(row.team_name, row.region_list[0]?.region_name)}
+            className={styles.primaryLink}
+            onClick={() =>
+              this.onJumpTeam(row.team_name, row.region_list && row.region_list[0]?.region_name)
+            }
           >
             {val}
           </a>
@@ -532,24 +521,23 @@ export default class EnterpriseTeams extends PureComponent {
         title: formatMessage({ id: 'enterpriseTeamManagement.table.colony' }),
         dataIndex: 'region_list',
         align: 'center',
-        width: 220,
-        fixed: 'left',
-        render: (regions, row) => this.showRegions(row.team_name, regions)
+        render: regions => this.showRegion(regions)
       }
     ];
 
-    // 企业插件启用时的额外列
     const enterprisePluginColumns = [
       {
         title: formatMessage({ id: 'enterpriseTeamManagement.table.memory_total' }),
         dataIndex: 'memory_request',
         align: 'center',
-        width: 180,
         render: (val, row) => {
-          const memory = val === 0 ? 0 : val % 1024 === 0 ? (val / 1024) : (val / 1024).toFixed(1);
-          const limit = row.set_limit_memory === 0
-            ? formatMessage({ id: 'appOverview.no_limit' })
-            : row.set_limit_memory % 1024 === 0 ? (row.set_limit_memory / 1024) : (row.set_limit_memory / 1024).toFixed(1);
+          const memory = val === 0 ? 0 : val % 1024 === 0 ? val / 1024 : (val / 1024).toFixed(1);
+          const limit =
+            row.set_limit_memory === 0
+              ? formatMessage({ id: 'appOverview.no_limit' })
+              : row.set_limit_memory % 1024 === 0
+                ? row.set_limit_memory / 1024
+                : (row.set_limit_memory / 1024).toFixed(1);
           return `${memory}/${limit}`;
         }
       },
@@ -557,25 +545,32 @@ export default class EnterpriseTeams extends PureComponent {
         title: formatMessage({ id: 'enterpriseTeamManagement.table.CUP_total' }),
         dataIndex: 'cpu_request',
         align: 'center',
-        width: 160,
-        render: (val, row) => `${val}/${row.set_limit_cpu === 0 ? formatMessage({ id: 'appOverview.no_limit' }) : row.set_limit_cpu}`
+        render: (val, row) =>
+          `${val}/${
+            row.set_limit_cpu === 0
+              ? formatMessage({ id: 'appOverview.no_limit' })
+              : row.set_limit_cpu
+          }`
       },
       {
         title: formatMessage({ id: 'enterpriseTeamManagement.table.quota_total' }),
         dataIndex: 'storage_request',
         align: 'center',
-        render: (val, row) => `${val}/${row.set_limit_storage === 0 ? formatMessage({ id: 'appOverview.no_limit' }) : `${row.set_limit_storage}(GB)`}`
+        render: (val, row) =>
+          `${val}/${
+            row.set_limit_storage === 0
+              ? formatMessage({ id: 'appOverview.no_limit' })
+              : `${row.set_limit_storage}(GB)`
+          }`
       }
     ];
 
-    // 非企业插件时的列
     const normalColumns = [
       {
         title: formatMessage({ id: 'enterpriseTeamManagement.table.memory' }),
         dataIndex: 'memory_request',
         align: 'center',
-        width: 140,
-        render: (val) => val === 0 ? 0 : val % 1024 === 0 ? (val / 1024) : (val / 1024).toFixed(1)
+        render: val => (val === 0 ? 0 : val % 1024 === 0 ? val / 1024 : (val / 1024).toFixed(1))
       },
       {
         title: formatMessage({ id: 'enterpriseTeamManagement.table.CUP' }),
@@ -584,63 +579,66 @@ export default class EnterpriseTeams extends PureComponent {
       }
     ];
 
-    // 公共的操作列
     const actionColumns = [
       {
         title: formatMessage({ id: 'enterpriseTeamManagement.table.operation' }),
         dataIndex: 'running_apps',
-        align: 'center',
-        width: 120,
-        fixed: 'right'
+        align: 'center'
       },
       {
         title: formatMessage({ id: 'enterpriseTeamManagement.table.handle' }),
         dataIndex: 'action',
         align: 'center',
-        width: 80,
-        fixed: 'right',
+        width: 180,
         render: (_, row) => (
-          <Dropdown overlay={managementMenu(row.team_name)} placement="bottomLeft">
-            <Icon component={moreSvg} style={{ cursor: 'pointer' }} />
-          </Dropdown>
+          <div className={styles.actionCell}>
+            <a onClick={() => this.openTeamMembersDrawer(row)}>
+              <FormattedMessage
+                id="enterpriseTeamManagement.action.members"
+                defaultMessage="成员管理"
+              />
+            </a>
+            <Divider type="vertical" style={{ margin: 0 }} />
+            <Dropdown overlay={managementMenu(row.team_name)} placement="bottomRight">
+              <a className={styles.moreTrigger} onClick={e => e.preventDefault()}>
+                <span>{language ? '更多' : 'More'}</span>
+                <Icon type="down" style={{ fontSize: 12 }} />
+              </a>
+            </Dropdown>
+          </div>
         )
       }
     ];
 
-    // 根据是否启用企业插件组合列
     const columns = showEnterprisePlugin
       ? [...baseColumns, ...enterprisePluginColumns, ...actionColumns]
       : [...baseColumns, ...normalColumns, ...actionColumns];
 
-    const managementTemas = (
+    const managementTeams = (
       <div>
-        {/* 标题和搜索栏 */}
-        <div style={{ display: 'flex', alignItems: 'center', marginBottom: 16 }}>
+        <div className={styles.listToolbar}>
           <Search
-            style={{ width: 500, marginRight: 16 }}
+            allowClear
+            className={styles.searchInput}
             placeholder={formatMessage({ id: 'enterpriseTeamManagement.allProject.search' })}
             onSearch={this.handleSearchTeam}
           />
-          <div style={{ flex: 1, textAlign: 'right' }}>
-            <Button type="primary" onClick={this.onAddTeam} icon="plus">
-              <FormattedMessage id='enterpriseTeamManagement.allProject.button.setup' />
-            </Button>
-          </div>
+          <Button type="primary" onClick={this.onAddTeam} icon="plus">
+            <FormattedMessage id="enterpriseTeamManagement.allProject.button.setup" />
+          </Button>
         </div>
-        {/* 表格 */}
         <Table
           rowKey="team_id"
           dataSource={teamList}
           columns={columns}
-          tableLayout="fixed"
-          scroll={{ x: showEnterprisePlugin ? 1140 : 880 }}
+          scroll={showEnterprisePlugin ? { x: 'max-content' } : undefined}
           pagination={{
             current: this.state.page,
             pageSize: this.state.page_size,
             total: Number(this.state.total),
             onChange: this.onPageChangeTeam,
             showQuickJumper: true,
-            showTotal: total => language ? `共 ${total} 条` : `Total ${total} items`,
+            showTotal: total => (language ? `共 ${total} 条` : `Total ${total} items`),
             showSizeChanger: true,
             onShowSizeChange: this.onPageChangeTeam,
             hideOnSinglePage: this.state.total <= 10
@@ -649,10 +647,36 @@ export default class EnterpriseTeams extends PureComponent {
       </div>
     );
 
-    const title = <FormattedMessage id='enterpriseTeamManagement.PageHeaderLayout.title.admin' />;
-    const content = <FormattedMessage id='enterpriseTeamManagement.PageHeaderLayout.context' />;
+    const tabList = [
+      {
+        key: 'teams',
+        tab: formatMessage({
+          id: 'enterpriseTeamManagement.tab.teams',
+          defaultMessage: '团队管理'
+        })
+      },
+      {
+        key: 'users',
+        tab: formatMessage({
+          id: 'enterpriseTeamManagement.tab.users',
+          defaultMessage: '用户管理'
+        })
+      }
+    ];
+
+    const title = <FormattedMessage id="enterpriseTeamManagement.PageHeaderLayout.title.admin" />;
+    const content = <FormattedMessage id="enterpriseTeamManagement.PageHeaderLayout.context" />;
+
     return (
-      <PageHeaderLayout title={title} content={content} titleSvg={pageheaderSvg.getPageHeaderSvg('teams', 20)}>
+      <PageHeaderLayout
+        wrapperClassName={styles.pageWrapper}
+        title={title}
+        content={content}
+        titleSvg={pageheaderSvg.getPageHeaderSvg('teams', 20)}
+        tabList={tabList}
+        tabActiveKey={activeTab}
+        onTabChange={this.handleTabChange}
+      >
         {showCloseAllComponent && (
           <ConfirmModal
             onOk={this.handleCloseAllComponentInTeam}
@@ -670,9 +694,9 @@ export default class EnterpriseTeams extends PureComponent {
             onCancel={this.cancelCreateTeam}
           />
         )}
-        {initShow && (
+        {initShow && activeTab === 'teams' && (
           <CreateTeam
-            title={<FormattedMessage id='enterpriseTeamManagement.allProject.title' />}
+            title={<FormattedMessage id="enterpriseTeamManagement.allProject.title" />}
             enterprise_id={eid}
             onOk={this.handleCreateTeam}
             onCancel={this.cancelCreateTeam}
@@ -688,21 +712,29 @@ export default class EnterpriseTeams extends PureComponent {
             onCancel={this.hideDelTeam}
           />
         )}
-        {this.state.showOpenRegion && (
-          <OpenRegion
-            onSubmit={this.handleOpenRegion}
-            onCancel={this.cancelOpenRegion}
-            teamName={this.state.openRegionTeamName}
-          />
-        )}
 
-        {enterpriseTeamsLoading ? (
-          <div className={styles.example}>
-            <Spin />
-          </div>
-        ) : (
-          <>{managementTemas}</>
-        )}
+        <TeamMemberDrawer
+          visible={Boolean(activeMemberTeam)}
+          team={activeMemberTeam}
+          eid={eid}
+          onClose={this.closeTeamMembersDrawer}
+          onUsersChanged={this.handleUsersChanged}
+        />
+
+        <div className={styles.tabPanelBody}>
+          {activeTab === 'teams' ? (
+            enterpriseTeamsLoading ? (
+              <div className={styles.example}>
+                <Spin />
+              </div>
+            ) : (
+              managementTeams
+            )
+          ) : (
+            <UsersPanel eid={eid} refreshKey={usersRefreshKey} />
+          )}
+        </div>
+
         <Modal
           centered
           maskClosable={false}
@@ -717,13 +749,24 @@ export default class EnterpriseTeams extends PureComponent {
             <div>
               <Alert
                 style={{ margin: '0px 0 16px 0' }}
-                message={formatMessage({ id: 'enterpriseColony.table.handle.quota.alert' }, { name: limitTeamName }) + formatMessage({ id: 'enterpriseColony.table.handle.quota.alert1' }, { region: regionAlias })}
+                message={
+                  formatMessage(
+                    { id: 'enterpriseColony.table.handle.quota.alert' },
+                    { name: limitTeamName }
+                  ) +
+                  formatMessage(
+                    { id: 'enterpriseColony.table.handle.quota.alert1' },
+                    { region: regionAlias }
+                  )
+                }
               />
               <Form onSubmit={this.submitLimit}>
                 <Form.Item
                   {...formItemLayout}
                   name="limit_memory"
-                  label={formatMessage({ id: 'enterpriseColony.table.handle.quota.form.label.limit_memory' })}
+                  label={formatMessage({
+                    id: 'enterpriseColony.table.handle.quota.form.label.limit_memory'
+                  })}
                 >
                   {getFieldDecorator('limit_memory', {
                     initialValue: initLimitValue,
@@ -745,7 +788,9 @@ export default class EnterpriseTeams extends PureComponent {
                 <Form.Item
                   {...formItemLayout}
                   name="limit_cpu"
-                  label={formatMessage({ id: 'enterpriseColony.table.handle.quota.form.label.limit_cpu' })}
+                  label={formatMessage({
+                    id: 'enterpriseColony.table.handle.quota.form.label.limit_cpu'
+                  })}
                 >
                   {getFieldDecorator('limit_cpu', {
                     initialValue: initCupLimitValue,
@@ -764,11 +809,7 @@ export default class EnterpriseTeams extends PureComponent {
                     />
                   )}
                 </Form.Item>
-                <Form.Item
-                  {...formItemLayout}
-                  name="limit_storage"
-                  label="存储限额(GB)"
-                >
+                <Form.Item {...formItemLayout} name="limit_storage" label="存储限额(GB)">
                   {getFieldDecorator('limit_storage', {
                     initialValue: initLimitStorageValue,
                     rules: [
@@ -786,11 +827,11 @@ export default class EnterpriseTeams extends PureComponent {
                     />
                   )}
                 </Form.Item>
-                <div style={{ textAlign: "right" }}>
+                <div style={{ textAlign: 'right' }}>
                   <Button
                     onClick={() => {
                       this.setState({
-                        setTenantLimitShow: false,
+                        setTenantLimitShow: false
                       });
                     }}
                   >

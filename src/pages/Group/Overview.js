@@ -425,15 +425,17 @@ export default class Overview extends Component {
     )
     return (
       <div className={`${styles.container} ${collapsed ? styles.collapsed : ''}`} key={refresh}>
-        <button
-          type="button"
-          className={styles.guideEntryButton}
-          onClick={this.openGuide}
-        >
-          <span className={styles.guideEntryIcon}>
-            <Icon type="bulb" />
-          </span>
-        </button>
+        {!addComponentOrAppDetail && !isVisible && (
+          <button
+            type="button"
+            className={styles.guideEntryButton}
+            onClick={this.openGuide}
+          >
+            <span className={styles.guideEntryIcon}>
+              <Icon type="bulb" />
+            </span>
+          </button>
+        )}
         {this.renderAppHeader()}
         {isDev ? (
           <>

@@ -7,6 +7,165 @@
   padding-bottom: 24px;
 }
 
+.pageEmbedded {
+  gap: 20px;
+  padding-bottom: 16px;
+
+  .overviewCard,
+  .templateCard,
+  .historyCard,
+  .sourceCard,
+  .personalCard,
+  .switcherCard {
+    background: transparent !important;
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+
+    :global {
+      .ant-card-head {
+        padding: 0 0 12px 0;
+        min-height: auto;
+        background: transparent;
+        border-bottom: 1px solid rgba(15, 23, 42, 0.07);
+      }
+
+      .ant-card-head-title {
+        padding: 0;
+      }
+
+      .ant-card-extra {
+        padding: 0;
+      }
+
+      .ant-card-body {
+        padding: 14px 0 0 0;
+      }
+    }
+  }
+
+  .personalCard {
+    :global {
+      .ant-card-body {
+        padding: 0;
+      }
+    }
+  }
+
+  .historyCard {
+    padding-top: 16px;
+    border-top: 1px solid rgba(15, 23, 42, 0.08) !important;
+  }
+
+  .personalHeader {
+    margin-bottom: 14px;
+  }
+
+  .personalTitle,
+  .overviewTitle {
+    font-size: @rbd-title-size;
+    line-height: 26px;
+    margin-bottom: 4px;
+  }
+
+  .personalDesc,
+  .overviewDesc {
+    font-size: @rbd-auxiliary-size;
+    line-height: 20px;
+  }
+
+  .personalStats,
+  .overviewStats {
+    gap: 10px;
+  }
+
+  .personalStat,
+  .overviewStat {
+    padding: 10px 14px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.56);
+    border: 1px solid rgba(15, 23, 42, 0.07);
+  }
+
+  .personalStatValue,
+  .overviewStatValue {
+    font-size: @rbd-sub-title-size;
+    line-height: 22px;
+  }
+
+  .upgradeBanner {
+    border-radius: 12px;
+    box-shadow: none;
+    background: rgba(255, 248, 242, 0.78) !important;
+
+    :global {
+      .ant-card-body {
+        padding: 14px 18px;
+      }
+    }
+  }
+
+  .upgradeBannerIcon {
+    width: 48px;
+    height: 48px;
+    border-radius: 12px;
+    font-size: 22px;
+  }
+
+  .upgradeBannerTitle {
+    font-size: @rbd-title-size;
+  }
+
+  .historyTitle {
+    font-size: @rbd-sub-title-size;
+  }
+
+  .historyTimeline {
+    width: 100%;
+    max-width: none;
+    margin: 4px 0 0;
+
+    :global {
+      .ant-timeline-item {
+        padding-bottom: 18px;
+      }
+    }
+  }
+
+  .timelineCard {
+    border-radius: 12px;
+    box-shadow: none;
+    background: rgba(255, 255, 255, 0.68) !important;
+    border-color: rgba(15, 23, 42, 0.08);
+
+    :global {
+      .ant-card-body {
+        padding: 12px 14px;
+      }
+    }
+  }
+
+  .timelineUpgrade {
+    background: rgba(255, 247, 243, 0.78) !important;
+    border-color: rgba(246, 195, 181, 0.9);
+  }
+
+  .timelineRuntime {
+    background: rgba(255, 250, 240, 0.78) !important;
+    border-color: rgba(242, 208, 136, 0.9);
+  }
+
+  .timelineCurrent {
+    background: rgba(244, 252, 247, 0.78) !important;
+    border-color: rgba(185, 230, 202, 0.9);
+  }
+
+  .timelineHistory {
+    background: rgba(255, 255, 255, 0.62) !important;
+    border-color: rgba(217, 228, 242, 0.85);
+  }
+}
+
 .overviewCard,
 .templateCard,
 .historyCard,
