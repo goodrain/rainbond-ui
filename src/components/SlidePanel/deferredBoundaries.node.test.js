@@ -231,35 +231,18 @@ test('pending legacy add panel close finishes before a late module can mount', (
   assert.deepEqual(h.mounts, []); assert.deepEqual(h.parentClose, ['']);
 }));
 
-test('new create Modal imports only when opened and forwards current DVA props/cancel without writes', () => withParents(async h => {
-  h.mount({ showHeader: true }); h.instances.app.handleOpenAddComponentOrAppDetail('addComponent'); await h.flush();
-  assert.deepEqual(h.chunks.map(chunk => chunk.name), ['../../CreateComponentModal']);
-  const enterprise = { enterprise_id: 'enterprise-current' }, groups = [{ ID: 35 }];
-  h.store.dispatch({ type: 'fixture/patch', payload: { enterprise: { currentEnterprise: enterprise },
-    global: { rainbondInfo: { version: 'current' }, novices: {}, groups } } });
-  h.chunks[0].resolve(); await h.flush();
-  const child = h.mounts.at(-1);
-  assert.equal(child.props.visible, true); assert.equal(child.props.currentEnterprise, enterprise);
-  assert.equal(child.props.groups, groups); assert.equal(child.props.dispatch, h.store.dispatch);
-  assert.equal(child.props.currentUser.user_id, 'user-a');
-  child.props.onCancel(); await h.flush(); assert.equal(h.instances.app.state.showCreateComponentModal, false);
-  assert.equal(h.container.querySelector('[data-chunk]'), null);
-  assert.equal(h.actions.some(action => /createApp\//.test(action.type)), false);
-}));
-
-test('real loading Modal close cancels before import resolution without late mounts', () => withParents(async h => {
-  h.mount({ showHeader: true }); h.instances.app.handleOpenAddComponentOrAppDetail('addComponent'); await h.flush();
-  const close = h.dom.window.document.querySelector('[role="dialog"] button[aria-label="Close"]'); assert.ok(close);
-  close.dispatchEvent(new h.dom.window.MouseEvent('click', { bubbles: true })); await h.flush();
-  h.chunks[0].resolve(); await h.flush();
-  assert.deepEqual(h.mounts, []); assert.equal(h.instances.app.state.showCreateComponentModal, false);
-}));
-
-test('leaving an app while creation code is pending cannot mount old app content', () => withParents(async h => {
-  h.mount({ showHeader: true }); h.instances.app.handleOpenAddComponentOrAppDetail('addComponent'); await h.flush();
-  const old = h.instances.app; h.route.app = '36'; h.mount(); await h.flush();
-  assert.notEqual(h.instances.app, old); assert.equal(old.componentMounted, false);
-  h.chunks[0].resolve(); await h.flush();
-  assert.deepEqual(h.mounts, []); assert.equal(h.instances.app.state.showCreateComponentModal, false);
+test('add component navigates to the current application studio without mounting a modal', () => withParents(async h => {
+  h.mount({ showHeader: true });
+  h.instances.app.handleOpenAddComponentOrAppDetail('addComponent');
+  h.route.app = '36';
+  h.mount();
+  h.instances.app.handleOpenAddComponentOrAppDetail('addComponent');
+  await h.flush();
+  assert.deepEqual(h.actions.filter(action => action.type === 'router/push').map(action => action.payload), [
+    '/team/team-a/region/region-a/apps/35/create',
+    '/team/team-a/region/region-a/apps/36/create'
+  ]);
+  assert.deepEqual(h.chunks, []);
+  assert.deepEqual(h.mounts, []);
   assert.equal(h.actions.some(action => /createApp\//.test(action.type)), false);
 }));

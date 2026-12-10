@@ -79,10 +79,13 @@ const notification = {
   error: value => notifications.push(value)
 };
 const formatMessage = ({ id }) => id;
-const handleAPIError = new Function(
+// Each simulated caller gets its own notification-deduplication state.
+const createErrorPresenter = new Function(
   'notification', 'formatMessage', 'errorMessage',
-  `${withoutImports(readSource('utils/error.js')).replace('export default function', 'function')}\nreturn handleAPIError;`
-)(notification, formatMessage, require('../utils/errorMessage'));
+  `${withoutImports(readSource('utils/error.js')).replace(/^export (?:default )?/gm, '')}\nreturn handleAPIError;`
+);
+let presentError;
+const handleAPIError = err => presentError(err);
 const handleApplicationCreationError = new Function(
   'notification', 'formatMessage', 'handleAPIError',
   `${withoutImports(readSource('utils/applicationCreationError.js')).replace('export default function', 'function')}\nreturn handleApplicationCreationError;`
@@ -140,6 +143,7 @@ const addGroupEffect = new Function(
 )(addGroup);
 
 async function createApplication(handleError) {
+  presentError = createErrorPresenter(notification, formatMessage, require('../utils/errorMessage'));
   let successCalls = 0;
   const effect = addGroupEffect({
     payload: { team_name: 'team', region_name: 'region', group_name: 'demo', k8s_app: 'demo' },

@@ -107,16 +107,10 @@ function menuData(teamName, regionName, permissionsInfo, pluginList, enterpriseS
     getPluginBaseId(item && (item.name || item.plugin_id)) !== AI_ENGINE_PLUGIN_NAME
   );
 
-  // ============ 第一块：首页 / 应用管理 / 应用市场 / K8S原生资源 ============
+  // ============ 第一块：应用管理 / 应用市场 / K8S原生资源 ============
   const overviewItems = [];
 
   if (teamName && regionName) {
-    overviewItems.push({
-      name: formatMessage({ id: 'menu.team.workbench', defaultMessage: '首页' }),
-      icon: getMenuSvg.getSvg('home'),
-      path: `team/${teamName}/region/${regionName}/workbench`,
-      authority: ['admin', 'user']
-    });
     overviewItems.push({
       name: formatMessage({ id: 'menu.team.dashboard' }),
       icon: getMenuSvg.getSvg('shareAlt'),

@@ -69,6 +69,12 @@ class Index extends React.Component {
       }
     }
   }
+  componentDidUpdate(prevProps, prevState) {
+    if (this.props.onFormChange && prevState.visible !== this.state.visible) {
+      this.props.onFormChange(this.state.visible ? this.thirdFormRef.current : null);
+    }
+  }
+
   componentDidMount() {
     this.handleCodeWarehouseInfo(this.props);
   }
@@ -636,7 +642,7 @@ class Index extends React.Component {
               {...this.props}
               ServiceComponent={ServiceComponent}
               thirdInfo={thirdInfo}
-              showSubmitBtn={true}
+              showSubmitBtn={this.props.showSubmitBtn !== false}
             />
           </Card>
         )}

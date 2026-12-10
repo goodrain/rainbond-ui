@@ -1,887 +1,736 @@
-@app-heading: @rbd-overview-heading-color;
-@app-muted: @text-color-secondary;
-@app-border: @rbd-overview-divider-color;
-@app-border-strong: @rbd-overview-border-color;
-@app-surface: @rbd-overview-surface-color;
-@app-soft: @rbd-overview-soft-surface-color;
-@app-radius: 12px;
-
-.appWorkspace {
+.teamHotAppList {
   display: flex;
-  flex-direction: column;
-  width: 100%;
-  max-width: 1440px;
-  margin: 0 auto;
-  padding: 8px 8px 48px;
-  font-family: var(--rbd-font-sans, @rbd-overview-font-family);
-}
-
-/* ==================== 顶部标题 + 工具栏 ==================== */
-.headerRow {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
   flex-wrap: wrap;
+  width: 100%;
   gap: 16px;
-  margin-bottom: 24px;
-}
-
-.titleBlock {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
-}
-
-.titleLine {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.pageTitle {
-  margin: 0;
-  font-size: @rbd-title-big-size;
-  line-height: @rbd-title-big-line-height;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  color: @app-heading;
-}
-
-.countTag {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 28px;
-  height: 24px;
-  padding: 0 9px;
-  border: 1px solid @app-border;
-  border-radius: 6px;
-  background: @app-soft;
-  color: @app-muted;
-  font-size: @rbd-auxiliary-size;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-
-.pageDesc {
-  font-size: @rbd-content-size;
-  line-height: @rbd-auxiliary-line-height;
-  color: @app-muted;
-}
-
-.controlsRow {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-
-.searchInput {
-  width: 240px;
-
-  :global {
-    .ant-input {
-      height: 38px;
-      border-radius: 8px;
-      font-size: @rbd-content-size;
-      padding-left: 34px;
-      background: @app-surface;
-      border: 1px solid @app-border-strong;
-      color: @app-heading;
-      box-shadow: none;
-      transition: border-color 160ms ease, box-shadow 160ms ease;
-
-      &::placeholder {
-        color: @rbd-label-color;
-      }
-
-      &:hover {
-        border-color: fade(@primary-color, 45%);
-      }
-
-      &:focus {
-        border-color: @primary-color;
-        box-shadow: none;
-      }
-    }
-
-    .ant-input-prefix {
-      left: 12px;
-    }
-  }
-}
-
-.searchPrefixIcon {
-  color: @rbd-label-color;
-}
-
-.sortSelect {
-  :global {
-    .ant-select-selection--single {
-      height: 38px;
-      border-radius: 8px;
-      background: @app-surface;
-      border: 1px solid @app-border-strong;
-      box-shadow: none;
-
-      &:hover {
-        border-color: fade(@primary-color, 45%);
-      }
-
-      .ant-select-selection__rendered {
-        line-height: 36px;
-        font-size: @rbd-content-size;
-        color: @app-heading;
-      }
-    }
-  }
-
-  &:global(.ant-select-open),
-  &:global(.ant-select-focused) {
-    :global {
-      .ant-select-selection--single {
-        border-color: @primary-color;
-        box-shadow: none;
-      }
-    }
-  }
-}
-
-.viewSwitcher {
-  display: inline-flex;
-  align-items: center;
-  height: 38px;
-  padding: 3px;
-  gap: 2px;
-  border-radius: 8px;
-  background: @app-surface;
-  border: 1px solid @app-border-strong;
-  box-shadow: none;
-}
-
-.viewBtn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 30px;
-  height: 30px;
-  border: none;
-  border-radius: 7px;
-  background: transparent;
-  color: @app-muted;
-  cursor: pointer;
-  transition: background 150ms ease, color 150ms ease;
-
-  &:hover {
-    color: @primary-color;
-  }
-
-  &:focus {
-    outline: none;
-  }
-}
-
-.viewBtnActive {
-  background: fade(@primary-color, 8%);
-  color: @primary-color;
-}
-
-.createBtn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  height: 38px;
-  padding: 0 18px;
-  border-radius: 8px;
-  font-size: @rbd-content-size;
-  font-weight: 600;
-  border: none;
-  background: @primary-color;
-  box-shadow: none;
-  transition: background 160ms ease;
-
-  &:hover,
-  &:focus {
-    background: darken(@primary-color, 6%);
-  }
-}
-
-.secondaryBtn {
-  height: 38px;
-  padding: 0 18px;
-  border-radius: 8px;
-  font-size: @rbd-content-size;
-}
-
-.btnInner {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-/* ==================== 头像（按名称取色，色相由主色旋转得到） ==================== */
-.avatar-tone(@tone) {
-  @muted-tone: desaturate(@tone, 32%);
-  --avatar-tone: mix(@muted-tone, @app-heading, 60%);
-  --cover-start: mix(@muted-tone, @app-surface, 16%);
-  --cover-end: mix(@muted-tone, @app-surface, 6%);
-  --cover-dot: fade(@muted-tone, 10%);
-}
-
-.appAvatar {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  width: 48px;
-  height: 48px;
-  border-radius: 10px;
-  background: var(--avatar-tone);
-  color: @app-surface;
-  font-size: (@rbd-sub-title-size + @rbd-title-big-size) / 2;
-  font-weight: 700;
-}
-
-.appAvatarSm {
-  width: 32px;
-  height: 32px;
-  border-radius: 9px;
-  font-size: @rbd-content-size;
-}
-
-.avatarTone0 { .avatar-tone(@primary-color); }
-.avatarTone1 { .avatar-tone(spin(@primary-color, -34)); }
-.avatarTone2 { .avatar-tone(spin(@primary-color, 40)); }
-.avatarTone3 { .avatar-tone(spin(@primary-color, 90)); }
-.avatarTone4 { .avatar-tone(spin(@primary-color, 160)); }
-.avatarTone5 { .avatar-tone(spin(@primary-color, -80)); }
-
-/* ==================== 状态胶囊 ==================== */
-.status-tone(@c) {
-  background: fade(@app-surface, 85%);
-  color: @app-muted;
-
-  .statusDot {
-    background: @c;
-  }
-}
-
-.statusPill {
-  display: inline-flex;
-  align-items: center;
-  flex-shrink: 0;
-  gap: 6px;
-  height: 24px;
-  padding: 0 10px;
-  border-radius: 999px;
-  font-size: @rbd-auxiliary-size;
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.statusDot {
   position: relative;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  flex-shrink: 0;
-}
 
-.statusRunning {
-  .status-tone(@rbd-success-status);
-
-  .statusDot::after {
-    content: '';
+  .emptyTip {
     position: absolute;
-    top: -3px;
-    right: -3px;
-    bottom: -3px;
-    left: -3px;
-    border-radius: 50%;
-    background: @rbd-success-status;
-    opacity: 0.35;
-    animation: rbdStatusPulse 1.8s ease-out infinite;
-  }
-}
-
-.statusError {
-  .status-tone(@rbd-error-status);
-  background: mix(@rbd-error-status, @app-surface, 8%);
-  color: darken(@rbd-error-status, 6%);
-}
-.statusWarning {
-  .status-tone(@rbd-warning-status);
-  .statusDot { animation: rbdStatusPulse 1.3s ease-in-out infinite alternate; }
-}
-.statusStopped { .status-tone(@rbd-down-status); }
-
-@keyframes rbdStatusPulse {
-  0% {
-    transform: scale(0.6);
-    opacity: 0.45;
-  }
-  100% {
-    transform: scale(1.9);
-    opacity: 0;
-  }
-}
-
-/* ==================== 卡片网格 ==================== */
-.listContent {
-  display: flex;
-  flex-direction: column;
-  flex: 1;
-}
-
-.overview, .cardGrid {
-  display: grid;
-  gap: 20px;
-}
-.overview {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 0;
-  margin-bottom: 20px;
-  overflow: hidden;
-  border: 1px solid @app-border;
-  border-radius: @app-radius;
-  background: @app-surface;
-}
-.summaryCard {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  height: 76px;
-  padding: 0 16px;
-  & + & { border-left: 1px solid @app-border; }
-  strong {
-    color: @app-heading;
-    font-size: (@rbd-title-big-size + @rbd-title-big-size + @rbd-title-size) / 3;
-    font-weight: 700;
-    line-height: @rbd-title-line-height;
-    font-variant-numeric: tabular-nums;
-  }
-  small, .summaryLabel { font-size: @rbd-auxiliary-size; color: @rbd-label-color; }
-}
-.summaryIcon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: 0 0 36px;
-  height: 36px;
-  border-radius: 8px;
-  background: mix(@app-muted, @app-surface, 6%);
-  color: @app-muted;
-}
-.cardGrid { grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); }
-.appCard, .skeletonCard {
-  position: relative;
-  min-width: 0;
-  overflow: hidden;
-  border-radius: @app-radius;
-  background: @app-surface;
-  border: 1px solid @app-border;
-  box-shadow: @rbd-min-card-shadow;
-}
-.appCard {
-  cursor: pointer;
-  transition: border-color 180ms ease, box-shadow 180ms ease;
-  &:hover {
-    border-color: fade(@primary-color, 32%);
-    box-shadow: @rbd-card-shadow;
-  }
-  &:hover, &:focus-within { .moreBtn { opacity: 1; } }
-  &[data-tone='error'] {
-    border-color: fade(@rbd-error-status, 40%);
-    .cardCover { background: fade(@rbd-error-status, 6%); }
-  }
-  &[data-tone='warning'] .cardCover { background: fade(@rbd-warning-status, 8%); }
-  &[data-closed='true'] {
-    .cardCover, .appAvatar { filter: grayscale(1); opacity: .75; }
-  }
-}
-.cardCover {
-  height: 64px;
-  background-image: radial-gradient(var(--cover-dot) 1px, transparent 1px),
-    linear-gradient(135deg, var(--cover-start), var(--cover-end));
-  background-size: 14px 14px, cover;
-  border-bottom: 1px solid @app-border;
-}
-.cardStatus { position: absolute; top: 12px; right: 14px; }
-.cardBody {
-  padding: 0 20px 18px;
-  .appAvatar, .skeletonSquircle {
-    position: relative;
-    margin-top: -24px;
-    vertical-align: top;
-    border: 3px solid @app-surface;
-    box-shadow: none;
-  }
-}
-.cardTitle, .accessRow, .metricsPanel {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-.cardTitle { margin-top: 8px; }
-.appName, .appMeta, .accessRow a span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.appName {
-  border: 0;
-  padding: 0;
-  background: transparent;
-  color: @app-heading;
-  font-size: @rbd-sub-title-size;
-  font-weight: 700;
-  cursor: pointer;
-}
-.appMeta {
-  font-size: @rbd-auxiliary-size;
-  color: @app-muted;
-  line-height: @rbd-auxiliary-line-height;
-}
-.accessRow, .errorNotice {
-  min-width: 0;
-  width: 100%;
-  height: 32px;
-  margin: 14px 0;
-  padding: 0 10px;
-  border: 0;
-  border-radius: 8px;
-  background: @app-soft;
-  color: @app-muted;
-  font-size: @rbd-auxiliary-size;
-}
-.accessRow {
-  cursor: default;
-  &:has(a) { padding: 0; }
-  a {
-    display: flex;
-    flex: 1;
-    min-width: 0;
-    height: 100%;
-    align-items: center;
-    gap: 8px;
-    padding: 0 10px;
-    font-family: var(--rbd-font-mono);
-    color: @app-heading;
-    &:hover { color: @primary-color; }
-    span { flex: 1; }
-    svg { flex-shrink: 0; }
-  }
-  button {
-    flex-shrink: 0;
-    padding: 2px 6px;
-    background: fade(@primary-color, 8%);
-    color: @primary-color;
-    border: none;
-    border-radius: 5px;
-    cursor: pointer;
-  }
-}
-.errorNotice {
-  background: fade(@rbd-error-status, 8%);
-  color: @rbd-error-status;
-  text-align: left;
-  cursor: pointer;
-}
-.metricsPanel {
-  justify-content: flex-start;
-  border-top: 1px dashed @app-border;
-  padding-top: 12px;
-  color: @rbd-label-color;
-  font-size: @rbd-auxiliary-size;
-  span { flex: 1; white-space: nowrap; }
-  strong {
-    margin-left: 4px;
-    color: @app-heading;
-    font-size: @rbd-content-size;
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-  }
-}
-.moreBtn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  border: none;
-  border-radius: 8px;
-  background: transparent;
-  color: @app-muted;
-  opacity: 0;
-  cursor: pointer;
-  transition: opacity 150ms ease, background 150ms ease, color 150ms ease;
-
-  &:hover {
-    opacity: 1;
-    background: fade(@primary-color, 8%);
-    color: @primary-color;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    font-size: 14px;
+    font-weight: 500;
+    color: @text-color;
+    pointer-events: none;
+    z-index: 1;
+    text-align: center;
+    line-height: 188px;
   }
 
-  &:focus {
-    outline: none;
-  }
-}
+  >div {
+    width: calc((100% - 48px) / 4);
+    height: 188px;
 
-/* ==================== 右键 / 更多菜单 ==================== */
-.contextMenu {
-  min-width: 160px;
-  border-radius: 12px;
-  padding: 6px;
-  box-shadow: @rbd-overview-card-shadow-hover;
+    .teamHotAppItemEmpty {
+      background: var(--rbd-surface-0);
+      width: 100%;
+      height: 188px;
+      border-radius: 12px;
+      position: relative;
 
-  :global {
-    .ant-dropdown-menu-item,
-    .ant-dropdown-menu-submenu-title {
-      border-radius: 8px;
+      // 渐变蒙版 - 第2段（从原色渐变到中间色）
+      &.fadeRow2::after {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background: linear-gradient(to bottom, rgba(242, 244, 247, 0.5), rgba(242, 244, 247, 1));
+        border-radius: 12px;
+        pointer-events: none;
+      }
+
+      // 渐变蒙版 - 第3段（从中间色渐变到背景色）
+      &.fadeRow3::after {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background:  rgba(242, 244, 247, 1);
+        border-radius: 12px;
+        pointer-events: none;
+      }
+    }
+
+    .teamHotAppItem {
+      background: var(--rbd-surface-0);
+      width: 100%;
+      height: 188px;
+      border-radius: 12px;
+      border: 1px solid var(--rbd-border-default);
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      cursor: pointer;
+      transition: box-shadow var(--rbd-duration-fast) var(--rbd-ease-out), transform var(--rbd-duration-fast) var(--rbd-ease-out);
+      overflow: hidden;
+
+      // 顶部状态条
+      .appStatusBar {
+        width: 100%;
+        height: 4px;
+        min-height: 4px;
+        border-radius: 12px 12px 0 0;
+      }
+
+      // 卡片主内容
+      .appCardContent {
+        position: relative;
+        z-index: 1;
+        flex: 1;
+        padding: 14px 18px;
+        display: flex;
+        flex-direction: column;
+        justify-content: flex-start;
+
+        // 第一行：图标 + 应用名/状态 + 访问按钮
+        .appCardHeader {
+          display: flex;
+          justify-content: space-between;
+          align-items: flex-start;
+
+          .appCardHeaderLeft {
+            display: flex;
+            align-items: flex-start;
+            flex: 1;
+            min-width: 0;
+
+            .appIcon {
+              display: flex;
+              align-items: center;
+              justify-content: center;
+              width: 48px;
+              height: 48px;
+              margin-right: 10px;
+              flex-shrink: 0;
+              padding: 8px;
+              border-radius: 10px;
+
+              .appIconText {
+                display: block;
+                max-width: 100%;
+                font-size: 22px;
+                font-weight: 700;
+                line-height: 1;
+                text-transform: uppercase;
+                white-space: nowrap;
+                overflow: hidden;
+                text-overflow: ellipsis;
+              }
+            }
+
+            .appNameWrapper {
+              display: flex;
+              flex-direction: column;
+              min-width: 0;
+              flex: 1;
+
+              .appName {
+                max-width: 160px;
+                font-size: 16px;
+                font-weight: 700;
+                color: @rbd-title-color;
+                white-space: nowrap;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                line-height: @rbd-title-line-height;
+              }
+
+              .appComponentSummary {
+                margin-top: 4px;
+                color: @rbd-content-color-secondary;
+                font-size: @rbd-auxiliary-size;
+                line-height: @rbd-auxiliary-line-height;
+                white-space: nowrap;
+                overflow: hidden;
+                text-overflow: ellipsis;
+              }
+            }
+          }
+
+          .appCardHeaderRight {
+            display: flex;
+            align-items: center;
+            margin-left: 8px;
+            flex-shrink: 0;
+            color: @rbd-auxiliary-color-secondary;
+            padding-top: 4px;
+
+            .appCardStatus {
+              display: flex;
+              align-items: center;
+              height: 22px;
+              padding: 0 9px;
+              border-radius: 12px;
+
+              .statusDot {
+                width: 6px;
+                height: 6px;
+                border-radius: 50%;
+                margin-right: 5px;
+              }
+
+              .statusText {
+                font-size: @rbd-auxiliary-size;
+                font-weight: 500;
+              }
+            }
+          }
+        }
+
+        .appMetaRow {
+          font-variant-numeric: tabular-nums;
+          display: flex;
+          align-items: center;
+          // flex-wrap: wrap;
+          gap: 8px 12px;
+          margin-top: 16px;
+          padding-bottom: 16px;
+          border-bottom: 1px solid @border-color-base;
+
+          .appMetaItem {
+            max-width: 100%;
+            font-size: @rbd-auxiliary-size;
+            line-height: @rbd-auxiliary-line-height;
+            color: @rbd-content-color-secondary;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+          }
+
+          .appMetaDivider {
+            color: @rbd-content-color-secondary;
+            font-size: @rbd-auxiliary-size;
+            line-height: @rbd-auxiliary-line-height;
+          }
+        }
+
+        .appCardActions {
+          display: grid;
+          grid-template-columns: 2fr 2fr 1fr;
+          gap: 8px;
+          margin-top: 16px;
+
+          .appActionButton,
+          .appVisitAction {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 100%;
+            height: 34px;
+            padding: 0 12px;
+            border-radius: 10px;
+            fill: currentColor;
+            font-size: 14px;
+            line-height: 34px;
+            white-space: nowrap;
+
+            i {
+              margin-right: 6px;
+              font-size: 16px;
+            }
+          }
+
+          .appActionButton[disabled] {
+            border-color: @border-color-base;
+            background: @rbd-background-color;
+            color: @rbd-auxiliary-color-secondary;
+          }
+
+          .appVisitAction {
+            border-color: @border-color-base;
+            background: #fff;
+            color: @primary-color;
+
+            &:hover,
+            &:focus {
+              border-color: @border-color-base;
+              background: #fff;
+              color: @primary-color;
+            }
+          }
+
+          .moreActionButton {
+            padding: 0;
+
+            .moreActionIcon {
+              margin-right: 0;
+              font-size: 18px;
+            }
+          }
+        }
+      }
+
+      &:hover {
+        box-shadow: var(--rbd-shadow-sm);
+        transform: translateY(-2px);
+      }
     }
   }
 }
 
-.menuItemInner {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-size: @rbd-content-size;
-}
-
-.menuItemDanger {
-  color: @error-color !important;
-
-  &:hover {
-    background: fade(@error-color, 8%) !important;
-    color: darken(@error-color, 8%) !important;
-  }
-}
-
-.accessDropdownLink {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  min-width: 180px;
-}
-
-.accessDropdownService {
-  font-size: @rbd-content-size;
-  font-weight: 600;
-  color: @app-heading;
-}
-
-.accessDropdownHost {
-  font-size: @rbd-auxiliary-size;
-  font-family: var(--rbd-font-mono);
-  color: @rbd-label-color;
-}
-
-/* ==================== 列表视图 ==================== */
-.listTable {
-  width: 100%;
-  border-radius: @app-radius;
-  border: 1px solid @app-border;
-  background: @app-surface;
-  box-shadow: @rbd-card-shadow;
-  overflow-x: auto;
-}
-
-.listHeader,
-.listRow {
-  display: grid;
-  min-width: 880px;
-  grid-template-columns: minmax(140px, 1.6fr) 128px minmax(140px, 1.5fr) 72px 72px 110px 64px;
-  align-items: center;
+.teamHotAppListCompact {
   column-gap: 16px;
-  padding: 0 20px;
-}
+  row-gap: 10px;
 
-.listHeader {
-  height: 42px;
-  text-transform: uppercase;
-  border-bottom: 1px solid @app-border;
-  font-size: @rbd-auxiliary-size;
-  font-weight: 600;
-  color: @rbd-label-color;
-  letter-spacing: 0.02em;
-  user-select: none;
-}
+  >div {
+    height: 180px;
+    min-height: 180px;
 
-.listHeaderActions {
-  text-align: right;
-}
-
-.listBody {
-  display: flex;
-  flex-direction: column;
-}
-
-.listRow {
-  position: relative;
-  min-height: 64px;
-  border-bottom: 1px solid fade(@app-border, 80%);
-  cursor: pointer;
-  transition: background 150ms ease;
-
-  &::before {
-    content: '';
-    position: absolute;
-    left: 0;
-    top: 12px;
-    bottom: 12px;
-    width: 3px;
-    border-radius: 0 3px 3px 0;
-    background: @primary-color;
-    opacity: 0;
-    transition: opacity 150ms ease;
-  }
-
-  &:last-child {
-    border-bottom: none;
-  }
-
-  &:hover {
-    background: fade(@primary-color, 3%);
-
-    &::before {
-      opacity: 1;
+    .teamHotAppItemEmpty {
+      height: 180px;
     }
 
-    .listAppName {
-      color: @primary-color;
+    .teamHotAppItem {
+      height: 180px;
+      min-height: 180px;
+    }
+
+    .teamHotAppItem {
+      .appStatusBar {
+        height: 4px;
+        min-height: 4px;
+      }
+
+      .appCardContent {
+        padding: 10px 14px 8px;
+        justify-content: flex-start;
+
+        .appCardHeader {
+          display: grid;
+          grid-template-columns: minmax(0, 1fr) auto;
+          column-gap: 8px;
+          align-items: flex-start;
+
+          .appCardHeaderLeft {
+            .appIcon {
+              width: 40px;
+              height: 40px;
+              margin-right: 8px;
+              padding: 6px;
+              border-radius: 10px;
+            }
+          }
+
+          .appCardHeaderRight {
+            margin-left: 0;
+            padding-top: 0;
+
+            .appCardStatus {
+              height: 20px;
+              padding: 0 8px;
+              border-radius: 10px;
+
+              .statusDot {
+                width: 5px;
+                height: 5px;
+                margin-right: 4px;
+              }
+
+              .statusText {
+                font-size: 12px;
+              }
+            }
+          }
+        }
+
+        .appMetaRow {
+          display: flex;
+          gap: 4px 2px;
+          margin-top: 10px;
+          font-size: 10px;
+        }
+
+        .appCardActions {
+          gap: 6px;
+          padding-top: 2px;
+
+          .appActionButton,
+          .appVisitAction {
+            height: 32px;
+            padding: 0 8px;
+            font-size: 12px;
+            line-height: 30px;
+
+            i {
+              font-size: 14px;
+            }
+          }
+        }
+      }
+    }
+  }
+
+  .addNewAppCard {
+    .addNewAppContent {
+      padding: 10px 14px 8px;
+      justify-content: flex-start;
+      gap: 8px;
+
+      .addNewAppHeader {
+        align-items: flex-start;
+
+        .addNewAppIcon {
+          width: 38px;
+          height: 38px;
+          margin-right: 10px;
+          border-radius: 10px;
+
+          i {
+            font-size: 18px;
+          }
+        }
+
+        .addNewAppTitleWrapper {
+          min-width: 0;
+
+          .addNewAppTitle {
+            font-size: 14px;
+            line-height: 20px;
+          }
+
+          .addNewAppSubtitle {
+            font-size: 12px;
+            line-height: 18px;
+          }
+        }
+      }
+
+      .addNewAppIcons {
+        margin-top: 0;
+        gap: 8px;
+        flex-wrap: wrap;
+
+        .iconItem {
+          width: 30px;
+          height: 30px;
+          border-radius: 7px;
+
+          svg {
+            width: 16px;
+            height: 16px;
+          }
+        }
+      }
+
+      .addNewAppFooterWrapper {
+        margin-top: 0;
+        align-items: flex-end;
+
+        .addNewAppFooter {
+          font-size: 11px;
+          line-height: 16px;
+        }
+      }
     }
   }
 }
 
-.listCellName {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-width: 0;
-}
+.teamHotAppListMini {
+  row-gap: 12px;
 
-.listNameBlock {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
+  >div {
+    height: auto;
+    min-height: 198px;
 
-.listAppName {
-  font-size: @rbd-content-size;
-  line-height: @rbd-content-line-height;
-  font-weight: 600;
-  color: @app-heading;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  transition: color 150ms ease;
-}
+    .teamHotAppItemEmpty {
+      height: 198px;
+    }
 
-.listAppMeta {
-  font-size: @rbd-auxiliary-size;
-  line-height: 18px;
-  color: @app-muted;
-}
+    .teamHotAppItem {
+      height: auto;
+      min-height: 198px;
+    }
 
-.listCellStatus {
-  display: flex;
-  align-items: center;
-}
+    .teamHotAppItem {
+      .appCardContent {
+        padding: 10px 12px;
 
-.listCellMetric {
-  font-size: @rbd-content-size;
-  font-weight: 600;
-  color: @app-heading;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
+        .appCardHeader {
+          grid-template-columns: minmax(0, 1fr) 28px;
+          column-gap: 6px;
 
-.listCellMuted {
-  font-size: @rbd-content-size;
-  color: @app-muted;
-  white-space: nowrap;
-}
+          .appCardHeaderLeft {
+            .appIcon {
+              width: 36px;
+              height: 36px;
+              margin-right: 8px;
+              padding: 6px;
+            }
+          }
 
-.listCellActions {
-  display: flex;
-  justify-content: flex-end;
-  align-items: center;
-  gap: 2px;
-}
+          .appCardHeaderRight {
+            .appCardStatus {
+              height: 20px;
+              padding: 0 7px;
+              border-radius: 10px;
 
-.iconBtn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 30px;
-  height: 30px;
-  padding: 0;
-  border: none;
-  border-radius: 8px;
-  background: transparent;
-  color: @app-muted;
-  font-size: @rbd-content-size;
-  cursor: pointer;
-  transition: background 140ms ease, color 140ms ease;
+              .statusDot {
+                width: 5px;
+                height: 5px;
+                margin-right: 4px;
+              }
 
-  &:hover {
-    background: fade(@primary-color, 8%);
-    color: @primary-color;
+              .statusText {
+                font-size: 12px;
+              }
+            }
+          }
+        }
+
+        .appMetaRow {
+          gap: 3px 6px;
+          margin-top: 8px;
+        }
+
+        .appCardActions {
+          gap: 4px;
+          padding-top: 8px;
+
+          .appActionButton,
+          .appVisitAction {
+            height: 28px;
+            padding: 0 5px;
+            font-size: 12px;
+            line-height: 26px;
+
+            i {
+              margin-right: 2px;
+              font-size: 13px;
+            }
+          }
+        }
+      }
+    }
   }
 
-  &:focus {
-    outline: none;
-  }
-}
+  .addNewAppCard {
+    .addNewAppContent {
+      padding: 10px 12px;
+      gap: 6px;
 
-.listRow {
-  .accessRow { margin: 0; }
-  &[data-tone='error'] {
-    background: fade(@rbd-error-status, 4%);
-    &::before { background: @rbd-error-status; opacity: 1; }
-  }
-  &[data-closed='true'] {
-    .listAppName, .listAppMeta, .listCellMetric, .listCellMuted { color: @rbd-label-color; }
-  }
-}
-@media (max-width: 960px) {
-  .overview { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .summaryCard:nth-child(odd) { border-left: 0; }
-  .summaryCard:nth-child(n + 3) { border-top: 1px solid @app-border; }
-}
-@media (max-width: 599px) {
-  .cardGrid { grid-template-columns: minmax(0, 1fr); }
-  .summaryCard { padding: 0 8px; gap: 8px; }
-  .searchInput { width: 100%; }
-}
-@media (hover: none) { .moreBtn { opacity: 1; } }
+      .addNewAppHeader {
+        .addNewAppIcon {
+          width: 34px;
+          height: 34px;
+          margin-right: 8px;
 
-/* ==================== 空状态 ==================== */
-.emptyState {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 80px 24px;
-  border-radius: @app-radius;
-  border: 1px dashed @app-border-strong;
-  background: radial-gradient(circle at 50% 0%, fade(@primary-color, 6%) 0%, @app-surface 60%);
-  text-align: center;
-}
+          i {
+            font-size: 16px;
+          }
+        }
 
-.emptyMark {
-  position: relative;
-  width: 140px;
-  height: 88px;
-  margin-bottom: 16px;
-  i {
-    position: absolute;
-    top: 10px;
-    left: 33px;
-    width: 74px;
-    height: 64px;
-    border: 1px solid @app-border;
-    border-radius: 10px;
-    background: linear-gradient(to bottom, mix(@primary-color, @app-surface, 14%) 35%, @app-surface 35%);
-    box-shadow: @rbd-min-card-shadow;
-    &:first-child { transform: translateX(-28px) rotate(-6deg); }
-    &:nth-child(2) { top: 4px; z-index: 1; }
-    &:last-child { transform: translateX(28px) rotate(6deg); }
+        .addNewAppTitleWrapper {
+          .addNewAppTitle {
+            font-size: 13px;
+            line-height: 18px;
+          }
+
+          .addNewAppSubtitle {
+            display: none;
+          }
+        }
+      }
+
+      .addNewAppIcons {
+        display: grid;
+        grid-template-columns: repeat(3, 28px);
+        grid-auto-rows: 28px;
+        gap: 8px;
+
+        .iconItem {
+          width: 28px;
+          height: 28px;
+        }
+      }
+
+      .addNewAppFooterWrapper {
+        justify-content: flex-end;
+
+        .addNewAppFooter {
+          display: none;
+        }
+      }
+    }
   }
 }
 
-.emptyTitle {
-  margin-bottom: 6px;
-  font-size: @rbd-sub-title-size;
-  font-weight: 700;
-  color: @app-heading;
-}
-
-.emptyDesc {
-  margin-bottom: 22px;
-  font-size: @rbd-content-size;
-  color: @app-muted;
-}
-
-.emptyActions {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-/* ==================== 骨架屏 ==================== */
-@keyframes rbdShimmer {
-  0% {
-    background-position: 100% 0;
-  }
-  100% {
-    background-position: -100% 0;
-  }
-}
-
-.skeleton-fill() {
-  background: linear-gradient(90deg, @app-soft 25%, fade(@app-border, 90%) 50%, @app-soft 75%);
-  background-size: 200% 100%;
-  animation: rbdShimmer 1.4s ease-in-out infinite;
-}
-
-.skeletonCover { height: 64px; .skeleton-fill(); }
-.skeletonCard .skeletonBar, .skeletonCard .skeletonBarSm { margin: 18px 0; }
-.skeletonSquircle {
-  width: 48px;
-  height: 48px;
-  border-radius: 12px;
-  flex-shrink: 0;
-  .skeleton-fill();
-}
-
-.skeletonSquircleSm {
-  width: 32px;
-  height: 32px;
-  border-radius: 9px;
-  flex-shrink: 0;
-  .skeleton-fill();
-}
-
-.skeletonBar {
-  height: 14px;
-  border-radius: 6px;
-  .skeleton-fill();
-}
-
-.skeletonBarSm {
-  height: 11px;
-  border-radius: 5px;
-  .skeleton-fill();
-}
-
-.skeletonRow {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  height: 64px;
-  padding: 0 20px;
-  border-bottom: 1px solid fade(@app-border, 80%);
-
-  &:last-child {
-    border-bottom: none;
-  }
-}
-
-/* ==================== 分页 ==================== */
 .paginationContainer {
   display: flex;
   justify-content: flex-end;
-  margin-top: 24px;
+  margin-top: auto;
+  padding: 45px 16px 0 0;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .appWorkspace *, .appWorkspace *::after {
-    animation: none;
-    transition: none;
+// 应用列表加载状态
+.appListLoadingWrapper {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 300px;
+  width: 100%;
+  background: var(--rbd-surface-1);
+  border-radius: 12px;
+  border: 1px dashed var(--rbd-border-subtle);
+}
+
+// 图标抖动放大动画
+@keyframes iconShake {
+  0% { transform: scale(1); }
+  25% { transform: scale(1.15) rotate(-3deg); }
+  50% { transform: scale(1.2) rotate(3deg); }
+  75% { transform: scale(1.15) rotate(-2deg); }
+  100% { transform: scale(1.1) rotate(0deg); }
+}
+
+// 新建应用卡片
+.addNewAppCard {
+  .addNewAppContent {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    padding: 16px 20px;
+    justify-content: space-between;
+
+    // 头部：+ 图标 + 标题
+    .addNewAppHeader {
+      display: flex;
+      align-items: center;
+
+      .addNewAppIcon {
+        width: 48px;
+        height: 48px;
+        border-radius: 12px;
+        border: 2px dashed var(--rbd-border-strong);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin-right: 12px;
+        flex-shrink: 0;
+        transition: border-color var(--rbd-duration-fast) var(--rbd-ease-out);
+
+        i {
+          font-size: 24px;
+          color: var(--rbd-label-color);
+          transition: color var(--rbd-duration-fast) var(--rbd-ease-out);
+        }
+      }
+
+      .addNewAppTitleWrapper {
+        display: flex;
+        flex-direction: column;
+
+        .addNewAppTitle {
+          font-size: 16px;
+          font-weight: 600;
+          color: @text-color;
+          line-height: 1.4;
+        }
+
+        .addNewAppSubtitle {
+          font-size: 13px;
+          color: @rbd-auxiliary-color-secondary;
+          margin-top: 4px;
+        }
+      }
+    }
+
+    // 图标列表
+    .addNewAppIcons {
+      display: flex;
+      gap: 16px;
+      margin-top: 16px;
+
+      .iconItem {
+        width: 36px;
+        height: 36px;
+        border-radius: 8px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transition: transform var(--rbd-duration-fast) var(--rbd-ease-out);
+        cursor: pointer;
+
+        svg {
+          width: 18px;
+          height: 18px;
+        }
+      }
+    }
+
+    // 底部区域
+    .addNewAppFooterWrapper {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 12px;
+
+      .addNewAppFooter {
+        font-size: 12px;
+        color: @rbd-auxiliary-color-secondary;
+      }
+
+      .startCreateText {
+        font-size: 12px;
+        color: @primary-color;
+        opacity: 0;
+        transform: translateX(10px);
+        transition: opacity var(--rbd-duration-fast) var(--rbd-ease-out), transform var(--rbd-duration-fast) var(--rbd-ease-out);
+        display: flex;
+        align-items: center;
+
+        i {
+          margin-left: 4px;
+          font-size: 12px;
+        }
+      }
+    }
   }
+
+  &:hover {
+    .addNewAppContent .addNewAppHeader .addNewAppIcon {
+      border-color: @primary-color !important;
+
+      i {
+        color: @primary-color !important;
+      }
+    }
+
+    .addNewAppContent .addNewAppIcons .iconItem {
+      animation: iconShake 0.5s ease forwards;
+    }
+
+    .addNewAppContent .addNewAppIcons > span:nth-child(1) .iconItem { animation-delay: 0s; }
+    .addNewAppContent .addNewAppIcons > span:nth-child(2) .iconItem { animation-delay: 0.05s; }
+    .addNewAppContent .addNewAppIcons > span:nth-child(3) .iconItem { animation-delay: 0.1s; }
+    .addNewAppContent .addNewAppIcons > span:nth-child(4) .iconItem { animation-delay: 0.15s; }
+    .addNewAppContent .addNewAppIcons > span:nth-child(5) .iconItem { animation-delay: 0.2s; }
+
+    .addNewAppContent .addNewAppFooterWrapper .startCreateText {
+      opacity: 1 !important;
+      transform: translateX(0) !important;
+    }
+  }
+}
+
+.appListHeaderTop {
+  display: flex;
+  justify-content: end;
+  align-items: center;
+  margin-bottom: 16px;
+}
+
+.appListToolbar {
+  display: flex;
+  align-items: center;
+}
+
+.startCreateTextCompact {
+  opacity: 1 !important;
+  transform: translateX(0) !important;
 }

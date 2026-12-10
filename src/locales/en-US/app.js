@@ -27,6 +27,8 @@ const appOverview = {
   'appOverview.btn.aggregation':'Aggregation',
   'appOverview.btn.arrange':'Orchestration',
   'appOverview.btn.addComponent':'Add Component',
+  'appOverview.btn.advanced': 'Advanced',
+  'appOverview.advanced.tab.overview': 'Overview',
   'appOverview.topology': 'Topology',
   'appOverview.list': 'List',
   'appOverview.list.table.btn.name': 'Component Name',

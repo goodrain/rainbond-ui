@@ -17,7 +17,6 @@ import { TransitionGroup, CSSTransition } from 'react-transition-group';
 import { ContainerQuery } from 'react-container-query';
 import DocumentTitle from 'react-document-title';
 import logo from '../../public/logo-icon.png';
-import { getAppMenuData } from '../common/appMenu';
 import { getHelmMenuData } from '../common/helmMenu';
 import {
   getMenuData,
@@ -37,7 +36,6 @@ import rainbondUtil from '../utils/rainbond';
 import roleUtil from '../utils/newRole';
 import userUtil from '../utils/user';
 import AppHeader from './components/AppHeader';
-import AppSubTabs from './components/AppSubTabs';
 import TeamHeader from './components/TeamHeader';
 import CustomerServiceFloat from '../components/CustomerServiceFloat';
 import MemoryTip from './MemoryTip';
@@ -1284,30 +1282,6 @@ class TeamLayout extends PureComponent {
       menuOptions
     );
     menuData = this.filterResourceCenterMenus(menuData, canAccessResourceCenter);
-
-    let appSubTabMenuData = [];
-    if (mode === 'app') {
-      appSubTabMenuData = getAppMenuData(
-        teamName,
-        regionName,
-        appID,
-        currentTeam.tenant_actions,
-        showPipeline,
-        currentUser,
-        rainbondInfo
-      );
-    } else if (mode === 'helm') {
-      appSubTabMenuData = getAppMenuData(
-        teamName,
-        regionName,
-        appID,
-        currentTeam.tenant_actions,
-        showPipeline,
-        currentUser,
-        rainbondInfo
-      );
-    }
-    appSubTabMenuData = this.filterResourceCenterMenus(appSubTabMenuData, canAccessResourceCenter);
     const safeEnterprise = buildTeamMenuEnterpriseSettings(enterprise, currentEnterprise);
     const fetchLogo = rainbondUtil.fetchLogo(rainbondInfo, safeEnterprise) || logo;
     const SiteTitle = rainbondUtil.fetchSiteTitle(rainbondInfo);
@@ -1377,6 +1351,7 @@ class TeamLayout extends PureComponent {
       };      
       const isApp = showMenu ? (mode == 'team' ? true : !componentID) : false;
       const isComponentDetail = Boolean(componentID);
+      const isCreateStudio = /\/(apps\/[^/]+\/create|create\/wizard)\/?$/.test(pathname);
       const isTopologyMode = !isComponentDetail && (mode === 'app' || mode === 'helm');
 
       // 组件详情页保持原样经典布局不变
@@ -1524,18 +1499,13 @@ class TeamLayout extends PureComponent {
                   '--rbd-app-tabs-height': '0px'
                 }}
               >
-                <AppSubTabs
-                  appMenuData={appSubTabMenuData}
-                  pathname={pathname}
-                  onNavigate={targetPath => this.props.dispatch(routerRedux.push(targetPath))}
-                />
                 <div
                   style={{
                     flex: 1,
                     minWidth: 0,
                     height: '100%',
                     overflow: this.isAppOverviewPath(pathname) ? 'hidden' : 'auto',
-                    padding: this.isAppOverviewPath(pathname) || (pathname && pathname.includes('/helminstall')) ? '0' : '16px 24px 0'
+                    padding: this.isAppOverviewPath(pathname) || isCreateStudio || (pathname && pathname.includes('/helminstall')) ? '0' : '16px 24px 0'
                   }}
                 >
                   {renderContent()}
@@ -1554,7 +1524,7 @@ class TeamLayout extends PureComponent {
                   className="rbd-page-fade-in"
                   style={{
                     minHeight: '100%',
-                    padding: !this.state.GroupShow && isApp ? '16px 24px 0' : '0'
+                    padding: !isCreateStudio && !this.state.GroupShow && isApp ? '16px 24px 0' : '0'
                   }}
                 >
                   {renderContent()}

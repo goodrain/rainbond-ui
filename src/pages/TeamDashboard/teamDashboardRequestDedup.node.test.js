@@ -180,19 +180,9 @@ assert.ok(
   'team dashboard should not load an unused 100-item team list'
 );
 
-const createComponentRenderStart = teamBasicInfoSource.indexOf(
-  '<CreateComponentModal'
-);
-const createComponentRenderSource = teamBasicInfoSource.slice(
-  createComponentRenderStart - 100,
-  createComponentRenderStart + 500
-);
-
 assert.ok(
-  /createComponentVisible\s*&&\s*\(\s*<CreateComponentModal/.test(
-    createComponentRenderSource
-  ),
-  'the expensive create-component modal should only mount when it is visible'
+  !teamBasicInfoSource.includes('<CreateComponentModal'),
+  'the team dashboard should load the creation workspace only through its route'
 );
 
 assert.ok(

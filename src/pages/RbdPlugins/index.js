@@ -98,8 +98,14 @@ export default class Index extends Component {
       this.setState({ showSelect: currentShowSelect });
     }
     
-    // 当tab参数变化时，重新加载对应的插件
-    if (prevTab !== currentTab && this.props.isCom && currentTab && prevTab) {
+    // 当tab参数或pluginId属性变化时，重新加载对应的插件
+    if (
+      this.props.isCom &&
+      (
+        (prevTab !== currentTab && currentTab && prevTab) ||
+        (prevProps.pluginId !== this.props.pluginId && this.props.pluginId)
+      )
+    ) {
       // 清理状态，避免上一个插件的状态影响新插件
       this.setState({
         app: {},
@@ -166,7 +172,7 @@ export default class Index extends Component {
     } = this.props;
     let pluginId = ''
     if (isCom) {
-      pluginId = Global.getSlidePanelTab()
+      pluginId = this.props.pluginId || Global.getSlidePanelTab()
     } else {
       pluginId = match.params.pluginId
     }

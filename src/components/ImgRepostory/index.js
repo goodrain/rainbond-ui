@@ -43,6 +43,12 @@ export default class ImgRepository extends Component {
     }
   }
 
+  componentDidUpdate(prevProps, prevState) {
+    if (this.props.onFormChange && prevState.showInstall !== this.state.showInstall) {
+      this.props.onFormChange(this.state.showInstall ? this.imageFormRef : null);
+    }
+  }
+
   componentDidMount() {
     this.getSecretId();
     this.fetchImageHubList();

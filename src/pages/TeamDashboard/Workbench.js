@@ -129,7 +129,7 @@ export default class Workbench extends PureComponent {
         desc: '连接 Git 仓库，自动识别语言并构建运行',
         icon: 'code',
         tone: 'primary',
-        path: `/team/${teamName}/region/${regionName}/create/code`
+        path: `/team/${teamName}/region/${regionName}/create/wizard?tab=code`
       },
       {
         key: 'image',
@@ -137,7 +137,7 @@ export default class Workbench extends PureComponent {
         desc: '直接部署 Docker 镜像或 Docker Compose 项目',
         icon: 'container',
         tone: 'primary',
-        path: `/team/${teamName}/region/${regionName}/create/image`
+        path: `/team/${teamName}/region/${regionName}/create/wizard?tab=image`
       },
       {
         key: 'market',
@@ -145,7 +145,7 @@ export default class Workbench extends PureComponent {
         desc: '精选开源应用与中间件，开箱即用',
         icon: 'market',
         tone: 'success',
-        path: eid ? `/explore/${eid}/index?teamName=${teamName}` : ''
+        path: `/team/${teamName}/region/${regionName}/create/wizard?tab=market`
       },
       {
         key: 'yaml',
@@ -153,7 +153,7 @@ export default class Workbench extends PureComponent {
         desc: '导入原生 Kubernetes YAML 或 Helm Chart',
         icon: 'fileCode',
         tone: 'primary',
-        path: `/team/${teamName}/region/${regionName}/create/yaml`
+        path: `/team/${teamName}/region/${regionName}/create/wizard?tab=native&sub=yaml`
       },
       {
         key: 'database',
@@ -161,7 +161,7 @@ export default class Workbench extends PureComponent {
         desc: '在当前空间快速创建 MySQL / PostgreSQL / Redis',
         icon: 'database',
         tone: 'warning',
-        path: `/team/${teamName}/region/${regionName}/plugins/demo-database`
+        path: `/team/${teamName}/region/${regionName}/create/wizard?tab=extension&sub=database`
       },
       {
         key: 'vm',
@@ -169,7 +169,7 @@ export default class Workbench extends PureComponent {
         desc: '在当前空间创建与管理轻量虚拟机实例',
         icon: 'vm',
         tone: 'warning',
-        path: `/team/${teamName}/region/${regionName}/plugins/demo-vm`
+        path: `/team/${teamName}/region/${regionName}/create/wizard?tab=extension&sub=vm`
       }
     ].filter(item => Boolean(item.path));
 

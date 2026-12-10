@@ -312,13 +312,6 @@ export default [
         authority: ['admin', 'user'],
         // Routes: ['./src/layouts/TeamPermissions.js'],
         routes: [
-          // Desktop 启动台首页
-          {
-            path: '/team/:teamName/region/:regionName/workbench',
-            component: './TeamDashboard/Workbench',
-            name: 'teamWorkbench',
-            authority: ['admin', 'user']
-          },
           // 总览
           {
             path: '/team/:teamName/region/:regionName/index',
@@ -400,6 +393,12 @@ export default [
             name: 'ResourceCenter',
             authority: ['admin', 'user'],
             title: 'K8S 原生资源'
+          },
+          {
+            path: '/team/:teamName/region/:regionName/apps/:appID/create',
+            component: './Create/wizard',
+            name: 'createComponent',
+            authority: ['admin', 'user']
           },
           {
             path: '/team/:teamName/region/:regionName/apps/:appID/upgrade',

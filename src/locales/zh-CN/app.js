@@ -27,6 +27,8 @@ const appOverview = {
   'appOverview.btn.aggregation':'聚合',
   'appOverview.btn.arrange':'编辑',
   'appOverview.btn.addComponent':'添加组件',
+  'appOverview.btn.advanced': '高级',
+  'appOverview.advanced.tab.overview': '概览',
   'appOverview.topology': '拓扑图',
   'appOverview.list': '列表',
   'appOverview.list.table.btn.name': '组件名称',

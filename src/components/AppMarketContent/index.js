@@ -1,5 +1,6 @@
 import React, { useImperativeHandle, forwardRef } from 'react';
 import { Input, Button, Icon, Spin, Tabs, Form, Select, Radio, Avatar, Row, Col, Tag } from 'antd';
+import { formatMessage } from '@/utils/intl';
 import globalUtil from '@/utils/global';
 import app_Icon from '../../../public/images/app_icon.jpg';
 import styles from './index.less';
@@ -18,6 +19,7 @@ const AppMarketContent = forwardRef(({
   currentView,
 
   // 列表相关
+  grid = false,
   apps,
   loading,
   loadingMore,
@@ -29,6 +31,7 @@ const AppMarketContent = forwardRef(({
   tabs,
   listRef,
   onInstall,
+  onLoadMore,
   total,
 
   // 表单相关
@@ -84,9 +87,15 @@ const AppMarketContent = forwardRef(({
     return null;
   };
 
+  const handleScroll = ({ currentTarget }) => {
+    if (onLoadMore && !loadingMore && currentTarget.scrollHeight - currentTarget.scrollTop - currentTarget.clientHeight < 100) {
+      onLoadMore();
+    }
+  };
+
   if (currentView === 'list') {
     return (
-      <div className={styles.marketListContainer}>
+      <div className={grid ? `${styles.marketListContainer} ${styles.grid}` : styles.marketListContainer}>
         <div className={styles.searchWrapper}>
           <Search
             placeholder="搜索应用..."
@@ -98,12 +107,15 @@ const AppMarketContent = forwardRef(({
           <span className={styles.totalInfo}>共 {total || 0} 个应用</span>
         </div>
 
+        {grid && tabs && <Tabs activeKey={activeTab} onChange={onTabChange}>
+          {tabs.map(item => <TabPane key={item.key} tab={item.tab} />)}
+        </Tabs>}
         {loading ? (
           <div className={styles.loadingState}>
             <Spin size="large" />
           </div>
         ) : (
-          <div className={styles.appListWrapper} ref={listRef}>
+          <div className={styles.appListWrapper} ref={listRef} onScroll={handleScroll}>
             <div className={styles.appList}>
               {apps.length > 0 ? (
                 <>
@@ -138,6 +150,9 @@ const AppMarketContent = forwardRef(({
                       </div>
                     </div>
                   ))}
+                  {grid && onLoadMore && !loadingMore && <Button className={styles.loadMore} onClick={onLoadMore}>
+                    {formatMessage({ id: 'studio.more' })}
+                  </Button>}
                   {loadingMore && (
                     <div className={styles.loadingMoreState}>
                       <Spin size="small" />

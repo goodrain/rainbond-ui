@@ -107,7 +107,7 @@ async function withApplication(verify, options = {}) {
       '../components/Team/TeamEventList/helpers': require('../components/Team/TeamEventList/helpers'),
       './customerServiceFloatVisibility': { shouldShowCustomerServiceFloat: () => false },
       './teamMenuEnterprise': { buildTeamMenuEnterpriseSettings: (enterprise, current) => enterprise || current || {} },
-      '../common/appMenu': { getAppMenuData: () => [] }, '../common/teamMenu': { getMenuData: () => [] },
+      '../common/appMenu': { getAppMenuData: () => [] }, '../common/teamMenu': { getMenuData: () => [], hasTeamSettingsPermission: () => false },
       '../common/helmMenu': { getHelmMenuData: () => [] },
       '@/components/ApplicationGovernance': props => { viewCallbacks.governance = props.onOk; return null; },
       // This integration observes creation callbacks, not chunk-loading behavior.

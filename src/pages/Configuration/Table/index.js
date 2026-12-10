@@ -77,8 +77,12 @@ export default class ConfigurationTable extends PureComponent {
     });
   };
   handleConfigurationOperation = (info = false) => {
-    const { dispatch, regionName, teamName, appID } = this.props;
+    const { dispatch, regionName, teamName, appID, onOpenDetail } = this.props;
     const id = info ? info.config_group_name : 'add';
+    if (typeof onOpenDetail === 'function') {
+      onOpenDetail(id);
+      return;
+    }
     dispatch(
       routerRedux.push(
         `/team/${teamName}/region/${regionName}/apps/${appID}/configgroups/details/${id}`

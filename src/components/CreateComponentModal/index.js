@@ -126,13 +126,14 @@ const LocalInstallFormWrapper = Form.create()(
   }
 );
 
-const CreateComponentModal = ({ visible, onCancel, dispatch, currentEnterprise, rainbondInfo, currentUser, groups, pluginsList, agentVisible, currentView: initialView }) => {
+const CreateComponentModal = ({ visible, onCancel, studio, Canvas, dispatch, currentEnterprise, rainbondInfo, currentUser, groups, pluginsList, agentVisible, currentView: initialView }) => {
   const [currentView, setCurrentView] = useState('main'); // 'main', 'market', 'image', 'code', 'yaml', 'form', 'imageRepo', 'marketStore', 'localMarket', 'marketInstall', 'localMarketInstall'
   const [hasInitialized, setHasInitialized] = useState(false); // 标记是否已经初始化过
   const [firstAppDeployed, setFirstAppDeployed] = useState(null);
   const [selectedStore, setSelectedStore] = useState(null);
   const [marketStores, setMarketStores] = useState([]);
   const [loadingStores, setLoadingStores] = useState(false);
+  const [storesLoadedFor, setStoresLoadedFor] = useState(null);
   const [imageHubList, setImageHubList] = useState([]);
   const [loadingImageHubs, setLoadingImageHubs] = useState(false);
   const [currentFormType, setCurrentFormType] = useState(''); // 'docker', 'docker-compose' 等
@@ -213,8 +214,8 @@ const CreateComponentModal = ({ visible, onCancel, dispatch, currentEnterprise, 
 
   const canAccessResourceCenter = !(rainbondInfo && rainbondInfo.is_saas) || !!(currentUser && currentUser.is_enterprise_admin);
   const shouldUseDefaultDemo = firstAppDeployed === false;
-  const marketListRef = useRef(null);
-  const localMarketListRef = useRef(null);
+  const marketQuery = useRef('');
+  const localQuery = useRef('');
   const viewHistoryRef = useRef([]);
 
   // 各个表单的 ref
@@ -231,6 +232,15 @@ const CreateComponentModal = ({ visible, onCancel, dispatch, currentEnterprise, 
   const marketInstallFormRef = useRef(null);
   const marketInstallIntent = useRef(null);
   const localInstallFormRef = useRef(null);
+  const repositoryForm = useRef(null);
+  const [repositoryFormOpen, setRepositoryFormOpen] = useState(false);
+  const reportRepositoryForm = form => {
+    repositoryForm.current = form;
+    setRepositoryFormOpen(!!form);
+  };
+  const marketRequest = useRef(0);
+  const localRequest = useRef(0);
+  const pluginRequest = useRef(0);
   const imageRepoFormRef = useRef(null);
 
   const pushViewHistory = (nextView) => {
@@ -253,6 +263,8 @@ const CreateComponentModal = ({ visible, onCancel, dispatch, currentEnterprise, 
   const marketEnterpriseId = currentEnterprise?.enterprise_id || currentUser?.enterprise_id;
 
   const fetchMarketApps = (storeName, page = 1, searchKey = '') => {
+    const requestId = ++marketRequest.current;
+    if (page === 1) marketQuery.current = searchKey;
     setMarketLoading(page === 1);
     dispatch({
       type: 'market/fetchMarkets',
@@ -264,6 +276,7 @@ const CreateComponentModal = ({ visible, onCancel, dispatch, currentEnterprise, 
         pageSize: 10
       },
       callback: res => {
+        if (requestId !== marketRequest.current) return;
         if (res && res.status_code === 200) {
           const list = res.list || [];
           setMarketApps(prevApps => {
@@ -280,6 +293,7 @@ const CreateComponentModal = ({ visible, onCancel, dispatch, currentEnterprise, 
         setMarketLoadingMore(false);
       },
       handleError: err => {
+        if (requestId !== marketRequest.current) return;
         if (page === 1) {
           setMarketApps([]);
         }
@@ -311,6 +325,8 @@ const CreateComponentModal = ({ visible, onCancel, dispatch, currentEnterprise, 
 
   // 获取本地组件库应用列表
   const fetchLocalMarketApps = (page = 1, searchKey = '', tab = 'all') => {
+    const requestId = ++localRequest.current;
+    if (page === 1) localQuery.current = searchKey;
     setLocalMarketLoading(page === 1); // 只有第一页才显示加载状态
     const teamName = globalUtil.getCurrTeamName();
     dispatch({
@@ -325,6 +341,7 @@ const CreateComponentModal = ({ visible, onCancel, dispatch, currentEnterprise, 
         scope: tab === 'all' ? '' : tab
       },
       callback: res => {
+        if (requestId !== localRequest.current) return;
         if (res && res.status_code === 200) {
           const list = res.list || [];
           // 使用函数式更新,确保能获取到最新的 localMarketApps 值
@@ -342,6 +359,7 @@ const CreateComponentModal = ({ visible, onCancel, dispatch, currentEnterprise, 
         setLocalMarketLoadingMore(false);
       },
       handleError: err => {
+        if (requestId !== localRequest.current) return;
         if (page === 1) {
           setLocalMarketApps([]);
         }
@@ -465,13 +483,14 @@ const CreateComponentModal = ({ visible, onCancel, dispatch, currentEnterprise, 
       marketInstallIntent.current = { intent, key: newMarketInstallKey() };
     }
 
+    const installIntent = marketInstallIntent.current;
     const buildInstallPayload = finalGroupId => ({
       team_name: teamName,
       region_name: regionName,
       ...vals,
       group_id: finalGroupId,
       app_id: selectedMarketApp.app_id,
-      request_key: marketInstallIntent.current.key,
+      request_key: installIntent.key,
       is_deploy: marketIsDeploy,
       group_key: selectedMarketApp.group_key || selectedMarketApp.ID,
       app_version: vals.group_version,
@@ -520,8 +539,8 @@ const CreateComponentModal = ({ visible, onCancel, dispatch, currentEnterprise, 
       if (group_id) {
         // 已有 group_id,直接安装
         installApp(group_id);
-      } else if (marketInstallIntent.current.groupId) {
-        installApp(marketInstallIntent.current.groupId, true);
+      } else if (installIntent.groupId) {
+        installApp(installIntent.groupId, true);
       } else if (vals.install_type === 'new' && vals.group_name) {
         // 创建新应用,先创建应用获取 group_id,再安装
         const k8s_app = generateEnglishName(vals.group_name);
@@ -537,7 +556,7 @@ const CreateComponentModal = ({ visible, onCancel, dispatch, currentEnterprise, 
           callback: (res) => {
             roleUtil.refreshPermissionsInfo();
             if (res && res.group_id) {
-              marketInstallIntent.current.groupId = res.group_id;
+              installIntent.groupId = res.group_id;
               installApp(res.group_id, true);
             } else {
               setMarketSubmitLoading(false);
@@ -582,13 +601,14 @@ const CreateComponentModal = ({ visible, onCancel, dispatch, currentEnterprise, 
       marketInstallIntent.current = { intent, key: newMarketInstallKey() };
     }
 
+    const installIntent = marketInstallIntent.current;
     const buildInstallPayload = finalGroupId => ({
       team_name: teamName,
       region_name: regionName,
       ...vals,
       group_id: finalGroupId,
       app_id: selectedLocalApp.app_id,
-      request_key: marketInstallIntent.current.key,
+      request_key: installIntent.key,
       is_deploy: marketIsDeploy,
       group_key: selectedLocalApp.group_key || selectedLocalApp.ID,
       app_version: vals.group_version,
@@ -636,8 +656,8 @@ const CreateComponentModal = ({ visible, onCancel, dispatch, currentEnterprise, 
       if (group_id) {
         // 已有 group_id,直接安装
         installApp(group_id);
-      } else if (marketInstallIntent.current.groupId) {
-        installApp(marketInstallIntent.current.groupId, true);
+      } else if (installIntent.groupId) {
+        installApp(installIntent.groupId, true);
       } else if (vals.install_type === 'new' && vals.group_name) {
         // 创建新应用,先创建应用获取 group_id,再安装
         const k8s_app = generateEnglishName(vals.group_name);
@@ -653,7 +673,7 @@ const CreateComponentModal = ({ visible, onCancel, dispatch, currentEnterprise, 
           callback: (res) => {
             roleUtil.refreshPermissionsInfo();
             if (res && res.group_id) {
-              marketInstallIntent.current.groupId = res.group_id;
+              installIntent.groupId = res.group_id;
               installApp(res.group_id, true);
             } else {
               setLocalSubmitLoading(false);
@@ -1062,10 +1082,12 @@ const CreateComponentModal = ({ visible, onCancel, dispatch, currentEnterprise, 
         const list = (res && res.list) || [];
         const activeStores = list.filter(item => item.status === 1);
         setMarketStores(activeStores);
+        setStoresLoadedFor(marketEnterpriseId);
         setLoadingStores(false);
       },
       handleError: err => {
         setMarketStores([]);
+        setStoresLoadedFor(marketEnterpriseId);
         setLoadingStores(false);
         handleAPIError(err);
       }
@@ -1172,7 +1194,7 @@ const CreateComponentModal = ({ visible, onCancel, dispatch, currentEnterprise, 
     });
   };
   const fetchEnterpriseInfo = () => {
-    const enterprise_id = currentEnterprise && currentEnterprise.enterprise_id;
+    const enterprise_id = marketEnterpriseId;
 
     if (!enterprise_id) {
       return;
@@ -1238,10 +1260,12 @@ const CreateComponentModal = ({ visible, onCancel, dispatch, currentEnterprise, 
         region_name: regionName
       },
       callback: res => {
-        if (res && Array.isArray(res.list)) {
-          setDatabaseTypes(res.list);
-          setLoadingDatabaseInfo(false);
-        }
+        setDatabaseTypes(res?.list || []);
+        setLoadingDatabaseInfo(false);
+      },
+      handleError: err => {
+        setLoadingDatabaseInfo(false);
+        handleAPIError(err);
       }
     });
   };
@@ -1626,144 +1650,21 @@ const CreateComponentModal = ({ visible, onCancel, dispatch, currentEnterprise, 
   };
 
   // 监听滚动事件进行自动加载 - 商店应用
-  useEffect(() => {
-    if (currentView !== 'marketStore') {
-      return;
-    }
+  const loadMoreMarketApps = () => {
+    if (marketLoading || marketLoadingMore || !marketHasMore) return;
+    const page = marketPage + 1;
+    setMarketPage(page);
+    setMarketLoadingMore(true);
+    fetchMarketApps(selectedStore.name, page, marketQuery.current);
+  };
 
-    let cleanup = null;
-    let attempts = 0;
-    const maxAttempts = 10;
-
-    // 使用轮询方式等待 ref 准备好
-    const tryBindScroll = () => {
-      attempts++;
-      const marketContainer = marketListRef.current;
-
-      if (!marketContainer) {
-        if (attempts < maxAttempts) {
-          setTimeout(tryBindScroll, 200);
-        }
-        return;
-      }
-
-      // ref 已准备好,绑定滚动事件
-      const handleMarketScroll = () => {
-        const container = marketListRef.current;
-        if (!container) return;
-
-        const scrollTop = container.scrollTop;
-        const scrollHeight = container.scrollHeight;
-        const clientHeight = container.clientHeight;
-        const distanceToBottom = scrollHeight - scrollTop - clientHeight;
-
-        // 当滚动到底部附近(距离底部小于100px)时,加载下一页
-        if (distanceToBottom < 100) {
-          setMarketLoadingMore(prev => {
-            if (!prev) {
-              return true;
-            }
-            return prev;
-          });
-        }
-      };
-
-      marketContainer.addEventListener('scroll', handleMarketScroll);
-
-      // 保存清理函数
-      cleanup = () => {
-        marketContainer.removeEventListener('scroll', handleMarketScroll);
-      };
-    };
-
-    // 开始尝试绑定
-    tryBindScroll();
-
-    return () => {
-      if (cleanup) {
-        cleanup();
-      }
-    };
-  }, [currentView, marketLoading]);
-
-  // 当 marketLoadingMore 变为 true 时,触发数据加载
-  useEffect(() => {
-    if (marketLoadingMore && marketHasMore && currentView === 'marketStore') {
-      const nextPage = marketPage + 1;
-      setMarketPage(nextPage);
-      fetchMarketApps(selectedStore?.name, nextPage, marketSearchValue);
-    }
-  }, [marketLoadingMore]);
-
-  // 监听滚动事件进行自动加载 - 本地组件库
-  useEffect(() => {
-    if (currentView !== 'localMarket') {
-      return;
-    }
-
-    let cleanup = null;
-    let attempts = 0;
-    const maxAttempts = 10;
-
-    // 使用轮询方式等待 ref 准备好
-    const tryBindScroll = () => {
-      attempts++;
-      const localContainer = localMarketListRef.current;
-
-      if (!localContainer) {
-        if (attempts < maxAttempts) {
-          setTimeout(tryBindScroll, 200);
-        }
-        return;
-      }
-
-      // ref 已准备好,绑定滚动事件
-      const handleLocalMarketScroll = () => {
-        const container = localMarketListRef.current;
-        if (!container) return;
-
-        const scrollTop = container.scrollTop;
-        const scrollHeight = container.scrollHeight;
-        const clientHeight = container.clientHeight;
-        const distanceToBottom = scrollHeight - scrollTop - clientHeight;
-
-        // 当滚动到底部附近(距离底部小于100px)时,加载下一页
-        if (distanceToBottom < 100) {
-          setLocalMarketLoadingMore(prev => {
-            if (!prev) {
-              return true;
-            }
-            return prev;
-          });
-        }
-      };
-
-      localContainer.addEventListener('scroll', handleLocalMarketScroll);
-
-      // 保存清理函数
-      cleanup = () => {
-        localContainer.removeEventListener('scroll', handleLocalMarketScroll);
-      };
-    };
-
-    // 开始尝试绑定
-    tryBindScroll();
-
-    return () => {
-      if (cleanup) {
-        cleanup();
-      }
-    };
-  }, [currentView, localMarketLoading]);
-
-  // 当 localMarketLoadingMore 变为 true 时,触发数据加载
-  useEffect(() => {
-    if (localMarketLoadingMore && localMarketHasMore && currentView === 'localMarket') {
-      const nextPage = localMarketPage + 1;
-      setLocalMarketPage(nextPage);
-      fetchLocalMarketApps(nextPage, localMarketSearchValue, localMarketActiveTab);
-    }
-  }, [localMarketLoadingMore]);
+  const loadMoreLocalApps = () => {
+    if (localMarketLoading || localMarketLoadingMore || !localMarketHasMore) return;
+    const page = localMarketPage + 1;
+    setLocalMarketPage(page);
+    setLocalMarketLoadingMore(true);
+    fetchLocalMarketApps(page, localQuery.current, localMarketActiveTab);
+  };
 
   useEffect(() => {
     if (visible) {
@@ -1804,20 +1705,34 @@ const CreateComponentModal = ({ visible, onCancel, dispatch, currentEnterprise, 
     }
   }, [visible, pluginsList]);
 
+  const studioTab = studio?.tab;
   useEffect(() => {
     let active = true;
     setHasLocalMarketApps(false);
-    if (visible && marketEnterpriseId) {
+    if (visible && marketEnterpriseId && (!studioTab || studioTab === 'market')) {
       fetchMarketStores();
-      fetchLocalMarketAvailability(available => {
+      if (!studio) fetchLocalMarketAvailability(available => {
         if (active) setHasLocalMarketApps(available);
       });
     }
     return () => { active = false; };
-  }, [visible, marketEnterpriseId]);
+  }, [visible, marketEnterpriseId, studioTab]);
+
+  useEffect(() => {
+    if (studioTab === 'code' && marketEnterpriseId) fetchEnterpriseInfo();
+    if (studioTab === 'image') {
+      fetchImageHubs();
+      fetchClusters();
+    }
+  }, [studioTab, marketEnterpriseId]);
+
+  useEffect(() => {
+    if (studioTab === 'extension' && showDatabaseForm) fetchDatabaseTypes();
+  }, [studioTab, showDatabaseForm]);
 
   // 处理 URL 传入的 initialView 参数
   useEffect(() => {
+    if (studio) return;
     if (visible) {
       // 只在首次打开弹窗时处理 initialView
       if (!hasInitialized) {
@@ -2034,6 +1949,8 @@ const CreateComponentModal = ({ visible, onCancel, dispatch, currentEnterprise, 
       const store = marketStores.find(s => s.name === item.storeName);
       setSelectedStore(store);
       pushViewHistory('marketStore');
+      setMarketPage(1);
+      setMarketSearchValue('');
       // 获取该商店的应用列表
       fetchMarketApps(store.name);
       return;
@@ -2042,6 +1959,9 @@ const CreateComponentModal = ({ visible, onCancel, dispatch, currentEnterprise, 
     // 如果标记了需要显示本地组件库
     if (item.showLocalMarketModal) {
       pushViewHistory('localMarket');
+      setLocalMarketPage(1);
+      setLocalMarketActiveTab('all');
+      setLocalMarketSearchValue('');
       // 获取本地组件库列表
       fetchLocalMarketApps(1, '', 'all');
       return;
@@ -2176,7 +2096,7 @@ const CreateComponentModal = ({ visible, onCancel, dispatch, currentEnterprise, 
   };
 
   const handleAgentBuild = () => {
-    handleClose();
+    if (!studio) handleClose();
     dispatch({
       type: 'agent/requestOpen',
       payload: {
@@ -2223,7 +2143,16 @@ const CreateComponentModal = ({ visible, onCancel, dispatch, currentEnterprise, 
   };
 
   const handleOpenAddOauth = () => {
-    setShowAddOauth(true);
+    dispatch({
+      type: 'global/getOauthInfo',
+      payload: { enterprise_id: currentUser.enterprise_id, system: false },
+      callback: res => {
+        if (res?.status_code === 200 && Array.isArray(res.list)) {
+          setOauthTable(res.list);
+          setShowAddOauth(true);
+        }
+      }
+    });
   };
 
   const handleCloseAddOauth = () => {
@@ -2279,6 +2208,7 @@ const CreateComponentModal = ({ visible, onCancel, dispatch, currentEnterprise, 
       return;
     }
 
+    const requestId = ++pluginRequest.current;
     setImportingPlugin(plugin.name);
     setPluginLoading(true);
     setPluginError(false);
@@ -2286,11 +2216,13 @@ const CreateComponentModal = ({ visible, onCancel, dispatch, currentEnterprise, 
     const regionName = globalUtil.getCurrRegionName();
 
     importAppPagePlugin(plugin, regionName, 'team').then(res => {
+      if (requestId !== pluginRequest.current) return;
       setImportingPlugin(null);
       setPluginApp(res);
       setPluginLoading(false);
       setPluginError(false);
     }).catch(err => {
+      if (requestId !== pluginRequest.current) return;
       setImportingPlugin(null);
       setPluginErrInfo(err?.response?.data?.message || err?.message || "An unexpected error occurred.");
       setPluginLoading(false);
@@ -2309,9 +2241,7 @@ const CreateComponentModal = ({ visible, onCancel, dispatch, currentEnterprise, 
 
     // 对于JSInject类型的插件，开始导入
     if (plugin.plugin_type === 'JSInject') {
-      setTimeout(() => {
-        importPlugin(plugin);
-      }, 50);
+      importPlugin(plugin);
     } else {
       // iframe类型插件直接加载完成
       setPluginLoading(false);
@@ -2707,10 +2637,11 @@ const CreateComponentModal = ({ visible, onCancel, dispatch, currentEnterprise, 
 
   // 获取 footer
   const getModalFooter = () => {
-    const price = selectedMarketApp?.price || 0;
+    const pricedApp = currentView === 'localMarketInstall' ? selectedLocalApp : selectedMarketApp;
+    const price = Number(pricedApp?.price) || 0;
     const showSaaSPrice = PluginUtils.isInstallPlugin(pluginsList, 'rainbond-bill');
     // 表单视图需要显示提交按钮
-    if (currentView === 'form') {
+    if (currentView === 'form' || (studio && repositoryFormOpen && ['imageRepo', 'thirdList'].includes(currentView))) {
       return (
         <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
           <Button data-testid="rbd-comp-create-submit" type="primary" onClick={handleFooterSubmit} loading={false}>
@@ -2736,7 +2667,7 @@ const CreateComponentModal = ({ visible, onCancel, dispatch, currentEnterprise, 
 
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-            <Button type="primary" onClick={handleFooterSubmit} loading={marketSubmitLoading}>
+            <Button data-testid="rbd-comp-create-submit" type="primary" onClick={handleFooterSubmit} loading={marketSubmitLoading}>
               {formatMessage({ id: 'componentOverview.body.CreateComponentModal.confirm_install' })}
             </Button>
             <Radio
@@ -2765,7 +2696,7 @@ const CreateComponentModal = ({ visible, onCancel, dispatch, currentEnterprise, 
             }
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-            <Button type="primary" onClick={handleFooterSubmit} loading={localSubmitLoading}>
+            <Button data-testid="rbd-comp-create-submit" type="primary" onClick={handleFooterSubmit} loading={localSubmitLoading}>
               {formatMessage({ id: 'componentOverview.body.CreateComponentModal.confirm_install' })}
             </Button>
             <Radio
@@ -2788,6 +2719,10 @@ const CreateComponentModal = ({ visible, onCancel, dispatch, currentEnterprise, 
     // 创建一个假的事件对象
     const fakeEvent = { preventDefault: () => { } };
 
+    if (studio && repositoryForm.current && ['imageRepo', 'thirdList'].includes(currentView)) {
+      repositoryForm.current.handleSubmit(fakeEvent);
+      return;
+    }
     if (currentView === 'marketInstall') {
       // 应用市场安装 - 直接调用 AppMarketContent 的 handleSubmit 方法
       if (marketInstallFormRef.current && marketInstallFormRef.current.handleSubmit) {
@@ -2910,367 +2845,224 @@ const CreateComponentModal = ({ visible, onCancel, dispatch, currentEnterprise, 
   const filteredLlmRepositoryEntries = getFilteredLlmRepositoryEntries();
   const llmRepositoryActionMeta = getLlmRepositoryActionMeta();
 
-  return (
-    <>
-      <Modal
-        title={
-          <div className={styles.modalTitle}>
-            {currentView !== 'main' && (
-              <Icon
-                type="arrow-left"
-                className={styles.backIcon}
-                onClick={handleBack}
-              />
-            )}
-            <Icon type="appstore" className={styles.titleIcon} />
-            {getTitle()}
-          </div>
-        }
-        visible={visible}
-        onCancel={handleClose}
-        footer={getModalFooter()}
-        width={
-          (currentView === 'imageRepo' || currentView === 'thirdList')
-            ? 700
-            : 600
-        }
-        className={styles.createComponentModal}
-        bodyStyle={
-          (currentView === 'marketStore' || currentView === 'localMarket')
-              ? { padding: 0 }
-              : {}
-        }
-        style={{ top: 60 }}
-      >
-        {currentView === 'main' ? (
-          <>
-            {isRainbondInfoAgentEnabled(rainbondInfo) && !agentVisible && (
-              <div className={styles.agentGuide}>
-                <div className={styles.agentGuideIcon}>
-                  <AgentEntryIcon />
-                </div>
-                <div className={styles.agentGuideContent}>
-                  <div className={styles.agentGuideTitle}>
-                    {formatMessage({
-                      id: 'componentOverview.body.CreateComponentModal.agent_guide.title'
-                    })}
-                  </div>
-                  <div className={styles.agentGuideDescription}>
-                    {formatMessage({
-                      id: 'componentOverview.body.CreateComponentModal.agent_guide.description'
-                    })}
-                  </div>
-                </div>
-                <Button
-                  type="primary"
-                  className={styles.agentGuideAction}
-                  onClick={handleAgentBuild}
-                >
-                  {formatMessage({
-                    id: 'componentOverview.body.CreateComponentModal.agent_guide.action'
-                  })}
-                  <Icon type="right" />
-                </Button>
-              </div>
-            )}
-            <div className={styles.subtitle}>
-              {formatMessage({ id: 'componentOverview.body.CreateComponentModal.select_method' })}
-            </div>
-            <div className={styles.groupSectionList}>
-              {mainSections.map(section => (
-                <div key={section.key} className={styles.groupSection}>
-                  <div className={styles.sectionHeader}>
-                    <span className={styles.sectionDesc}>{section.label}</span>
-                  </div>
-                  {section.items.length > 0 ? (
-                    <div className={styles.sectionMenuList}>
-                      {section.items.map(renderMenuItem)}
-                    </div>
-                  ) : (
-                    <div className={styles.sectionEmpty}>
-                      {formatMessage({ id: 'teamAdd.create.null_data' })}
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
-          </>
-        ) : currentView === 'imageRepo' ? (
-          <div>
-            {selectedImageHub && (
-              <ImgRepostory
-                ref={imageRepoFormRef}
-                dispatch={dispatch}
-                currentUser={currentUser}
-                imgSecretId={selectedImageHub.secret_id}
-                archInfo={archInfo}
-                showSubmitBtn={true}
-              />
-            )}
-          </div>
-        ) : currentView === 'thirdList' ? (
-          <div className={styles.formWrapper}>
-            {selectedOauthService && (
-              <ThirdList
-                wrappedComponentRef={thirdListFormRef}
-                type={selectedOauthService.service_id}
-                oauthService={selectedOauthService}
-                dispatch={dispatch}
-                currentUser={currentUser}
-                archInfo={archInfo}
-                handleSubmit={handleThirdListSubmit}
-                handleCancel={handleBack}
-              />
-            )}
-          </div>
-        ) : currentView === 'marketStore' ? (
-          <AppMarketContent
-            currentView="list"
-            apps={marketApps}
-            loading={marketLoading}
-            loadingMore={marketLoadingMore}
-            searchValue={marketSearchValue}
-            onSearchChange={(e) => setMarketSearchValue(e.target.value)}
-            onSearch={handleMarketSearch}
-            listRef={marketListRef}
-            onInstall={handleMarketAppInstall}
-            total={marketTotal}
-          />
-        ) : currentView === 'marketInstall' ? (
-          <MarketInstallFormWrapper contentRef={marketInstallFormRef}>
-            <AppMarketContent
-              currentView="install"
-              selectedApp={selectedMarketApp}
-              groups={groups}
-              onChangeVersion={handleMarketVersionChange}
-              installType={marketInstallType}
-              onInstallTypeChange={(e) => setMarketInstallType(e.target.value)}
-              currentVersionInfo={currentMarketVersionInfo}
-              onSubmit={handleMarketAppSubmit}
-              submitLoading={marketSubmitLoading}
-              showSubmitBtn={false}
-            />
-          </MarketInstallFormWrapper>
-        ) : currentView === 'localMarket' ? (
-          <AppMarketContent
-            currentView="list"
-            apps={localMarketApps}
-            loading={localMarketLoading}
-            loadingMore={localMarketLoadingMore}
-            searchValue={localMarketSearchValue}
-            onSearchChange={(e) => setLocalMarketSearchValue(e.target.value)}
-            onSearch={handleLocalMarketSearch}
-            activeTab={localMarketActiveTab}
-            onTabChange={handleLocalMarketTabChange}
-            tabs={[
-              { tab: '全部', key: 'all' },
-              { tab: '公司发布', key: 'enterprise' },
-              { tab: '团队发布', key: 'team' }
-            ]}
-            listRef={localMarketListRef}
-            onInstall={handleLocalAppInstall}
-            showResourceInfo={false}
-            showScopeTag
-            total={localMarketTotal}
-          />
-        ) : currentView === 'localMarketInstall' ? (
-          <LocalInstallFormWrapper contentRef={localInstallFormRef}>
-            <AppMarketContent
-              currentView="install"
-              selectedApp={selectedLocalApp}
-              groups={groups}
-              onChangeVersion={handleLocalVersionChange}
-              installType={localInstallType}
-              onInstallTypeChange={(e) => setLocalInstallType(e.target.value)}
-              currentVersionInfo={currentLocalVersionInfo}
-              showResourceInfo={false}
-              onSubmit={handleLocalAppSubmit}
-              submitLoading={localSubmitLoading}
-              showSubmitBtn={false}
-            />
-          </LocalInstallFormWrapper>
-        ) : currentView === 'plugin' ? (
-          <div className={styles.pluginWrapper}>
-            {pluginLoading ? (
-              <div className={styles.loadingContainer}>
-                <Spin size="large" />
-              </div>
-            ) : pluginError ? (
-              <div className={styles.errorContainer}>
-                <h3>插件加载失败</h3>
-                <p>{pluginErrInfo}</p>
-                <Button onClick={() => importPlugin(selectedPlugin)}>重试</Button>
-              </div>
-            ) : (
-              <RbdPluginsCom
-                app={pluginApp}
-                plugins={selectedPlugin}
-                loading={pluginLoading}
-                pluginLoading={pluginLoading}
-                error={pluginError}
-                errInfo={pluginErrInfo}
-                isCom={true}
-              />
-            )}
-          </div>
-        ) : currentView === 'form' ? (
-          <div className={styles.formWrapper}>
-            {currentFormType === 'docker' && (
-              <ImageNameForm
-                wrappedComponentRef={dockerFormRef}
-                localList={localImageList}
-                data={{ docker_cmd: "" }}
-                onSubmit={handleInstallApp}
-                dispatch={dispatch}
-                archInfo={archInfo}
-                autoUseDemo={shouldUseDefaultDemo && !isComponentView}
-                showSubmitBtn={false}
-              />
-            )}
-            {currentFormType === 'docker-compose' && (
-              <ImageComposeForm
-                wrappedComponentRef={dockerComposeFormRef}
-                onSubmit={handleInstallApp}
-                dispatch={dispatch}
-                archInfo={archInfo}
-                showSubmitBtn={false}
-              />
-            )}
-            {currentFormType === 'code-custom' && (
-              <CodeCustomForm
-                wrappedComponentRef={codeCustomFormRef}
-                onSubmit={handleInstallApp}
-                dispatch={dispatch}
-                archInfo={archInfo}
-                enterpriseInfo={enterpriseInfo}
-                autoUseDemo={shouldUseDefaultDemo && !isComponentView}
-                showSubmitBtn={false}
-              />
-            )}
-            {currentFormType === 'code-jwar' && (
-              <CodeJwarForm
-                wrappedComponentRef={codeJwarFormRef}
-                onSubmit={handleInstallApp}
-                dispatch={dispatch}
-                archInfo={archInfo}
-                showSubmitBtn={false}
-              />
-            )}
-            {currentFormType === 'yaml' && (
-              <CodeYamlForm
-                wrappedComponentRef={yamlFormRef}
-                onSubmit={handleInstallApp}
-                dispatch={dispatch}
-                showSubmitBtn={false}
-              />
-            )}
-            {currentFormType === 'helm' && (
-              <HelmCmdForm
-                wrappedComponentRef={helmFormRef}
-                onSubmit={handleInstallApp}
-                dispatch={dispatch}
-                onRef={(ref) => setHelmChildRef(ref)}
-                showSubmitBtn={false}
-              />
-            )}
-            {currentFormType === 'third-party' && (
-              <OuterCustomForm
-                wrappedComponentRef={thirdPartyFormRef}
-                onSubmit={handleInstallApp}
-                dispatch={dispatch}
-                showSubmitBtn={false}
-              />
-            )}
-            {currentFormType === 'database' && (
-              <DatabaseCreateForm
-                wrappedComponentRef={databaseFormRef}
-                onSubmit={handleInstallApp}
-                dispatch={dispatch}
-                showSubmitBtn={false}
-                groupId={globalUtil.getAppID()}
-              />
-            )}
-            {currentFormType === 'vm' && (
-              <ImageVirtualMachineForm
-                wrappedComponentRef={vmFormRef}
-                onSubmit={handleInstallApp}
-                dispatch={dispatch}
-                archInfo={archInfo}
-                virtualMachineImage={virtualMachineImages}
-                onRefreshVirtualMachineImage={fetchVirtualMachineImages}
-                showSubmitBtn={false}
-              />
-            )}
-          </div>
-        ) : (
-          <>
-            <div className={styles.subtitle}>
-              {formatMessage({ id: 'componentOverview.body.CreateComponentModal.select_deploy_method' })}
-            </div>
-            {(currentView === 'market' && loadingStores) ||
-              (currentView === 'image' && loadingImageHubs) ||
-              (currentView === 'code' && loadingEnterpriseInfo) ||
-              (currentView === 'database' && loadingDatabaseInfo) ? (
-              <div className={styles.loadingWrapper}>
-                <Spin size="large" />
-              </div>
-            ) : (
-              <>
-                <div className={styles.menuList}>
-                  {getCurrentItems().map((item) => (
-                    item.isDivider ? (
-                      <div key={item.key} className={styles.menuDivider}>
-                        <span className={styles.menuDividerText}>{item.dividerText}</span>
-                      </div>
-                    ) : (
-                      renderMenuItem(item)
-                    )
-                  ))}
-                </div>
-                {getAddSectionConfig() && (
-                  <div
-                    className={styles.addPrivateRegistry}
-                    onClick={currentView === 'image' ? handleOpenAddImageRegistry : handleOpenAddOauth}
-                  >
-                    <div className={styles.addIcon}>
-                      <Icon type="plus" />
-                    </div>
-                    <div className={styles.addContent}>
-                      <div className={styles.addTitle}>{getAddSectionConfig().title}</div>
-                      <div className={styles.addDesc}>{getAddSectionConfig().desc}</div>
-                    </div>
-                  </div>
-                )}
-              </>
-            )}
-          </>
-        )}
-      </Modal>
+  const businessContent = currentView === 'imageRepo' ? (
+    <div>
+      {selectedImageHub && (
+        <ImgRepostory
+          key={selectedImageHub.secret_id}
+          ref={imageRepoFormRef}
+          dispatch={dispatch}
+          currentUser={currentUser}
+          imgSecretId={selectedImageHub.secret_id}
+          archInfo={archInfo}
+          onSubmit={handleInstallApp}
+          onFormChange={studio ? reportRepositoryForm : undefined}
+          showSubmitBtn={!studio}
+        />
+      )}
+    </div>
+  ) : currentView === 'thirdList' ? (
+    <div className={studio ? undefined : styles.formWrapper}>
+      {selectedOauthService && (
+        <ThirdList
+          key={selectedOauthService.service_id}
+          wrappedComponentRef={thirdListFormRef}
+          type={selectedOauthService.service_id}
+          oauthService={selectedOauthService}
+          dispatch={dispatch}
+          currentUser={currentUser}
+          archInfo={archInfo}
+          handleSubmit={handleThirdListSubmit}
+          showSubmitBtn={!studio}
+          onFormChange={studio ? reportRepositoryForm : undefined}
+          handleCancel={studio ? studio.leave : handleBack}
+        />
+      )}
+    </div>
+  ) : currentView === 'marketStore' ? (
+    <AppMarketContent
+      currentView="list"
+      grid={!!studio}
+      onLoadMore={marketHasMore ? loadMoreMarketApps : undefined}
+      apps={marketApps}
+      loading={marketLoading}
+      loadingMore={marketLoadingMore}
+      searchValue={marketSearchValue}
+      onSearchChange={(e) => setMarketSearchValue(e.target.value)}
+      onSearch={handleMarketSearch}
+      onInstall={handleMarketAppInstall}
+      total={marketTotal}
+    />
+  ) : currentView === 'marketInstall' ? (
+    <MarketInstallFormWrapper contentRef={marketInstallFormRef}>
+      <AppMarketContent
+        currentView="install"
+        selectedApp={selectedMarketApp}
+        groups={groups}
+        onChangeVersion={handleMarketVersionChange}
+        installType={marketInstallType}
+        onInstallTypeChange={(e) => setMarketInstallType(e.target.value)}
+        currentVersionInfo={currentMarketVersionInfo}
+        onSubmit={handleMarketAppSubmit}
+        submitLoading={marketSubmitLoading}
+        showSubmitBtn={false}
+      />
+    </MarketInstallFormWrapper>
+  ) : currentView === 'localMarket' ? (
+    <AppMarketContent
+      currentView="list"
+      grid={!!studio}
+      onLoadMore={localMarketHasMore ? loadMoreLocalApps : undefined}
+      apps={localMarketApps}
+      loading={localMarketLoading}
+      loadingMore={localMarketLoadingMore}
+      searchValue={localMarketSearchValue}
+      onSearchChange={(e) => setLocalMarketSearchValue(e.target.value)}
+      onSearch={handleLocalMarketSearch}
+      activeTab={localMarketActiveTab}
+      onTabChange={handleLocalMarketTabChange}
+      tabs={[
+        { tab: '全部', key: 'all' },
+        { tab: '公司发布', key: 'enterprise' },
+        { tab: '团队发布', key: 'team' }
+      ]}
+      onInstall={handleLocalAppInstall}
+      showResourceInfo={false}
+      showScopeTag
+      total={localMarketTotal}
+    />
+  ) : currentView === 'localMarketInstall' ? (
+    <LocalInstallFormWrapper contentRef={localInstallFormRef}>
+      <AppMarketContent
+        currentView="install"
+        selectedApp={selectedLocalApp}
+        groups={groups}
+        onChangeVersion={handleLocalVersionChange}
+        installType={localInstallType}
+        onInstallTypeChange={(e) => setLocalInstallType(e.target.value)}
+        currentVersionInfo={currentLocalVersionInfo}
+        showResourceInfo={false}
+        onSubmit={handleLocalAppSubmit}
+        submitLoading={localSubmitLoading}
+        showSubmitBtn={false}
+      />
+    </LocalInstallFormWrapper>
+  ) : currentView === 'plugin' ? (
+    <div className={styles.pluginWrapper}>
+      {pluginLoading ? (
+        <div className={styles.loadingContainer}>
+          <Spin size="large" />
+        </div>
+      ) : pluginError ? (
+        <div className={styles.errorContainer}>
+          <h3>插件加载失败</h3>
+          <p>{pluginErrInfo}</p>
+          <Button onClick={() => importPlugin(selectedPlugin)}>重试</Button>
+        </div>
+      ) : (
+        <RbdPluginsCom
+          app={pluginApp}
+          plugins={selectedPlugin}
+          loading={pluginLoading}
+          pluginLoading={pluginLoading}
+          error={pluginError}
+          errInfo={pluginErrInfo}
+          isCom={true}
+        />
+      )}
+    </div>
+  ) : currentView === 'form' ? (
+    <div className={studio ? undefined : styles.formWrapper}>
+      {currentFormType === 'docker' && (
+        <ImageNameForm
+          wrappedComponentRef={dockerFormRef}
+          localList={localImageList}
+          data={{ docker_cmd: "" }}
+          onSubmit={handleInstallApp}
+          dispatch={dispatch}
+          archInfo={archInfo}
+          autoUseDemo={shouldUseDefaultDemo && !isComponentView}
+          showSubmitBtn={false}
+        />
+      )}
+      {currentFormType === 'docker-compose' && (
+        <ImageComposeForm
+          wrappedComponentRef={dockerComposeFormRef}
+          onSubmit={handleInstallApp}
+          dispatch={dispatch}
+          archInfo={archInfo}
+          showSubmitBtn={false}
+        />
+      )}
+      {currentFormType === 'code-custom' && (
+        <CodeCustomForm
+          wrappedComponentRef={codeCustomFormRef}
+          onSubmit={handleInstallApp}
+          dispatch={dispatch}
+          archInfo={archInfo}
+          enterpriseInfo={enterpriseInfo}
+          autoUseDemo={shouldUseDefaultDemo && !isComponentView}
+          showSubmitBtn={false}
+        />
+      )}
+      {currentFormType === 'code-jwar' && (
+        <CodeJwarForm
+          wrappedComponentRef={codeJwarFormRef}
+          onSubmit={handleInstallApp}
+          dispatch={dispatch}
+          archInfo={archInfo}
+          showSubmitBtn={false}
+        />
+      )}
+      {currentFormType === 'yaml' && (
+        <CodeYamlForm
+          wrappedComponentRef={yamlFormRef}
+          onSubmit={handleInstallApp}
+          dispatch={dispatch}
+          showSubmitBtn={false}
+        />
+      )}
+      {currentFormType === 'helm' && (
+        <HelmCmdForm
+          wrappedComponentRef={helmFormRef}
+          onSubmit={handleInstallApp}
+          dispatch={dispatch}
+          onRef={(ref) => setHelmChildRef(ref)}
+          showSubmitBtn={false}
+        />
+      )}
+      {currentFormType === 'third-party' && (
+        <OuterCustomForm
+          wrappedComponentRef={thirdPartyFormRef}
+          onSubmit={handleInstallApp}
+          dispatch={dispatch}
+          showSubmitBtn={false}
+        />
+      )}
+      {currentFormType === 'database' && (
+        <DatabaseCreateForm
+          wrappedComponentRef={databaseFormRef}
+          onSubmit={handleInstallApp}
+          dispatch={dispatch}
+          showSubmitBtn={false}
+          groupId={globalUtil.getAppID()}
+        />
+      )}
+      {currentFormType === 'vm' && (
+        <ImageVirtualMachineForm
+          wrappedComponentRef={vmFormRef}
+          onSubmit={handleInstallApp}
+          dispatch={dispatch}
+          archInfo={archInfo}
+          virtualMachineImage={virtualMachineImages}
+          onRefreshVirtualMachineImage={fetchVirtualMachineImages}
+          showSubmitBtn={false}
+        />
+      )}
+    </div>
+  ) : null;
 
-      <Modal
-        title="部署模型"
-        visible={showLlmSelectModal}
-        onCancel={handleCloseLlmSelectModal}
-        onOk={handleConfirmLlmSelection}
-        okText="开始部署"
-        cancelText="取消"
-        confirmLoading={llmSubmitLoading}
-        footer={llmSourceType === 'repository' ? (
-          <div className={styles.llmRepositoryFooter}>
-            <Button onClick={handleCloseLlmSelectModal}>取消</Button>
-            <Button
-              type="primary"
-              disabled={llmRepositoryActionMeta.disabled || llmSubmitLoading}
-              loading={llmSubmitLoading}
-              onClick={handleLlmRepositoryPrimaryAction}
-            >
-              {llmRepositoryActionMeta.label}
-            </Button>
-          </div>
-        ) : undefined}
-        width={520}
-        destroyOnClose
-      >
+  const llmContent = (
         <div className={styles.llmDeployModalBody}>
           <div className={styles.llmDeployMode}>
             <span>来源类型</span>
@@ -3402,8 +3194,10 @@ const CreateComponentModal = ({ visible, onCancel, dispatch, currentEnterprise, 
               : '魔搭和上传模型会先进入团队 PVC，再作为实例启动来源。'}
           </p>
         </div>
-      </Modal>
+  );
 
+  const configurationDialogs = (
+    <>
       {showAddImageRegistry && (
         <AddOrEditImageRegistry
           loading={imageHubLoading}
@@ -3423,6 +3217,221 @@ const CreateComponentModal = ({ visible, onCancel, dispatch, currentEnterprise, 
           onCancel={handleCloseAddOauth}
         />
       )}
+
+    </>
+  );
+
+  if (studio) {
+    return (
+      <Canvas
+        waitingForStores={studioTab === 'market' && (!marketEnterpriseId || storesLoadedFor !== marketEnterpriseId)}
+        enterpriseId={marketEnterpriseId}
+        studio={studio}
+        componentMode={isComponentView}
+        marketItems={marketSubItems}
+        codeItems={codeSubItems}
+        imageItems={imageSubItems}
+        nativeItems={yamlSubItems}
+        advancedItems={advancedSectionItems}
+        extensionItems={extensionSectionItems}
+        databaseItems={databaseSubItems}
+        canAccessResourceCenter={canAccessResourceCenter}
+        pluginsList={pluginsList}
+        currentUser={currentUser}
+        view={currentView}
+        loadingDatabase={loadingDatabaseInfo}
+        activate={item => {
+          resetViewHistory();
+          reportRepositoryForm(null);
+          if (item.showImgRepostory) setCurrentFormType('docker');
+          if (item.key === 'llm') {
+            setCurrentView('llm');
+            handleOpenLlmSelector();
+          } else {
+            handleItemClick(item);
+          }
+        }}
+        onLink={handleItemClick}
+        onExtensions={() => dispatch(routerRedux.push(
+          `/enterprise/${currentUser.enterprise_id}/extension?regionName=${globalUtil.getCurrRegionName()}`
+        ))}
+        addOauth={handleOpenAddOauth}
+        addRegistry={handleOpenAddImageRegistry}
+        onAgent={isRainbondInfoAgentEnabled(rainbondInfo) && !agentVisible ? handleAgentBuild : null}
+        repositoryDetails={currentView === 'thirdList' && repositoryFormOpen}
+        backToList={handleBack}
+        footer={getModalFooter()}
+        llmFooter={<Button data-testid="rbd-comp-create-submit" type="primary" loading={llmSubmitLoading}
+          disabled={llmSourceType === 'repository' && llmRepositoryActionMeta.disabled}
+          onClick={llmSourceType === 'repository' ? handleLlmRepositoryPrimaryAction : handleConfirmLlmSelection}>
+          {llmSourceType === 'repository' ? llmRepositoryActionMeta.label : formatMessage({ id: 'studio.deploy' })}
+        </Button>}
+        llmContent={llmContent}
+        dialogs={configurationDialogs}
+      >
+        {businessContent}
+      </Canvas>
+    );
+  }
+
+  return (
+    <>
+      <Modal
+        title={
+          <div className={styles.modalTitle}>
+            {currentView !== 'main' && (
+              <Icon
+                type="arrow-left"
+                className={styles.backIcon}
+                onClick={handleBack}
+              />
+            )}
+            <Icon type="appstore" className={styles.titleIcon} />
+            {getTitle()}
+          </div>
+        }
+        visible={visible}
+        onCancel={handleClose}
+        footer={getModalFooter()}
+        width={
+          (currentView === 'imageRepo' || currentView === 'thirdList')
+            ? 700
+            : 600
+        }
+        className={styles.createComponentModal}
+        bodyStyle={
+          (currentView === 'marketStore' || currentView === 'localMarket')
+              ? { padding: 0 }
+              : {}
+        }
+        style={{ top: 60 }}
+      >
+        {currentView === 'main' ? (
+          <>
+            {isRainbondInfoAgentEnabled(rainbondInfo) && !agentVisible && (
+              <div className={styles.agentGuide}>
+                <div className={styles.agentGuideIcon}>
+                  <AgentEntryIcon />
+                </div>
+                <div className={styles.agentGuideContent}>
+                  <div className={styles.agentGuideTitle}>
+                    {formatMessage({
+                      id: 'componentOverview.body.CreateComponentModal.agent_guide.title'
+                    })}
+                  </div>
+                  <div className={styles.agentGuideDescription}>
+                    {formatMessage({
+                      id: 'componentOverview.body.CreateComponentModal.agent_guide.description'
+                    })}
+                  </div>
+                </div>
+                <Button
+                  type="primary"
+                  className={styles.agentGuideAction}
+                  onClick={handleAgentBuild}
+                >
+                  {formatMessage({
+                    id: 'componentOverview.body.CreateComponentModal.agent_guide.action'
+                  })}
+                  <Icon type="right" />
+                </Button>
+              </div>
+            )}
+            <div className={styles.subtitle}>
+              {formatMessage({ id: 'componentOverview.body.CreateComponentModal.select_method' })}
+            </div>
+            <div className={styles.groupSectionList}>
+              {mainSections.map(section => (
+                <div key={section.key} className={styles.groupSection}>
+                  <div className={styles.sectionHeader}>
+                    <span className={styles.sectionDesc}>{section.label}</span>
+                  </div>
+                  {section.items.length > 0 ? (
+                    <div className={styles.sectionMenuList}>
+                      {section.items.map(renderMenuItem)}
+                    </div>
+                  ) : (
+                    <div className={styles.sectionEmpty}>
+                      {formatMessage({ id: 'teamAdd.create.null_data' })}
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          </>
+        ) : businessContent || (
+          <>
+            <div className={styles.subtitle}>
+              {formatMessage({ id: 'componentOverview.body.CreateComponentModal.select_deploy_method' })}
+            </div>
+            {(currentView === 'market' && loadingStores) ||
+              (currentView === 'image' && loadingImageHubs) ||
+              (currentView === 'code' && loadingEnterpriseInfo) ||
+              (currentView === 'database' && loadingDatabaseInfo) ? (
+              <div className={styles.loadingWrapper}>
+                <Spin size="large" />
+              </div>
+            ) : (
+              <>
+                <div className={styles.menuList}>
+                  {getCurrentItems().map((item) => (
+                    item.isDivider ? (
+                      <div key={item.key} className={styles.menuDivider}>
+                        <span className={styles.menuDividerText}>{item.dividerText}</span>
+                      </div>
+                    ) : (
+                      renderMenuItem(item)
+                    )
+                  ))}
+                </div>
+                {getAddSectionConfig() && (
+                  <div
+                    className={styles.addPrivateRegistry}
+                    onClick={currentView === 'image' ? handleOpenAddImageRegistry : handleOpenAddOauth}
+                  >
+                    <div className={styles.addIcon}>
+                      <Icon type="plus" />
+                    </div>
+                    <div className={styles.addContent}>
+                      <div className={styles.addTitle}>{getAddSectionConfig().title}</div>
+                      <div className={styles.addDesc}>{getAddSectionConfig().desc}</div>
+                    </div>
+                  </div>
+                )}
+              </>
+            )}
+          </>
+        )}
+      </Modal>
+
+      <Modal
+        title="部署模型"
+        visible={showLlmSelectModal}
+        onCancel={handleCloseLlmSelectModal}
+        onOk={handleConfirmLlmSelection}
+        okText="开始部署"
+        cancelText="取消"
+        confirmLoading={llmSubmitLoading}
+        footer={llmSourceType === 'repository' ? (
+          <div className={styles.llmRepositoryFooter}>
+            <Button onClick={handleCloseLlmSelectModal}>取消</Button>
+            <Button
+              type="primary"
+              disabled={llmRepositoryActionMeta.disabled || llmSubmitLoading}
+              loading={llmSubmitLoading}
+              onClick={handleLlmRepositoryPrimaryAction}
+            >
+              {llmRepositoryActionMeta.label}
+            </Button>
+          </div>
+        ) : undefined}
+        width={520}
+        destroyOnClose
+      >
+        {llmContent}
+      </Modal>
+
+      {configurationDialogs}
 
       {/* 插件弹窗 */}
       {pluginModalVisible && selectedPlugin && (

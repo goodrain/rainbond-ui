@@ -108,9 +108,10 @@
   top: 60px;
   left: 0;
   width: 100%;
-  height: calc(100vh - 60px);
+  height: calc(100vh - var(--rbd-header-height, 48px) - 92px);
   overflow: hidden;
   background-color: #ffffff;
+  z-index: 200;
 }
 
 .animatedContainer {
@@ -156,8 +157,8 @@
 
 .app_detail_container {
   width: 100%;
-  height: 100%;
-  padding: 50px 24px 0 24px;
+  height: auto;
+  padding: 12px 0 24px 0;
 
   :global {
     .ant-col-6 {

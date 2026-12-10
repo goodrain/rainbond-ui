@@ -20,9 +20,9 @@ import moment from 'moment';
 import styles from './app.less';
 import ComponentListModal from '../../../pages/Group/ComponentListModal';
 import { shouldLoadStorageUsage } from './componentViewPerformance';
+import AppAdvancedPanel from './AppAdvancedPanel';
 
 const AddServiceComponent = deferredComponent(() => import('../../../pages/Group/AddServiceComponent'));
-const CreateComponentModal = deferredComponent(() => import('../../CreateComponentModal'), { modal: true });
 
 @connect(({ user, application, teamControl, enterprise, loading, global }) => ({
   buildShapeLoading: loading.effects['global/buildShape'],
@@ -70,8 +70,8 @@ export default class app extends Component {
         unit: 'MB'
       },
       showComponentList: false,
-      showCreateComponentModal: false,
       headerLeftExpanded: false,
+      advancedTab: 'overview',
       
     };
     this.storageUsageRequested = false;
@@ -601,15 +601,6 @@ export default class app extends Component {
         onClick: () => this.handleOpenAddComponentOrAppDetail('addComponent')
       },
       {
-        key: 'appSnapshot',
-        type: 'button',
-        icon: 'camera',
-        text: '快照',
-        show: !isSlidePanel,
-        disabled: false,
-        onClick: () => this.handleJump('version')
-      },
-      {
         key: 'visitor',
         show: linkList && linkList.length > 0,
         type: 'component', // 特殊标识组件类型
@@ -622,7 +613,7 @@ export default class app extends Component {
         text: <FormattedMessage id="versionUpdata_6_4.overview.upgrade" />,
         show: isAppUpgrade && !isSlidePanel && upgradableNum !== 0,
         disabled: false,
-        onClick: () => this.handleJump('upgrade')
+        onClick: () => this.handleOpenAdvanced('version')
       },
       {
         key: 'update',
@@ -686,30 +677,6 @@ export default class app extends Component {
         text: '批量操作',
         show: (isStart || isStop || isUpdate || isDelete || isEdit) && jsonDataLength > 0,
         onClick: () => this.onShowComponentList()
-      },
-      {
-        key: 'appGateway',
-        type: 'button',
-        text: <FormattedMessage id="menu.app.gateway" />,
-        show: (isAppGatewayMonitor || isAppRouteManage || isAppTargetServices || isAppCertificate) && !isSlidePanel,
-        disabled: false,
-        onClick: () => this.handleJump('gateway')
-      },
-      {
-        key: 'appResources',
-        type: 'button',
-        text: <FormattedMessage id="menu.app.k8s" />,
-        show: isAppResources && canAccessAppK8sResources && !isSlidePanel,
-        disabled: false,
-        onClick: () => this.handleJump('asset')
-      },
-      {
-        key: 'appConfigGroup',
-        type: 'button',
-        text: <FormattedMessage id="menu.app.configgroups" />,
-        show: isAppConfigGroup && !isSlidePanel,
-        disabled: false,
-        onClick: () => this.handleJump('configgroups')
       }
     ]
     const availableOperations = allOperations.filter(op => op.show);
@@ -721,7 +688,7 @@ export default class app extends Component {
   renderOperations(operations, showDetailButton) {
     let content = [];
     // 固定展示的按钮key: 添加、访问、升级
-    const fixedKeys = ['addComponent', 'appSnapshot', 'visitor', 'appUpgrade'];
+    const fixedKeys = ['addComponent', 'visitor', 'appUpgrade'];
 
     // 分离固定展示的按钮和其他按钮
     const fixedButtons = operations.filter(op => fixedKeys.includes(op.key));
@@ -781,14 +748,16 @@ export default class app extends Component {
     });
 
     if (showDetailButton) {
+      const isAdvancedOpen = this.state.addComponentOrAppDetail === 'appDetail';
       content.push(
         <Button
           key="appDetail"
-          icon="profile"
-          onClick={() => this.handleOpenAddComponentOrAppDetail('appDetail')}
-          style={{marginRight:8}}
+          type={isAdvancedOpen ? 'primary' : 'default'}
+          icon="setting"
+          onClick={() => (isAdvancedOpen ? this.handleClose() : this.handleOpenAdvanced('overview'))}
+          style={{ marginRight: 8 }}
         >
-          <FormattedMessage id="versionUpdata_6_4.overview.detail" defaultMessage="详情" />
+          <FormattedMessage id="appOverview.btn.advanced" defaultMessage="高级" />
         </Button>
       );
     }
@@ -965,21 +934,15 @@ export default class app extends Component {
   };
   handleOpenAddComponentOrAppDetail = (type) => {
     if (type === 'addComponent') {
-      this.setState({
-        showCreateComponentModal: true
-      });
+      this.props.dispatch(routerRedux.push(
+        `/team/${globalUtil.getCurrTeamName()}/region/${globalUtil.getCurrRegionName()}/apps/${globalUtil.getAppID()}/create`
+      ));
     } else {
       this.props?.handleAddComponentOrAppDetail(type);
       this.setState({
         addComponentOrAppDetail: type
       });
     }
-  };
-
-  handleCloseCreateComponentModal = () => {
-    this.setState({
-      showCreateComponentModal: false
-    });
   };
 
   handleClose = () => {
@@ -1008,13 +971,49 @@ export default class app extends Component {
   cancelEditAppDirector = () => {
     this.setState({ toEditAppDirector: false });
   };
-  handleJump = target => {
+  handleOpenAdvanced = (tab = 'overview') => {
+    this.setState({
+      addComponentOrAppDetail: 'appDetail',
+      advancedTab: tab,
+      isExiting: false
+    });
+    if (this.props.handleAddComponentOrAppDetail) {
+      this.props.handleAddComponentOrAppDetail('appDetail');
+    }
+  };
+  handleAdvancedTabChange = tab => {
+    this.setState({ advancedTab: tab });
+  };
+  handleOpenGateway = () => {
     const { dispatch } = this.props;
-    const path = target === 'upgrade'
-      ? `/team/${globalUtil.getCurrTeamName()}/region/${globalUtil.getCurrRegionName()}/apps/${globalUtil.getAppID()}/version`
-      : `/team/${globalUtil.getCurrTeamName()}/region/${globalUtil.getCurrRegionName()}/apps/${globalUtil.getAppID()}/${target}`;
+    this.setState({ addComponentOrAppDetail: '' });
+    if (this.props.handleAddComponentOrAppDetail) {
+      this.props.handleAddComponentOrAppDetail('');
+    }
     dispatch(
-      routerRedux.push(path)
+      routerRedux.push(
+        `/team/${globalUtil.getCurrTeamName()}/region/${globalUtil.getCurrRegionName()}/apps/${globalUtil.getAppID()}/overview?type=gateway`
+      )
+    );
+  };
+  handleJump = target => {
+    if (target === 'gateway') {
+      this.handleOpenGateway();
+      return;
+    }
+    if (target === 'upgrade' || target === 'publish' || target === 'version') {
+      this.handleOpenAdvanced('version');
+      return;
+    }
+    if (target === 'asset' || target === 'configgroups' || target === 'backup') {
+      this.handleOpenAdvanced(target);
+      return;
+    }
+    const { dispatch } = this.props;
+    dispatch(
+      routerRedux.push(
+        `/team/${globalUtil.getCurrTeamName()}/region/${globalUtil.getCurrRegionName()}/apps/${globalUtil.getAppID()}/${target}`
+      )
     );
   };
   render() {
@@ -1112,14 +1111,20 @@ export default class app extends Component {
         {addComponentOrAppDetail && (
           <div
             className={`${styles.content_container} ${styles.animatedContainer} ${isExiting ? styles.exit : ''}`}
-            style={{ width: '100%', height: 'calc(100vh - 60px)' }}
           >
-            <Button onClick={this.handleClose} style={{ position: 'absolute', top: 12, right: 6, zIndex: 9999 }} type='link'>
-              <Icon type="close" style={{ fontSize: 20 }} />
-            </Button>
+            {addComponentOrAppDetail !== 'appDetail' && (
+              <Button onClick={this.handleClose} style={{ position: 'absolute', top: 12, right: 6, zIndex: 10 }} type='link'>
+                <Icon type="close" style={{ fontSize: 20 }} />
+              </Button>
+            )}
 
             {addComponentOrAppDetail === 'appDetail' && (
-              <div className={styles.app_detail_container}>
+              <AppAdvancedPanel
+                activeTab={this.state.advancedTab}
+                onTabChange={this.handleAdvancedTabChange}
+                onClose={this.handleClose}
+                renderOverviewContent={() => (
+                  <div className={styles.app_detail_container}>
                 <Row>
                   <Col span={6}>
                     <span>{formatMessage({ id: 'appOverview.createTime' })}:</span>
@@ -1292,6 +1297,8 @@ export default class app extends Component {
                   </div>
                 </div>
               </div>
+                )}
+              />
             )}
             {addComponentOrAppDetail === 'addComponent' && (
               <div className={styles.add_component_container}>
@@ -1388,17 +1395,6 @@ export default class app extends Component {
             onCancel={this.onHideComponentList}
             groupId={globalUtil.getAppID()}
             componentPermissions={this.state.permissions.componentPermissions}
-            groups={this.props.groups}
-          />
-        )}
-        {this.state.showCreateComponentModal && (
-          <CreateComponentModal
-            visible={this.state.showCreateComponentModal}
-            onCancel={this.handleCloseCreateComponentModal}
-            dispatch={this.props.dispatch}
-            currentEnterprise={this.props.currentEnterprise}
-            rainbondInfo={this.props.rainbondInfo}
-            currentUser={this.props.currUser}
             groups={this.props.groups}
           />
         )}

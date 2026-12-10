@@ -13,6 +13,10 @@ export default class Backup extends Component {
   componentDidMount() {
   }
   render() {
+    const content = <EnterprisePluginsPage type='AppBackUp' key='AppBackUp' />;
+    if (this.props.embedded) {
+      return content;
+    }
     return (
       <PageHeaderLayout
         title={formatMessage({ id: 'appBackups.title' })}
@@ -23,7 +27,7 @@ export default class Backup extends Component {
            </>
         }
       >
-        <EnterprisePluginsPage type='AppBackUp' key='AppBackUp'/>
+        {content}
       </PageHeaderLayout >
     )
   }

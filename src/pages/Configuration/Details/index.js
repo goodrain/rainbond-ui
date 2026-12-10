@@ -91,7 +91,11 @@ export default class ConfigurationDetails extends PureComponent {
   };
 
   onCancel = () => {
-    const { dispatch } = this.props;
+    const { dispatch, onClose } = this.props;
+    if (typeof onClose === 'function') {
+      onClose();
+      return;
+    }
     const { regionName, teamName, appID } = this.handleParameter();
     dispatch(
       routerRedux.push(
@@ -311,13 +315,13 @@ export default class ConfigurationDetails extends PureComponent {
   };
 
   handleParameter = () => {
-    const { match } = this.props;
-    const { teamName, regionName, appID, id } = match.params;
+    const { match, teamName, regionName, appID, detailId } = this.props;
+    const params = (match && match.params) || {};
     return {
-      regionName,
-      teamName,
-      appID,
-      id
+      regionName: regionName || params.regionName || globalUtil.getCurrRegionName(),
+      teamName: teamName || params.teamName || globalUtil.getCurrTeamName(),
+      appID: appID || params.appID || globalUtil.getAppID(),
+      id: detailId !== undefined ? detailId : params.id
     };
   };
   handleIsAll = () => {
@@ -355,8 +359,8 @@ export default class ConfigurationDetails extends PureComponent {
       currentRegionName
     );
 
-    return (
-      <ConfigurationHeader breadcrumbList={breadcrumbList}>
+    const detailContent = (
+      <>
         {helpfulVisable && (
           <Modal
             visible
@@ -373,13 +377,14 @@ export default class ConfigurationDetails extends PureComponent {
         )}
         <Card
           loading={loading}
-          style={{ minHeight: '600px' }}
+          style={{ minHeight: this.props.embedded ? 'auto' : '600px' }}
           title={isCreate ? formatMessage({id:'appConfiguration.btn.add'}) : formatMessage({id:'appConfiguration.btn.edit'})}
           extra={[
-            <Button onClick={this.onCancel} style={{ marginRight: '20px' }}>
+            <Button key="cancel" onClick={this.onCancel} style={{ marginRight: '20px' }}>
               {formatMessage({id:'button.cancel'})}
             </Button>,
             <Button
+              key="submit"
               type="primary"
               onClick={this.onOk}
               loading={AddConfigurationLoading || EditConfigurationLoading}
@@ -390,7 +395,7 @@ export default class ConfigurationDetails extends PureComponent {
         >
           <Form
             onSubmit={this.onOk}
-            style={{ margin: '0 auto', width: '820px' }}
+            style={{ margin: '0 auto', maxWidth: '820px', width: '100%' }}
           >
             <Row style={{ display: 'flex', alignItems: 'center' }}>
               <FormItem style={{ width: '370px' }} label={formatMessage({id:'appConfiguration.table.name'})}>
@@ -474,6 +479,16 @@ export default class ConfigurationDetails extends PureComponent {
             )}
           </Form>
         </Card>
+      </>
+    );
+
+    if (this.props.embedded) {
+      return detailContent;
+    }
+
+    return (
+      <ConfigurationHeader breadcrumbList={breadcrumbList}>
+        {detailContent}
       </ConfigurationHeader>
     );
   }

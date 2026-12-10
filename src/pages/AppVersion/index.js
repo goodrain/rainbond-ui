@@ -143,7 +143,8 @@ export default class AppVersion extends PureComponent {
   }
 
   getAppId = () => {
-    return this.props.match.params.appID;
+    const params = (this.props.match && this.props.match.params) || {};
+    return params.appID || globalUtil.getAppID();
   };
 
   getRouteRefreshKey = location => {
@@ -3352,31 +3353,9 @@ export default class AppVersion extends PureComponent {
       showExporterApp,
       exporterAppData
     } = this.state;
-    return (
-      <PageHeaderLayout
-        title={formatMessage({
-          id: 'appVersion.page.title',
-          defaultMessage: '应用版本'
-        })}
-        content={formatMessage(
-          {
-            id: 'appVersion.page.content',
-            defaultMessage: '当前应用：{appName}'
-          },
-          { appName: this.getAppName() }
-        )}
-        titleSvg={pageheaderSvg.getPageHeaderSvg('upgrade', 18)}
-        extraContent={
-          <Button onClick={() => {
-            const { dispatch } = this.props;
-            dispatch(
-              routerRedux.push(`/team/${globalUtil.getCurrTeamName()}/region/${globalUtil.getCurrRegionName()}/apps/${globalUtil.getAppID()}/overview`)
-            );
-          }} icon="home">
-            {formatMessage({ id: 'menu.app.dashboard' })}
-          </Button>
-        }
-      >
+    const { embedded } = this.props;
+    const content = (
+      <>
         <div className={styles.page}>
           {this.state.loading ? (
             <Spin />
@@ -3426,6 +3405,37 @@ export default class AppVersion extends PureComponent {
             }}
           />
         )}
+      </>
+    );
+    if (embedded) {
+      return content;
+    }
+    return (
+      <PageHeaderLayout
+        title={formatMessage({
+          id: 'appVersion.page.title',
+          defaultMessage: '应用版本'
+        })}
+        content={formatMessage(
+          {
+            id: 'appVersion.page.content',
+            defaultMessage: '当前应用：{appName}'
+          },
+          { appName: this.getAppName() }
+        )}
+        titleSvg={pageheaderSvg.getPageHeaderSvg('upgrade', 18)}
+        extraContent={
+          <Button onClick={() => {
+            const { dispatch } = this.props;
+            dispatch(
+              routerRedux.push(`/team/${globalUtil.getCurrTeamName()}/region/${globalUtil.getCurrRegionName()}/apps/${globalUtil.getAppID()}/overview`)
+            );
+          }} icon="home">
+            {formatMessage({ id: 'menu.app.dashboard' })}
+          </Button>
+        }
+      >
+        {content}
       </PageHeaderLayout>
     );
   }

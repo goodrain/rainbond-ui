@@ -521,22 +521,8 @@ class Index extends PureComponent {
       }
     ];
 
-    return (
-      <PageHeaderLayout
-        title={formatMessage({ id: 'addKubenetesResource.title' })}
-        content={formatMessage({ id: 'addKubenetesResource.desc' })}
-        titleSvg={pageheaderSvg.getPageHeaderSvg('kubenetes', 18)}
-        extraContent={
-          <Button onClick={() => {
-            const { dispatch } = this.props;
-            dispatch(
-              routerRedux.push(`/team/${globalUtil.getCurrTeamName()}/region/${globalUtil.getCurrRegionName()}/apps/${globalUtil.getAppID()}/overview`)
-            );
-          }} icon="home">
-            {formatMessage({ id: 'menu.app.dashboard' })}
-          </Button>
-        }
-      >
+    const pageContent = (
+      <>
         <div className={styles.resourceContainer}>
           <div
             className={styles.resourceHeader}
@@ -636,6 +622,30 @@ class Index extends PureComponent {
             disabled={!!(deletionImpact.requires_cascade && !(this.props.currentUser && this.props.currentUser.is_enterprise_admin))}
           />
         )}
+      </>
+    );
+
+    if (this.props.embedded) {
+      return pageContent;
+    }
+
+    return (
+      <PageHeaderLayout
+        title={formatMessage({ id: 'addKubenetesResource.title' })}
+        content={formatMessage({ id: 'addKubenetesResource.desc' })}
+        titleSvg={pageheaderSvg.getPageHeaderSvg('kubenetes', 18)}
+        extraContent={
+          <Button onClick={() => {
+            const { dispatch } = this.props;
+            dispatch(
+              routerRedux.push(`/team/${globalUtil.getCurrTeamName()}/region/${globalUtil.getCurrRegionName()}/apps/${globalUtil.getAppID()}/overview`)
+            );
+          }} icon="home">
+            {formatMessage({ id: 'menu.app.dashboard' })}
+          </Button>
+        }
+      >
+        {pageContent}
       </PageHeaderLayout>
     );
   }
