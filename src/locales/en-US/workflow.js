@@ -1,8 +1,7 @@
 export default {
   "workflow.automaticApprovalHistory": "Review was disabled when this listing was submitted, so it was approved automatically.",
-  "workflow.reviewPolicyTitle": "Local market listing review",
-  "workflow.reviewPolicyHelp": "Off by default: application delivery templates publish directly to the local market. When enabled, new requests require platform administrator approval.",
-  "workflow.reviewPolicyPendingHelp": "Changing this setting preserves existing records. To publish a pending request without review after disabling it, cancel the request and submit it again.",
+  "workflow.reviewPolicyTitle": "Listing review",
+  "workflow.reviewPolicyHelp": "Require platform administrator approval to publish to the local application market.",
   "workflow.reviewPolicyUnavailable": "Unable to load or save review settings. Reload and try again.",
   "workflow.autoApproved": "Approved automatically",
   "workflow.automaticListingHelp": "Listing review is disabled for this enterprise. Submitting starts publication to the local market and retains an approved listing record.",

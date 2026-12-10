@@ -1,8 +1,7 @@
 export default {
   "workflow.automaticApprovalHistory": "提交上架时未启用审核，系统已自动通过。",
-  "workflow.reviewPolicyTitle": "本地应用市场上架审核",
-  "workflow.reviewPolicyHelp": "默认关闭：应用交付中的模板可直接上架到本地应用市场。开启后，新申请需要由平台管理员审核。",
-  "workflow.reviewPolicyPendingHelp": "切换开关不改变已有记录。关闭后，原待审申请仍保留；如需免审上架，请先取消原申请，再重新上架。",
+  "workflow.reviewPolicyTitle": "应用上架审核",
+  "workflow.reviewPolicyHelp": "开启后，上架到本地应用市场需平台管理员审核。",
   "workflow.reviewPolicyUnavailable": "审核设置加载或保存失败，请重新加载后重试。",
   "workflow.autoApproved": "审核通过（免审）",
   "workflow.automaticListingHelp": "当前企业已关闭上架审核，提交后直接同步到本地应用市场，并保留已通过的上架记录。",

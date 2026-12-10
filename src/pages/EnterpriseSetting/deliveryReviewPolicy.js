@@ -32,11 +32,11 @@ export default class DeliveryReviewPolicy extends PureComponent {
   };
   render() {
     const { enabled, loading, saving, failed } = this.state;
-    return <Card bordered={false} className={styles.infrastructureCard}>
-      <Row type="flex" align="middle" gutter={16}>
-        <Col span={5}><strong>{w('reviewPolicyTitle')}</strong></Col>
-        <Col span={16}><p>{w('reviewPolicyHelp')}</p><p>{w('reviewPolicyPendingHelp')}</p></Col>
-        <Col span={3}>{loading ? <Spin size="small" /> : <Switch aria-label={w('reviewPolicyTitle')}
+    return <Card hoverable bordered={false} className={styles.infrastructureCard}>
+      <Row type="flex" align="middle">
+        <Col span={3}><span>{w('reviewPolicyTitle')}</span></Col>
+        <Col span={17}><span>{w('reviewPolicyHelp')}</span></Col>
+        <Col span={4} style={{ textAlign: 'right' }}>{loading ? <Spin size="small" /> : <Switch aria-label={w('reviewPolicyTitle')}
           checked={enabled === true} disabled={failed || typeof enabled !== 'boolean'} loading={saving} onChange={this.save} />}</Col>
       </Row>
       {failed && <Alert type="error" showIcon message={w('reviewPolicyUnavailable')}
