@@ -1,0 +1,60 @@
+@import '~antd/lib/style/themes/default.less';
+
+.toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+.region { min-width: 200px; max-width: 100%; }
+.section { margin-top: 20px; }
+.notice { margin-bottom: 16px; }
+.package {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid @border-color-base;
+  border-radius: @border-radius-base;
+  background: @background-color-light;
+}
+.packageInfo { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.muted { color: @text-color-secondary; font-size: @rbd-auxiliary-size; margin-top: 4px; }
+.actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid @border-color-base;
+}
+.title { font-size: @rbd-sub-title-size; font-weight: 500; margin-bottom: 12px; }
+.wrap { overflow-wrap: anywhere; word-break: break-word; }
+.checks { margin: 16px 0; display: flex; gap: 12px; flex-wrap: wrap; }
+.logs { max-height: 360px; overflow: auto; padding: 16px; white-space: pre-wrap; overflow-wrap: anywhere; background: @background-color-light; }
+.hiddenInput { display: none; }
+.steps { margin-bottom: 24px; }
+.node { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.historyButton { margin-top: 16px; }
+
+@media (max-width: @screen-xs-max) {
+  .container {
+    min-width: 0;
+    max-width: 100%;
+    :global(.ant-table-wrapper) {
+      min-width: 0;
+      max-width: 100%;
+    }
+    :global(.ant-table-body),
+    :global(.ant-descriptions-view) {
+      max-width: 100%;
+      overflow-x: auto;
+    }
+  }
+}
