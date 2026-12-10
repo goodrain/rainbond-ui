@@ -25,7 +25,7 @@ const targets = { 'rbd-api': 'registry.invalid/api:v6.13.0', 'rbd-worker': 'regi
 const rows = (map, status) => Object.entries(map).map(([name, target_image]) => ({ name, target_image, status,
   progress: status === 'Completed' ? 100 : 50, generation: 3, observed_generation: 3,
   pod_images: [{ pod_name: `${name}-pod`, container_name: name, image: target_image, runtime_image: target_image,
-    image_id: 'containerd://sha256:fixture', ready: true }] }));
+    image_id: 'containerd://sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff', ready: true }] }));
 function plan(original = targets) {
   const external = { ...original }; delete external['rbd-app-ui'];
   return { plan_version: 1, expected_regions: [...names], regions: names.map((region_name, index) => ({
