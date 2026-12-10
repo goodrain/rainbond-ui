@@ -521,7 +521,11 @@ export async function getAppVersionOverview(body = {}) {
   return request(
     `${apiconfig.baseUrl}/console/teams/${body.team_name}/groups/${body.group_id}/app-versions/overview`,
     {
-      method: 'get'
+      method: 'get',
+      showLoading: false,
+      showMessage: false,
+      shouldApply: body.shouldApply,
+      handleError: error => Promise.reject(error)
     }
   );
 }
@@ -530,7 +534,12 @@ export async function getAppVersionSnapshots(body = {}) {
   return request(
     `${apiconfig.baseUrl}/console/teams/${body.team_name}/groups/${body.group_id}/app-versions`,
     {
-      method: 'get'
+      method: 'get',
+      params: { page: body.page || 1, page_size: body.page_size || 10 },
+      showLoading: false,
+      showMessage: false,
+      shouldApply: body.shouldApply,
+      handleError: error => Promise.reject(error)
     }
   );
 }
@@ -557,7 +566,11 @@ export async function getAppVersionSnapshotDetail(body = {}) {
   return request(
     `${apiconfig.baseUrl}/console/teams/${body.team_name}/groups/${body.group_id}/app-versions/${body.version_id}`,
     {
-      method: 'get'
+      method: 'get',
+      showLoading: false,
+      showMessage: false,
+      shouldApply: body.shouldApply,
+      handleError: error => Promise.reject(error)
     }
   );
 }
@@ -1474,11 +1487,18 @@ export async function upEnterpriseUsers(params = {}, handleError) {
 }
 
 /** 删除用户 */
-export async function deleteEnterpriseUsers(params) {
+export async function deleteEnterpriseUsers(params, handleError) {
   return request(
     `${apiconfig.baseUrl}/console/enterprise/${params.enterprise_id}/user/${params.user_id}`,
     {
-      method: 'DELETE'
+      method: 'DELETE',
+      data: {
+        default_owner_id: params.default_owner_id,
+        owner_overrides: params.owner_overrides,
+        ownership_version: params.ownership_version
+      },
+      handleError,
+      showMessage: !handleError
     }
   );
 }

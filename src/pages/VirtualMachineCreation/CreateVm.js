@@ -29,15 +29,18 @@ class CreateVm extends PureComponent {
 
   componentDidUpdate(previous) {
     if (previous.sourceSummary !== this.props.sourceSummary) {
-      this.props.form.resetFields(['disk_volume_type']);
       this.setState({ step: 0, validationError: '' });
-    } else if (previous.creationStorage !== this.props.creationStorage) {
+    }
+    if (previous.creationStorage !== this.props.creationStorage) {
       const selected = this.props.form.getFieldValue('disk_volume_type');
       const storage = this.props.creationStorage;
-      if (selected && (storage?.status !== 'ready' || !storage.options.some(option => option.value === selected))) {
+      // Keep the choice while the same page revalidates its source. Only an
+      // authoritative storage response can invalidate an existing selection.
+      if (selected && ['ready', 'empty'].includes(storage?.status) &&
+          !storage.options.some(option => option.value === selected)) {
         this.props.form.resetFields(['disk_volume_type']);
         this.setState({ step: 0, validationError: '' });
-      } else if (previous.creationStorage?.status !== 'ready') this.selectOnlyStorage();
+      } else this.selectOnlyStorage();
     }
     if (this.state.resourcePreset !== 'custom') {
       const preset = VM_RESOURCE_PRESETS.find(item => item.cpu === this.props.form.getFieldValue('cpu') && item.memory === this.props.form.getFieldValue('memory'));

@@ -1,0 +1,105 @@
+import apiconfig from '../../config/api.config';
+import request from '../utils/request';
+import { validOnlineUpgradeTargets, validateUpgradePlan } from '../utils/upgradeProtocol';
+
+function failureResponse(error) {
+  const response = error && error.response;
+  const status = response && Number(response.status) || 0;
+  return {
+    __onlineUpgradeRequestFailure: true,
+    _code: status,
+    status_code: status,
+    response_data: response && response.data || {},
+    error: status ? 'The upgrade request failed. Review the region and component results.' : 'The upgrade service is unavailable. Retry the request.'
+  };
+}
+
+// The shared helper invokes handleError and may resolve undefined. Capture the
+// response body here so a partial HTTP 502 result remains reviewable by this page.
+async function onlineRequest(path, options = {}) {
+  let failure;
+  try {
+    const response = await request(`${apiconfig.baseUrl}${path}`, {
+      ...options,
+      showMessage: false,
+      showLoading: false,
+      handleError: error => { failure = failureResponse(error); }
+    });
+    return failure || response || failureResponse();
+  } catch (_) {
+    return failure || failureResponse();
+  }
+}
+
+function previewFailure(response, errors) {
+  return {
+    ...failureResponse(),
+    failure_phase: 'preview',
+    upgrade_request_phase: 'preview',
+    _code: response && response._code || 0,
+    status_code: response && response.status_code || 0,
+    response_data: response && response.response_data || {},
+    error: 'A complete versioned regional upgrade plan could not be verified. Update Console and region Core before retrying.',
+    plan_errors: errors
+  };
+}
+
+export async function getOnlineUpgradePlan(targets, expectedRegionNames) {
+  if (!validOnlineUpgradeTargets(targets) || !Array.isArray(expectedRegionNames) || !expectedRegionNames.length ||
+    expectedRegionNames.some(name => typeof name !== 'string' || !/^[A-Za-z0-9_-]+$/.test(name)) ||
+    new Set(expectedRegionNames).size !== expectedRegionNames.length) return previewFailure();
+  const response = await onlineRequest('/console/update', {
+    method: 'get', params: { planning: 'true', targets: JSON.stringify(targets) }
+  });
+  const envelope = response.response_data;
+  const payload = envelope && envelope.data || response.data || response;
+  const validated = validateUpgradePlan(payload, targets, expectedRegionNames);
+  const status = response.status_code || response._code || response.code;
+  const successfulPreview = validated.success && payload.success === true && payload.regions.every(region =>
+    region.success === true && region.phase === 'planned' && !region.error);
+  if (response.__onlineUpgradeRequestFailure || response.__rainbondRequestFailure ||
+    status !== undefined && !(Number(status) >= 200 && Number(status) < 300) || !successfulPreview) {
+    return previewFailure(response, validated.errors);
+  }
+  return { ...response, upgrade_request_phase: 'preview' };
+}
+
+export async function submitOnlineUpgrade(targets, expectedRegionNames) {
+  const preview = await getOnlineUpgradePlan(targets, expectedRegionNames);
+  if (preview.__onlineUpgradeRequestFailure) return preview;
+  // The Console independently revalidates the plan; retain the original flat map.
+  return onlineRequest('/console/update', { method: 'post', data: JSON.stringify(targets) });
+}
+
+export function getOnlineUpgradeStatus(regionName, targets) {
+  if (typeof regionName !== 'string' || !regionName || !validOnlineUpgradeTargets(targets)) return Promise.resolve(failureResponse());
+  return onlineRequest(`/console/update/regions/${encodeURIComponent(regionName)}/status`, {
+    method: 'get', params: { targets: JSON.stringify(targets) }
+  });
+}
+
+export function getOnlineUpgradeVersions() {
+  return onlineRequest('/console/update/versions', { method: 'get' });
+}
+
+export function getOnlineUpgradeVersion(version) {
+  if (typeof version !== 'string' || !version) return Promise.resolve(failureResponse());
+  return onlineRequest(`/console/update/versions/${encodeURIComponent(version)}`, { method: 'get' });
+}
+
+export function getOnlineUpgradeImages(version) {
+  if (typeof version !== 'string' || !version) return Promise.resolve(failureResponse());
+  return onlineRequest(`/console/update/versions/${encodeURIComponent(version)}/images`, { method: 'get' });
+}
+
+export function requestOnlineUpgrade({ operation, version, region, targets, expectedRegionNames } = {}) {
+  switch (operation) {
+    case 'versions': return getOnlineUpgradeVersions();
+    case 'details': return getOnlineUpgradeVersion(version);
+    case 'images': return getOnlineUpgradeImages(version);
+    case 'plan': return getOnlineUpgradePlan(targets, expectedRegionNames);
+    case 'start': return submitOnlineUpgrade(targets, expectedRegionNames);
+    case 'status': return getOnlineUpgradeStatus(region, targets);
+    default: return Promise.resolve(failureResponse());
+  }
+}

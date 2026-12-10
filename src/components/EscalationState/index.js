@@ -126,14 +126,13 @@ class Index extends PureComponent {
     if (!type) {
       return `(${num}/${list.length})`;
     } else {
-      return num === list.length
+      return list.length > 0 && num === list.length
     }
   };
-  checkUpdataStatus = (clusters) => {
-    let bool = false
-    clusters && clusters.length > 0 && clusters.forEach((item) => {
-      bool = this.computeSchedule(item.updateInfo, true)
-    })
+  checkUpdataStatus = (clusters = []) => {
+    const bool = clusters.length > 0 && clusters.every((item) =>
+      this.computeSchedule(item.updateInfo, true)
+    )
     this.setState({
       isShowComplete: bool
     })

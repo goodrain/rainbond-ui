@@ -2711,9 +2711,7 @@ export async function editAppCreateInfo(
 }
 
 /*
-  删除应用
-  is_force:	true直接删除，false进入回收站
-  未创建成功的直接删除、 已经创建的进入回收站
+  删除组件及其存储，使用常规删除接口
 */
 export async function deleteApp(body = {}, handleError) {
   return request(
@@ -3604,7 +3602,8 @@ export async function getListFiles(body = {},handleError) {
         region_name: body.region_name,
         pod_name: body.pod_name,
         container_name: body.container_name,
-        extend_method: body.extend_method
+        extend_method: body.extend_method,
+        metadata_only: body.metadata_only
       },
       handleError
     }
@@ -3636,6 +3635,7 @@ export async function getSourceCodeScanStatus(body = {}, handleError) {
     `${apiconfig.baseUrl}/console/regions/${body.regionID}/backend/plugins/${body.pluginName}/api/v1/components/${body.component_id}/status`,
     {
       method: 'get',
+      showMessage: false,
       handleError
     }
   );

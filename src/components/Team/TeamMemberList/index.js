@@ -15,9 +15,10 @@ import styles from './index.less';
 
 const { Option } = Select;
 
-@connect(({ teamControl, loading, user, index }) => ({
+@connect(({ teamControl, loading, user, index, global }) => ({
   currUser: user.currentUser,
   currentTeam: teamControl.currentTeam,
+  rainbondInfo: global.rainbondInfo,
   toMoveTeamLoading: loading.effects['teamControl/moveTeam'],
   overviewInfo: index.overviewInfo
 }))
@@ -294,7 +295,8 @@ export default class MemberList extends PureComponent {
       memberPermissions,
       rolePermissions,
       toMoveTeamLoading,
-      currUser
+      currUser,
+      rainbondInfo
     } = this.props;
     const {
       page,
@@ -341,6 +343,7 @@ export default class MemberList extends PureComponent {
               memberPermissions={memberPermissions}
               rolePermissions={rolePermissions}
               team={currentTeam}
+              rainbondInfo={rainbondInfo}
               onMoveTeam={this.onMoveTeam}
               onDelete={this.onDelMember}
               onEditAction={this.onEditAction}

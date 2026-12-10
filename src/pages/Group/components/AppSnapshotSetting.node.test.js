@@ -31,8 +31,18 @@ test('saving a snapshot closes only its configuration record and refreshes histo
   assert.equal(actions[1].type, 'navigate');
   assert.equal(actions[1].value.pathname, '/team/source/region/region/apps/42/version');
   assert(actions[1].value.query.refresh);
+  assert.equal(actions[1].value.query.snapshot_saved, '1');
   assert.equal(actions.some(action => action.type === 'application/deleteShareRecord'), false);
   assert.equal(successes.length, 1);assert.equal(warnings.length, 0);
+});
+test('cleanup failures after saving use a separate warning and preserve the successful snapshot result', async () => {
+  const { target, actions, successes, warnings } = editor({ bean: { version_id: 9, created: true } });
+  await target.handleModeSubmit({ version: '1.0.0' });
+  actions[0].handleError(Error('network lost'));
+  assert.equal(successes.length, 1);
+  assert.equal(warnings.length, 1);
+  assert.equal(warnings[0].message, 'appVersion.snapshot.cleanupFailedAfterSave');
+  assert.equal(actions[1].type, 'navigate');
 });
 test('failed or empty snapshot responses never report success, discard the draft, or navigate away', async () => {
   for (const [response, error] of [[undefined, undefined], [undefined, new Error('Snapshot failed')], [{ bean: {} }, undefined]]) {

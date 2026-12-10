@@ -288,7 +288,7 @@ class TeamLayout extends PureComponent {
       const webconsole = href.includes('/webconsole');
       const overview = href.includes('/overview');
       const helminstall = href.includes('/helminstall');
-      const isCreate = href.includes('/create/code') || href.includes('/create/image') || href.includes('/create/yaml') || href.includes('/create/outer');
+      const isCreate = href.includes('/create/code') || href.includes('/create/image') || href.includes('/create/yaml') || href.includes('/create/outer') || /\/create\/vm(?:\/|$)/.test(currPath || '');
       const isPipeline = href.includes('Pipeline');
 
       const nextState = {
@@ -1424,7 +1424,7 @@ class TeamLayout extends PureComponent {
                 />
               )}
               <div style={{ width: componentID ? '100%' : collapsed ? 'calc( 100% - 56px)' : 'calc( 100% - 200px)', }}>
-                {this.state.GroupShow ?
+                {this.state.GroupShow && !/\/create\/vm(?:\/|$)/.test(pathname || '') ?
                   <TransitionGroup
                     style={{
                       position: 'relative',

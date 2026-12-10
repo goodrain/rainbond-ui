@@ -1,4 +1,5 @@
 import agentExecution from './en-US/agentExecution';
+import offlineUpgrade from './en-US/offlineUpgrade';
 //英文入口文件
 
 import globalHeader from './en-US/globalHeader';
@@ -27,12 +28,15 @@ import delivery from './en-US/delivery';
 
 import workflow from './en-US/workflow';
 import vmCreation from './en-US/vmCreation';
+import userDeletion from './en-US/userDeletion';
 export default {
   ...agentExecution,
+  ...offlineUpgrade,
   ...workflow,
   ...delivery,
   ...workspace,
   ...vmCreation,
+  ...userDeletion,
   'navBar.lang': 'lang',
   'layout.user.link.help': 'help',
   'layout.user.link.privacy': 'privacy',

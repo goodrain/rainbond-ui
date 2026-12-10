@@ -7,6 +7,17 @@ import PluginUtil from '../utils/pulginUtils'
 import { isRainbondInfoAgentEnabled } from '../utils/agentVisibility';
 import { getPluginBaseId, groupPluginsByLogicalId } from '../utils/pluginArchUtils';
 
+const PLATFORM_PLUGIN_MENU_ICONS = {
+  'rainbond-disk': 'hdd',
+  'rainbond-disk-cleanup': 'hdd',
+  pipeline: 'fork',
+  'rainbond-pipeline': 'fork',
+  'rainbond-enterprise-pipeline': 'fork',
+  'rainbond-recovery': 'cloud-download',
+  'rainbond-security-center': 'safety-certificate',
+  'rainbond-vm': 'desktop'
+};
+
 function getAgentPluginPath(eid, agentPlugin) {
   return buildPlatformPluginPath(eid, 'rainbond-agent', Object.keys(agentPlugin || {}));
 }
@@ -246,7 +257,7 @@ function menuData(eid, currentUser, enterprise, pluginList, clusterList, rainbon
     const pluginItems = platformPluginGroups.map(({ logicalId, plugin, regionNames }) => {
       return {
         name: plugin.display_name,
-        icon: getMenuSvg.getSvg('plugin'),
+        icon: PLATFORM_PLUGIN_MENU_ICONS[logicalId] || getMenuSvg.getSvg('plugin'),
         path: buildPlatformPluginPath(eid, logicalId, regionNames),
         authority: ['admin', 'user']
       };

@@ -4,6 +4,7 @@ import { getPathPattern } from './sentryConfig';
 import {
   DENYLISTED_PROPERTIES,
   buildHashedId,
+  buildPostHogCommonProperties,
   buildPostHogDistinctId,
   buildPostHogGroupProperties,
   buildPostHogGroupSignature,
@@ -22,6 +23,7 @@ let activeConfig = null;
 let instanceGroupSignature = '';
 let enterpriseGroupSignature = '';
 let activeEnterpriseGroupId = '';
+let activeEnterpriseIdHash = '';
 
 const GROUP_SIGNATURE_STORAGE_PREFIX = 'rainbond_posthog_group_signature:';
 
@@ -49,10 +51,10 @@ function getLocationPath(location) {
 }
 
 function getCommonProperties() {
-  if (!activeConfig || !activeConfig.instanceProperties) {
+  if (!activeConfig) {
     return {};
   }
-  return activeConfig.instanceProperties;
+  return buildPostHogCommonProperties(activeConfig.instanceProperties, activeEnterpriseIdHash);
 }
 
 function getGroupSignatureStorage() {
@@ -391,7 +393,14 @@ export function identifyPostHogUser(user = {}) {
   }
   ensurePostHogInstanceGroup();
   const distinctId = buildPostHogDistinctId(user, activeConfig && activeConfig.instanceId);
-  posthog.identify(distinctId, buildPostHogUserProperties(user, activeConfig && activeConfig.instanceProperties));
+  const userProperties = buildPostHogUserProperties(user, activeConfig && activeConfig.instanceProperties);
+  posthog.identify(distinctId, userProperties);
+  if (userProperties.enterprise_id_hash) {
+    activeEnterpriseIdHash = userProperties.enterprise_id_hash;
+    if (typeof posthog.register === 'function') {
+      posthog.register({ enterprise_id_hash: activeEnterpriseIdHash });
+    }
+  }
   const group = buildPostHogGroupProperties(user, activeConfig && activeConfig.instanceProperties);
   if (typeof posthog.group === 'function' && shouldUpdateStoredPostHogGroup('enterprise', enterpriseGroupSignature, group)) {
     activeEnterpriseGroupId = group.enterpriseIdHash;
@@ -408,6 +417,7 @@ export function resetPostHogUser() {
   instanceGroupSignature = '';
   enterpriseGroupSignature = '';
   activeEnterpriseGroupId = '';
+  activeEnterpriseIdHash = '';
   clearStoredGroupSignature('instance');
   clearStoredGroupSignature('enterprise');
 }

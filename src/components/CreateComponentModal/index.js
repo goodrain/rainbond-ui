@@ -20,7 +20,7 @@ import ImageNameForm from '../ImageNameForm';
 import ImageComposeForm from '../ImageComposeForm';
 import ImageVirtualMachineForm from '../ImageVirtualMachineForm';
 import { VmCreateWorkflow } from '../../pages/VirtualMachineCreation/Workflow';
-import { normalizeVmTargetGroupId } from '../../pages/Create/vmCreationEntry';
+import { normalizeVmTargetGroupId, vmCreationEntryDestination } from '../../pages/Create/vmCreationEntry';
 import { isLinuxQcow2QuickStart, normalizeVmOperatingSystem } from '../../utils/vmQuickStart';
 import { assertNoVmPasswordPayload, getVmLoginMethod } from '../../utils/vmLoginCredentials';
 import { describeSource, describeUrl } from '../../pages/VirtualMachineCreation/sourceMetadata';
@@ -145,7 +145,7 @@ const LocalInstallFormWrapper = Form.create()(
 
 const GUIDE_EXAMPLE_IMAGE = 'registry.cn-hangzhou.aliyuncs.com/goodrain/nginx:1.26';
 
-const CreateComponentModal = ({ visible, onCancel, dispatch, currentEnterprise, rainbondInfo, currentUser, groups, pluginsList, pluginsLoaded = true, agentVisible, currentView: initialView, initialVmForm = false, initialVmSource = 'url', initialMarketApp }) => {
+const CreateComponentModal = ({ visible, onCancel, dispatch, currentEnterprise, rainbondInfo, currentUser, groups, pluginsList, pluginsLoaded = true, agentVisible, currentView: initialView, initialVmForm = false, initialVmSource = 'url', vmCreationPage = false, initialMarketApp }) => {
   const [currentView, setCurrentView] = useState('main'); // 'main', 'market', 'image', 'code', 'yaml', 'form', 'imageRepo', 'marketStore', 'localMarket', 'marketInstall', 'localMarketInstall'
   const [exampleImagePresetActive, setExampleImagePresetActive] = useState(false);
   const [hasInitialized, setHasInitialized] = useState(false); // 标记是否已经初始化过
@@ -261,12 +261,14 @@ const CreateComponentModal = ({ visible, onCancel, dispatch, currentEnterprise, 
   const currentVmScope = () => ({
     team: globalUtil.getCurrTeamName(),
     region: globalUtil.getCurrRegionName(),
-    application: String(globalUtil.getAppID() || '')
+    application: String(globalUtil.getAppID() || ''),
+    routePath: vmCreationPage && typeof window !== 'undefined'
+      ? (window.location.hash || window.location.pathname || '').replace(/^#/, '').split('?')[0] : ''
   });
   const vmScopeMatches = () => {
     const current = currentVmScope();
     const captured = vmSourceScopeRef.current;
-    return !!captured && ['team', 'region', 'application'].every(key => current[key] === captured[key]);
+    return !!captured && ['team', 'region', 'application', 'routePath'].every(key => current[key] === captured[key]);
   };
   const openVmForm = () => {
     const application = globalUtil.getAppID();
@@ -1997,7 +1999,7 @@ const CreateComponentModal = ({ visible, onCancel, dispatch, currentEnterprise, 
       setHasInitialized(false); // 重置初始化标志
       resetLlmSelectorState();
     }
-  }, [visible, initialView, initialVmForm, pluginsLoaded, hasInitialized]);
+  }, [visible, initialView, initialVmForm, initialVmSource, vmCreationPage, pluginsLoaded, hasInitialized]);
 
   const handleDatabaseEntryClick = () => {
     const hasDatabasePlugin = PluginUtils.isInstallPlugin(pluginsList, 'rainbond-databases');
@@ -2073,7 +2075,21 @@ const CreateComponentModal = ({ visible, onCancel, dispatch, currentEnterprise, 
     const regionName = globalUtil.getCurrRegionName();
 
     if (hasVmPlugin) {
-      openVmForm();
+      if (vmCreationPage) {
+        openVmForm();
+        return;
+      }
+      const destination = vmCreationEntryDestination({
+        team: globalUtil.getCurrTeamName(), region: regionName
+      }, globalUtil.getAppID(), initialVmSource);
+      if (!destination) {
+        message.warning(vmText('targetApplicationInvalid'));
+        return;
+      }
+      // The route owns the source form before credentials or uploads are entered.
+      // It keeps the same form alive throughout hardware configuration and retry.
+      dispatch(routerRedux.push(destination));
+      onCancel();
       return;
     }
 
@@ -3411,15 +3427,14 @@ const CreateComponentModal = ({ visible, onCancel, dispatch, currentEnterprise, 
           </>
         )}
       </Modal>
-      {visible && vmScopeMatches() && vmSourceSummary && (
-        <Modal title={vmText('createTitle')} visible={vmHardwareOpen} width={960} footer={null}
-          onCancel={handleClose} maskClosable={false}>
+      {visible && vmCreationPage && vmScopeMatches() && vmSourceSummary && (
+        <div hidden={!vmHardwareOpen}>
           <VmCreateWorkflow sourceSummary={vmSourceSummary} collectSourcePayload={collectVmSourcePayload}
             teamName={vmSourceScopeRef.current.team} regionName={vmSourceScopeRef.current.region} groupId={vmSourceScopeRef.current.application}
             isSourceScopeCurrent={() => vmMountedRef.current && vmSourceScopeRef.current === vmScopeForRender && vmScopeMatches()}
             onBackToSource={() => setVmHardwareOpen(false)} onCancel={handleClose}
             clearSourceCredentials={() => vmFormRef.current?.clearSshFields()} />
-        </Modal>
+        </div>
       )}
 
       <Modal

@@ -1,0 +1,62 @@
+name: Normal ui product source CI
+'on':
+  push:
+    branches:
+    - codex/cnb-normal-source-20261207-ui
+    paths:
+    - .github/workflows/cnb-normal-product-source-ci.yml
+permissions:
+  contents: read
+concurrency:
+  group: normal-product-ui-source-ci
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        persist-credentials: false
+    - name: Verify complete product source and retained parallel changes
+      shell: python3 {0}
+      run: 'import json,os,subprocess
+
+        from pathlib import Path
+
+        assert os.environ[''GITHUB_REPOSITORY'']==''goodrain/rainbond-ui''
+
+        assert os.environ[''GITHUB_REF'']==''refs/heads/codex/cnb-normal-source-20261207-ui''
+
+        assert os.environ[''RUNNER_ENVIRONMENT'']==''github-hosted''
+
+        index=Path(os.environ[''RUNNER_TEMP''])/''source-ci.index'';env=dict(os.environ,GIT_INDEX_FILE=str(index))
+
+        subprocess.run([''git'',''read-tree'',''HEAD''],env=env,check=True)
+
+        subprocess.run([''git'',''update-index'',''--force-remove'',''.github/workflows/cnb-normal-product-source-ci.yml''],env=env,check=True)
+
+        tree=subprocess.check_output([''git'',''write-tree''],env=env,text=True).strip();assert tree==''9373eb08584d76abc66b65b2f4e87c2fcc470432'';index.unlink()
+
+        Path(os.environ[''RUNNER_TEMP''],''normal-product-source-identity.json'').write_text(json.dumps({''actual_control_source'':os.environ[''GITHUB_SHA''],''actual_run'':os.environ[''GITHUB_RUN_ID''],''actual_attempt'':os.environ[''GITHUB_RUN_ATTEMPT''],''canonical_product_tree'':tree,''control_only_excluded'':''.github/workflows/cnb-normal-product-source-ci.yml'',''normal_source_CI'':True,''new_native_or_CVE_pass'':False},indent=2)+''\n'')
+
+        '
+    - uses: docker/setup-buildx-action@v3
+    - name: Build the exact Node22 production UI and scratch asset carrier
+      uses: docker/build-push-action@v6
+      with:
+        context: .
+        file: Dockerfile
+        platforms: linux/amd64
+        push: false
+        provenance: false
+        tags: rainbond/rainbond-ui:normal-source-ci-${{ github.run_id }}
+    - uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: normal-product-ui-build-${{ github.run_id }}-${{ github.run_attempt }}
+        path: '${{ runner.temp }}/normal-product-source-identity.json
+
+          ${{ runner.temp }}/normal-product-*.log'
+        if-no-files-found: warn
+        retention-days: 7

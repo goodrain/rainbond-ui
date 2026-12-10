@@ -1,0 +1,41 @@
+@import '~antd/lib/style/themes/default.less';
+
+.steps { margin-bottom: @padding-lg; }
+.person { display: flex; align-items: center; gap: @padding-sm; margin-bottom: @padding-md; }
+.avatar { color: @primary-color; background: fade(@primary-color, 8%); }
+.targetLabel { color: @text-color-secondary; font-size: @font-size-sm; margin-left: @padding-sm; }
+.secondary, .hint { color: @text-color-secondary; font-size: @font-size-sm; }
+.hint { margin: @padding-xs 0 0; }
+.unified {
+  background: fade(@primary-color, 4%);
+  border: @border-width-base @border-style-base @border-color-split;
+  border-radius: @border-radius-base;
+  padding: @padding-md;
+  margin-bottom: @padding-md;
+}
+.labelRow { display: flex; flex-wrap: wrap; justify-content: space-between; gap: @padding-xs; margin-bottom: @padding-xs; }
+.defaultSelect { max-width: 360px; }
+.receiverSelect { width: 100%; }
+.customSource { color: @primary-color; font-size: @font-size-sm; }
+.toolbar, .filters { display: flex; gap: @padding-xs; align-items: center; flex-wrap: wrap; }
+.toolbar { justify-content: space-between; margin-bottom: @padding-sm; }
+.search { width: 250px; }
+.filter { min-width: 120px; }
+.batch { display: flex; align-items: center; flex-wrap: wrap; gap: @padding-xs; background: @background-color-light; padding: @padding-sm; margin-bottom: @padding-sm; }
+.batchSelect { flex: 1; min-width: 160px; }
+.selectAll { padding-left: 0; margin-bottom: @padding-xs; }
+.alert { margin-bottom: @padding-md; }
+.sectionTitle { font-size: @font-size-base; font-weight: 500; margin-bottom: @padding-sm; }
+.reviewHeader { display: flex; justify-content: space-between; align-items: center; gap: @padding-md; }
+.footer { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: @padding-sm; text-align: left; }
+.actions { display: flex; justify-content: flex-end; align-items: center; gap: @padding-xs; flex-wrap: wrap; margin-left: auto; }
+.actions > button { margin-left: 0 !important; }
+.pending { color: @error-color; font-size: @font-size-sm; }
+.loadingSpace { min-height: 140px; }
+
+@media (max-width: 575px) {
+  .search { width: 100%; }
+  .filters { width: 100%; }
+  .actions { width: 100%; }
+  .defaultSelect { max-width: none; }
+}

@@ -12,6 +12,8 @@ function vmEntryQuery(location = {}) {
 }
 
 function requestedVmTargetGroup(props = {}, currentApplication) {
+  const application = props.match?.params?.appID;
+  if (application !== undefined) return normalizeVmTargetGroupId(application);
   const query = vmEntryQuery(props.location);
   return normalizeVmTargetGroupId(props.groupId) || normalizeVmTargetGroupId(query.group_id) ||
     normalizeVmTargetGroupId(currentApplication);
@@ -19,10 +21,11 @@ function requestedVmTargetGroup(props = {}, currentApplication) {
 
 function vmCreationEntryDestination(scope, groupId, sourceType) {
   const target = normalizeVmTargetGroupId(groupId);
-  if (!target || !scope || !SCOPE_NAME.test(scope.team || '') || !SCOPE_NAME.test(scope.region || '')) return null;
+  if (!scope || !SCOPE_NAME.test(scope.team || '') || !SCOPE_NAME.test(scope.region || '')) return null;
+  if (groupId !== undefined && groupId !== null && groupId !== '' && !target) return null;
   return {
-    pathname: `/team/${scope.team}/region/${scope.region}/apps/${target}/overview`,
-    query: { type: 'vm-create', ...(['url', 'upload', 'existing'].includes(sourceType) ? { source_type: sourceType } : {}) }
+    pathname: `/team/${scope.team}/region/${scope.region}${target ? `/apps/${target}` : ''}/create/vm`,
+    query: ['url', 'upload', 'existing'].includes(sourceType) ? { source_type: sourceType } : {}
   };
 }
 

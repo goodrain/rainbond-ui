@@ -26,7 +26,7 @@ import ScrollerX from '../../components/ScrollerX';
 import ConfirmModal from '../../components/ConfirmModal';
 import EditPortAlias from '../../components/EditPortAlias';
 import EnvironmentVariable from '../../components/EnvironmentVariable';
-import Port from '../../components/Port';
+import Port, { PortTable } from '../../components/Port';
 import {
   addMnt,
   getMnt
@@ -249,23 +249,28 @@ class Ports extends PureComponent {
           </Button>
         </div>
         <div className={styles.ports}>
-          {ports.map(port => {
-            return (
-              <Port
-                key={port.ID}
-                showOuterUrl={false}
-                showDomain={false}
-                port={port}
-                onDelete={this.handleDeletePort}
-                onEditAlias={this.showEditAlias}
-                onSubmitProtocol={this.handleSubmitProtocol}
-                onOpenInner={this.handleOpenInner}
-                onCloseInner={this.onCloseInner}
-                onOpenOuter={this.handleOpenOuter}
-                onCloseOuter={this.onCloseOuter}
-              />
-            );
-          })}
+          {ports.length > 0 && (
+            <PortTable showDomain={false}>
+              {ports.map(port => {
+                return (
+                  <Port
+                    key={port.ID}
+                    rowOnly
+                    showOuterUrl={false}
+                    showDomain={false}
+                    port={port}
+                    onDelete={this.handleDeletePort}
+                    onEditAlias={this.showEditAlias}
+                    onSubmitProtocol={this.handleSubmitProtocol}
+                    onOpenInner={this.handleOpenInner}
+                    onCloseInner={this.onCloseInner}
+                    onOpenOuter={this.handleOpenOuter}
+                    onCloseOuter={this.onCloseOuter}
+                  />
+                );
+              })}
+            </PortTable>
+          )}
           {!ports.length ? (
             <p
               style={{
@@ -1310,7 +1315,7 @@ export default class Index extends PureComponent {
     };
   }
   componentDidMount() {
-    if (this.state.showCodeScanPlugin) {
+    if (this.state.showCodeScanPlugin && this.props.appDetail?.service?.service_source === 'source_code') {
       this.getSourceCodeDetection();
     }
     this.handleFetchPorts();
@@ -1329,12 +1334,16 @@ export default class Index extends PureComponent {
         pluginName: 'rainbond-sourcescan'
       },
       callback: data => {
+        if (typeof data?.enabled !== 'boolean') {
+          this.setState({ showCodeScanPlugin: false, sourceCodeDetection: false });
+          return;
+        }
         this.setState({
-          sourceCodeDetection: data?.enabled || false
+          sourceCodeDetection: data.enabled
         })
       },
-      handleError: err => {
-        handleAPIError(err);
+      handleError: () => {
+        this.setState({ showCodeScanPlugin: false, sourceCodeDetection: false });
       }
     });
   }

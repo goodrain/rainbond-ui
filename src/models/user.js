@@ -3,6 +3,8 @@ import { routerRedux } from 'dva/router';
 import * as agentGuideSession from '../utils/agentGuideSession';
 import {
   addAccessToken,
+  startIdentityBinding,
+  completeIdentityLogin,
   addCollectionView,
   changePass,
   createGitlabProject,
@@ -56,6 +58,15 @@ export default {
   },
 
   effects: {
+    *startIdentityBinding({ payload, callback, handleError }, { call }) {
+      const response = yield call(startIdentityBinding, payload, handleError);
+      if (response && callback) callback(response);
+    },
+    *completeIdentityLogin({ payload, callback, handleError }, { call }) {
+      const response = yield call(completeIdentityLogin, payload, handleError);
+      if (response && callback) callback(response);
+    },
+
     *fetchAccessToken({ payload, callback }, { call }) {
       const data = yield call(fetchAccessToken, payload);
       if (data && callback) {
