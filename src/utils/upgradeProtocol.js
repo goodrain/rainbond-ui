@@ -133,10 +133,20 @@ function normalizeUpgradeSubmission(response, originalTargets, expectedRegionNam
   return { success: errors.length === 0 && regions.every(region => region.success), regions, errors, plan: submitted ? validated.plan : null };
 }
 
-function canonicalImage(image) {
-  if (typeof image !== 'string' || !image || /\s|:\/\//.test(image)) return '';
-  const parts = image.split('@');
-  if (parts.length > 2 || parts.length === 2 && !/^[a-z0-9+._-]+:[a-f0-9]+$/.test(parts[1])) return '';
+const digestLengths = { sha256: 64, sha384: 96, sha512: 128 };
+const knownRuntimePrefix = /^(?:docker-pullable|docker|containerd|cri-o|crio):\/\//;
+
+function canonicalDigest(value) {
+  if (typeof value !== 'string' || value !== value.trim()) return '';
+  const match = /^(sha256|sha384|sha512):([a-f0-9]+)$/.exec(value);
+  return match && match[2].length === digestLengths[match[1]] ? value : '';
+}
+
+function namedImage(value) {
+  if (typeof value !== 'string' || !value || /\s|:\/\/|[?#]/.test(value)) return null;
+  const parts = value.split('@');
+  const digest = parts.length === 2 ? canonicalDigest(parts[1]) : '';
+  if (parts.length > 2 || parts.length === 2 && !digest) return null;
   let repository = parts[0];
   const lastColon = repository.lastIndexOf(':');
   let tag = 'latest';
@@ -144,25 +154,54 @@ function canonicalImage(image) {
     tag = repository.slice(lastColon + 1);
     repository = repository.slice(0, lastColon);
   }
-  if (!repository || !tag) return '';
+  if (!/^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$/.test(tag)) return null;
   const segments = repository.split('/');
-  const hasRegistry = segments.length > 1 && (/[.:]/.test(segments[0]) || segments[0] === 'localhost');
+  const first = segments[0];
+  const hasRegistry = segments.length > 1 && (/[.:]/.test(first) || first === 'localhost' || first !== first.toLowerCase());
   let registry = hasRegistry ? segments.shift().toLowerCase() : 'docker.io';
   if (registry === 'index.docker.io') registry = 'docker.io';
+  if (!/^(?:\[[a-f0-9:]+\]|[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*)(?::[0-9]+)?$/.test(registry) ||
+    segments.some(segment => !/^[a-z0-9]+(?:(?:[._]|__|[-]+)[a-z0-9]+)*$/.test(segment))) return null;
   if (registry === 'docker.io' && segments.length === 1) segments.unshift('library');
   const name = `${registry}/${segments.join('/')}`;
-  // A tag attached to the same immutable digest is not part of its identity.
-  return parts.length === 2 ? `${name}@${parts[1]}` : `${name}:${tag}`;
+  return { repository: name, digest, canonical: digest ? `${name}@${digest}` : `${name}:${tag}` };
+}
+
+function runtimeImageID(value) {
+  if (typeof value !== 'string' || !value || value !== value.trim()) return null;
+  const unprefixed = value.replace(knownRuntimePrefix, '');
+  const digest = canonicalDigest(unprefixed);
+  if (digest) return { digest };
+  // An image name or mutable tag alone is not an image ID.
+  if (!unprefixed.includes('@')) return null;
+  return namedImage(unprefixed);
+}
+
+function runtimeImageMatchesTarget(runtimeImage, imageID, target) {
+  const identity = runtimeImageID(imageID);
+  if (!identity || identity.repository && identity.repository !== target.repository) return false;
+  // Detect the CRI configuration digest before Docker reference parsing, which
+  // otherwise treats sha256:<hex> as an image named sha256 with a tag.
+  if (canonicalDigest(runtimeImage)) {
+    // No registry resolution or index/child inference: only the named pull ID
+    // with this exact target digest can prove a pinned future-target rollout.
+    return !!target.digest && identity.repository === target.repository && identity.digest === target.digest;
+  }
+  if (typeof runtimeImage === 'string' && /^(?:sha[0-9]+|md5):/i.test(runtimeImage)) return false;
+  const runtime = namedImage(runtimeImage);
+  return !!runtime && runtime.canonical === target.canonical;
 }
 
 function verifiedCompletion(component) {
-  const target = canonicalImage(component.target_image);
+  const target = namedImage(component.target_image);
   return component.status === 'Completed' && component.progress === 100 && !!target &&
     Number.isSafeInteger(component.generation) && component.generation > 0 &&
     Number.isSafeInteger(component.observed_generation) && component.observed_generation >= component.generation &&
-    Array.isArray(component.pod_images) && component.pod_images.length > 0 && component.pod_images.every(pod =>
-      isRecord(pod) && text(pod.pod_name) && text(pod.container_name) && canonicalImage(pod.image) === target &&
-      canonicalImage(pod.runtime_image) === target && text(pod.image_id) && pod.ready === true);
+    Array.isArray(component.pod_images) && component.pod_images.length > 0 && component.pod_images.every(pod => {
+      const image = isRecord(pod) && namedImage(pod.image);
+      return image && text(pod.pod_name) && text(pod.container_name) && image.canonical === target.canonical &&
+        runtimeImageMatchesTarget(pod.runtime_image, pod.image_id, target) && pod.ready === true;
+    });
 }
 
 function copyPlanning(planning) {

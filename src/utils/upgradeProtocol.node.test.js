@@ -21,7 +21,7 @@ function accepted(name, actualTargets = targets) {
 function completed(name, actualTargets = targets) {
   return {
     name, target_image: actualTargets[name], status: 'Completed', generation: 3, observed_generation: 3, progress: 100,
-    pod_images: [{ pod_name: `${name}-new`, container_name: name, image: actualTargets[name], runtime_image: actualTargets[name], image_id: 'containerd://sha256:actual', ready: true }]
+    pod_images: [{ pod_name: `${name}-new`, container_name: name, image: actualTargets[name], runtime_image: actualTargets[name], image_id: 'containerd://sha256:' + 'b'.repeat(64), ready: true }]
   };
 }
 function submission(originalTargets = targets) {
@@ -118,7 +118,7 @@ for (const mutation of [
 
 test('a runtime digest that cannot be bound to the requested tag remains unverified', () => {
   const response = status();
-  response.data.list[0].pod_images[0].runtime_image = 'registry.local/api@sha256:abc123';
+  response.data.list[0].pod_images[0].runtime_image = 'registry.local/api@sha256:' + 'a'.repeat(64);
   assert.equal(normalizeUpgradeStatus(response, targets).completed, false);
 });
 
@@ -126,7 +126,7 @@ test('Docker registry aliases and tag plus digest normalize to the same image id
   for (const [target, image, runtimeImage] of [
     ['ubuntu', 'docker.io/library/ubuntu:latest', 'index.docker.io/library/ubuntu:latest'],
     ['rainbond/api:v6.13.0', 'docker.io/rainbond/api:v6.13.0', 'index.docker.io/rainbond/api:v6.13.0'],
-    ['registry.local/api:v6.13.0@sha256:abc123', 'registry.local/api@sha256:abc123', 'registry.local/api:v6.13.0@sha256:abc123']
+    ['registry.local/api:v6.13.0@sha256:' + 'a'.repeat(64), 'registry.local/api@sha256:' + 'a'.repeat(64), 'registry.local/api:v6.13.0@sha256:' + 'a'.repeat(64)]
   ]) {
     const response = status();
     const requested = { ...targets, 'rbd-api': target };
@@ -691,4 +691,102 @@ test('failed preview raw diagnostics cannot become a committed plan, actual POST
   }).submitOnlineUpgrade(targets, expectedRegions);
   assert.equal(actualResponse.response_data, actual);
   assert.ok(normalizeUpgradeSubmission(actualResponse, targets, expectedRegions).plan);
+});
+
+const criManifest = 'sha256:' + 'a'.repeat(64);
+const criConfig = 'sha256:' + 'b'.repeat(64);
+const criChild = 'sha256:' + 'c'.repeat(64);
+function criStatus(role = 'rbd-api') {
+  const image = `registry.local/${role}:v6.13.0@${criManifest}`;
+  const requested = { [role]: image };
+  const response = status(requested);
+  const evidence = response.data.list[0].pod_images[0];
+  evidence.runtime_image = criConfig;
+  evidence.image_id = `registry.local/${role}@${criManifest}`;
+  return { requested, response, evidence };
+}
+
+for (const role of ['rbd-api', 'rbd-worker', 'rbd-chaos', 'rbd-app-ui']) {
+  test(`real CRI bare-config plus named manifest proof completes pinned ${role} without rewriting evidence`, () => {
+    const { requested, response, evidence } = criStatus(role);
+    const before = clone(response);
+    const result = normalizeUpgradeStatus(response, requested);
+    assert.equal(result.completed, true);
+    assert.equal(result.components[0].pod_images[0].runtime_image, criConfig);
+    assert.equal(result.components[0].pod_images[0].image_id, evidence.image_id);
+    assert.deepEqual(response, before);
+  });
+}
+
+for (const prefix of ['', 'docker-pullable://', 'docker://', 'containerd://', 'cri-o://', 'crio://']) {
+  test(`known named-pull ID prefix proves a bare-runtime pinned target: ${prefix || 'none'}`, () => {
+    const { requested, response, evidence } = criStatus();
+    evidence.image_id = `${prefix}registry.local/rbd-api@${criManifest}`;
+    assert.equal(normalizeUpgradeStatus(response, requested).completed, true);
+  });
+}
+
+for (const mutate of [
+  (fixture) => { fixture.evidence.runtime_image = 'registry.local/rbd-api:v6.12.0'; },
+  (fixture) => { fixture.evidence.image = 'registry.local/rbd-api:v6.12.0'; },
+  (fixture) => { fixture.evidence.image_id = `registry.local/other@${criManifest}`; },
+  (fixture) => { fixture.evidence.image_id = `other.local/rbd-api@${criManifest}`; },
+  (fixture) => { fixture.evidence.image_id = `registry.local/rbd-api@${criChild}`; },
+  (fixture) => { fixture.evidence.image_id = criConfig; },
+  (fixture) => { fixture.evidence.image_id = ''; },
+  (fixture) => { fixture.evidence.image_id = `unknown://registry.local/rbd-api@${criManifest}`; },
+  (fixture) => { fixture.evidence.runtime_image = 'sha256:short'; },
+  (fixture) => { fixture.evidence.runtime_image = 'sha256:' + 'B'.repeat(64); },
+  (fixture) => { fixture.evidence.runtime_image = 'md5:' + 'b'.repeat(32); },
+  (fixture) => { fixture.evidence.ready = false; }
+]) {
+  test(`bare runtime completion rejects unsupported or contradictory evidence: ${mutate.toString()}`, () => {
+    const fixture = criStatus();
+    mutate(fixture);
+    const result = normalizeUpgradeStatus(fixture.response, fixture.requested);
+    assert.equal(result.completed, false);
+    assert.equal(result.components[0].status, 'Upgrading');
+  });
+}
+
+test('bare runtime cannot certify a tag-only target or infer an index-to-child digest mapping', () => {
+  const tagged = { 'rbd-api': 'registry.local/rbd-api:v6.13.0' };
+  const taggedResponse = status(tagged);
+  taggedResponse.data.list[0].pod_images[0].runtime_image = criConfig;
+  taggedResponse.data.list[0].pod_images[0].image_id = `registry.local/rbd-api@${criManifest}`;
+  assert.equal(normalizeUpgradeStatus(taggedResponse, tagged).completed, false);
+  const { requested, response, evidence } = criStatus();
+  evidence.image_id = `registry.local/rbd-api@${criChild}`;
+  assert.equal(normalizeUpgradeStatus(response, requested).completed, false);
+});
+
+for (const digest of [criConfig, 'sha384:' + 'd'.repeat(96), 'sha512:' + 'e'.repeat(128)]) {
+  test(`known canonical digest lengths are valid runtime config identities: ${digest.split(':')[0]}`, () => {
+    const { requested, response, evidence } = criStatus();
+    evidence.runtime_image = digest;
+    assert.equal(normalizeUpgradeStatus(response, requested).completed, true);
+    evidence.runtime_image = response.data.list[0].target_image;
+    evidence.image_id = digest;
+    assert.equal(normalizeUpgradeStatus(response, requested).completed, true);
+  });
+}
+
+for (const imageID of ['', 'unknown', 'containerd://sha256:short', 'sha256:' + 'B'.repeat(64),
+  'md5:' + 'b'.repeat(32), `unknown://registry.local/rbd-api@${criManifest}`, 'registry.local/rbd-api:v6.13.0',
+  `registry.local/other@${criManifest}`, `registry.local/rbd-api:bad!tag@${criManifest}`]) {
+  test(`named runtime still rejects unknown or contradictory ImageID: ${imageID}`, () => {
+    const { requested, response, evidence } = criStatus();
+    evidence.runtime_image = response.data.list[0].target_image;
+    evidence.image_id = imageID;
+    assert.equal(normalizeUpgradeStatus(response, requested).completed, false);
+  });
+}
+
+test('named matching runtime preserves legitimate manifest/config ID differences', () => {
+  const { requested, response, evidence } = criStatus();
+  evidence.runtime_image = response.data.list[0].target_image;
+  for (const imageID of [criConfig, `containerd://${criConfig}`, `registry.local/rbd-api@${criChild}`]) {
+    evidence.image_id = imageID;
+    assert.equal(normalizeUpgradeStatus(response, requested).completed, true);
+  }
 });
