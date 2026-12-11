@@ -149,6 +149,7 @@ export function isAgentRouteHidden(location = {}) {
 
   return (
     /^\/agent(\/|$)/.test(pathname) ||
+    /^\/team\/[^/]+\/region\/[^/]+\/agent(\/|$)/.test(pathname) ||
     /^\/user(\/|$)/.test(pathname) ||
     /^\/oauth(\/|$)/.test(pathname) ||
     /^\/enterprise\/[^/]+\/shell(\/|$)/.test(pathname) ||

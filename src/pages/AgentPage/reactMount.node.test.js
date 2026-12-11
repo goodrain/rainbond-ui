@@ -47,8 +47,8 @@ test('real React 16 mount reaches ready while React owns the reserved context pr
     let instance;
     await act(async () => {
       ReactDOM.render(React.createElement(sandbox.module.exports, {
-        currentUser: { user_id: 'u', enterprise_id: 'e' }, match: { params: { regionName: 'r' } },
-        location: { search: '' }, dispatch() {}, ref: value => { instance = value; },
+        currentUser: { user_id: 'u', enterprise_id: 'e' }, match: { params: { teamName: 't', regionName: 'r' } },
+        location: { pathname: '/team/t/region/r/agent', search: '' }, dispatch() {}, ref: value => { instance = value; },
       }), dom.window.document.getElementById('root'));
       await new Promise(resolve => setImmediate(resolve));
     });

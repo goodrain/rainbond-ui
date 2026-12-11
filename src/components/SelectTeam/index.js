@@ -34,6 +34,18 @@ export default class SelectTeam extends PureComponent {
     this.loadUserTeams('');
   }
 
+  componentDidUpdate(prevProps) {
+    const prevEnterpriseId =
+      (prevProps.currentEnterprise && prevProps.currentEnterprise.enterprise_id) ||
+      (prevProps.currentUser && prevProps.currentUser.enterprise_id);
+    const nextEnterpriseId =
+      (this.props.currentEnterprise && this.props.currentEnterprise.enterprise_id) ||
+      (this.props.currentUser && this.props.currentUser.enterprise_id);
+    if (nextEnterpriseId && nextEnterpriseId !== prevEnterpriseId) {
+      this.loadUserTeams();
+    }
+  }
+
   componentWillUnmount() {
     this._isMounted = false;
   }
@@ -283,6 +295,11 @@ export default class SelectTeam extends PureComponent {
         <Dropdown
           overlay={dropdown}
           visible={showCreateTeam ? false : visible}
+          onVisibleChange={nextVisible => {
+            if (!showCreateTeam) {
+              this.setState({ visible: nextVisible });
+            }
+          }}
           trigger={['click', 'hover']}
           placement="bottomLeft"
         >

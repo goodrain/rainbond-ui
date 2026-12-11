@@ -264,18 +264,24 @@ class GlobalHeader extends PureComponent {
    * 检查是否在团队视图
    */
   checkIsTeamView = () => {
-    const currentTeam = globalUtil.getCurrTeamName();
-    const currentRegion = globalUtil.getCurrRegionName();
+    const currentTeam = this.props.teamName || globalUtil.getCurrTeamName();
+    const currentRegion = this.props.regionName || globalUtil.getCurrRegionName();
     return currentTeam !== '' && currentRegion !== '';
   };
+
+  isAgentPathname = (pathname = '') =>
+    /^\/agent(\/|$)/.test(pathname) ||
+    /^\/team\/[^/]+\/region\/[^/]+\/agent(\/|$)/.test(pathname);
 
   /**
    * 获取当前激活的视图索引
    */
   getActiveViewIndex = () => {
-    const route = getAgentRouteSignature();
+    const route = getAgentRouteSignature(
+      this.props.pathname ? { pathname: this.props.pathname } : undefined
+    );
     const pathname = route.split('?')[0] || '/';
-    if (/^\/agent(\/|$)/.test(pathname)) return -1;
+    if (this.isAgentPathname(pathname)) return -1;
     if (pathname.includes('/team/')) return 0;
     if (pathname.includes('/explore/')) return 1;
     if (pathname.includes('/enterprise/')) return 2;
@@ -1063,6 +1069,29 @@ class GlobalHeader extends PureComponent {
     return target;
   };
 
+  findFirstTeamInRegion = (regionName) => {
+    if (!regionName) {
+      return '';
+    }
+    const teams = (this.props.currentUser && this.props.currentUser.teams) || [];
+    for (let i = 0; i < teams.length; i += 1) {
+      const team = teams[i];
+      if (!team) continue;
+      const regions = team.region_list || team.region || [];
+      const list = Array.isArray(regions) ? regions : [regions];
+      const hasRegion = list.some(
+        item =>
+          (typeof item === 'string'
+            ? item
+            : item && (item.team_region_name || item.region_name)) === regionName
+      );
+      if (hasRegion) {
+        return team.team_name || team.tenant_name || '';
+      }
+    }
+    return '';
+  };
+
   navigateToAgentPage = () => {
     const rawRoute = getAgentRouteSignature();
     const [pathname, search = ''] = rawRoute.split('?');
@@ -1095,6 +1124,7 @@ class GlobalHeader extends PureComponent {
         this.resolveClusterRegionName(rawRegionOrCluster) ||
         cookie.get('region_name') ||
         this.getFallbackPluginRegionName();
+      teamName = this.findFirstTeamInRegion(regionName);
     } else if (/^\/team\/([^/]+)\/region\/([^/]+)(\/|$)/.test(pathname)) {
       const teamMatch = pathname.match(/^\/team\/([^/]+)\/region\/([^/]+)/);
       teamName = (teamMatch && decodeURIComponent(teamMatch[1])) || globalUtil.getCurrTeamName();
@@ -1145,6 +1175,7 @@ class GlobalHeader extends PureComponent {
         globalUtil.getCurrRegionName() ||
         cookie.get('region_name') ||
         this.getFallbackPluginRegionName();
+      teamName = this.findFirstTeamInRegion(regionName);
     }
 
     this.props.dispatch({ type: 'agent/hide' });
@@ -1218,15 +1249,24 @@ class GlobalHeader extends PureComponent {
   resolveWorkspaceTarget = () => {
     const { currentUser } = this.props;
     const teams = Array.isArray(currentUser?.teams) ? currentUser.teams : [];
-    const route = getAgentRouteSignature();
+    const route = getAgentRouteSignature(
+      this.props.pathname ? { pathname: this.props.pathname } : undefined
+    );
     const [pathname, search = ''] = route.split('?');
     const routeQuery = new URLSearchParams(search);
+    const teamRouteMatch = pathname.match(/^\/team\/([^/]+)\/region\/([^/]+)(\/|$)/);
+    if (teamRouteMatch) {
+      return {
+        teamName: decodeURIComponent(teamRouteMatch[1]),
+        regionName: decodeURIComponent(teamRouteMatch[2])
+      };
+    }
     const agentMatch = pathname.match(/^\/agent(?:\/([^/?#]+))?/);
     const agentRegionName = agentMatch && agentMatch[1] ? decodeURIComponent(agentMatch[1]) : '';
     const agentTeamName = agentMatch ? routeQuery.get('teamName') || '' : '';
 
-    const currTeam = globalUtil.getCurrTeamName();
-    const currRegion = globalUtil.getCurrRegionName();
+    const currTeam = this.props.teamName || globalUtil.getCurrTeamName();
+    const currRegion = this.props.regionName || globalUtil.getCurrRegionName();
     if (currTeam && currRegion) {
       return { teamName: currTeam, regionName: currRegion };
     }
@@ -1317,9 +1357,11 @@ class GlobalHeader extends PureComponent {
     const { sliderStyle } = this.state;
     const { currentUser } = this.props;
     // 直接基于 URL 判断当前视图（支持 hash 路由）
-    const route = getAgentRouteSignature();
+    const route = getAgentRouteSignature(
+      this.props.pathname ? { pathname: this.props.pathname } : undefined
+    );
     const pathname = route.split('?')[0] || '/';
-    const isAgent = /^\/agent(\/|$)/.test(pathname);
+    const isAgent = this.isAgentPathname(pathname);
     const isExplore = !isAgent && pathname.includes('/explore/');
     const isTeam = !isAgent && pathname.includes('/team/');
     const isPlatform = !isAgent && pathname.includes('/enterprise/');
@@ -1503,7 +1545,9 @@ class GlobalHeader extends PureComponent {
     const showAgentLauncher =
       isRainbondInfoAgentEnabled(rainbondInfo) &&
       !agentVisible &&
-      !isAgentRouteHidden();
+      !isAgentRouteHidden(
+        this.props.pathname ? { pathname: this.props.pathname } : undefined
+      );
     const showAgentEnterpriseBadge = !!(
       agentAccess &&
       (

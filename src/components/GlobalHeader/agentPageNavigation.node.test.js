@@ -93,13 +93,13 @@ function header({
   return { instance, actions };
 }
 
-test('installed admin and enterprise-user entry navigates to full page without config or sidebar', () => {
+test('installed admin and enterprise-user entry navigates to team agent route without config or sidebar', () => {
   for (const method of ['continueAgentOpenForAdmin', 'continueAgentOpenForEnterpriseUser']) {
     const { instance, actions } = header();
     instance[method]();
     const navigation = actions.find(action => action.type === 'navigate');
-    assert.match(navigation.path, /^\/agent\/r\?/);
-    assert.match(navigation.path, /teamName=t/);
+    assert.match(navigation.path, /^\/team\/t\/region\/r\/agent\?/);
+    assert.ok(!navigation.path.includes('teamName='));
     assert.match(navigation.path, /appId=42/);
     assert.ok(!navigation.path.includes('secret'));
     assert.ok(!actions.some(action => action.type === 'agent/show'));
@@ -173,13 +173,38 @@ test('cluster and platform routes pass regionName without leaking stale teamName
   }
 });
 
+test('enterprise cluster entry jumps directly to first matching team in TeamLayout when cached', () => {
+  const { instance, actions } = header({
+    hash: '#/enterprise/e/clusters/ClustersMGT/1',
+    enterpriseClusters: [{ region_id: 1, region_name: 'cluster-alpha' }],
+    currentUser: {
+      is_enterprise_admin: true,
+      enterprise_id: 'e',
+      teams: [
+        { team_name: 'other-team', region: [{ team_region_name: 'cluster-beta' }] },
+        { team_name: 'alpha-first', region: [{ team_region_name: 'cluster-alpha' }] },
+        { team_name: 'alpha-second', region: [{ team_region_name: 'cluster-alpha' }] }
+      ]
+    }
+  });
+  instance.navigateToAgentPage();
+  const navigation = actions.find(action => action.type === 'navigate');
+  const [path, qs] = navigation.path.split('?');
+  const params = new URLSearchParams(qs);
+  assert.equal(path, '/team/alpha-first/region/cluster-alpha/agent');
+  assert.equal(params.get('teamName'), null);
+  assert.equal(params.get('appId'), null);
+});
+
 test('workspace, application, component, and explore entry routes pass exact context parameters', () => {
   // 1. Workspace home
   {
     const { instance, actions } = header({ hash: '#/team/team-a/region/reg-a/index' });
     instance.navigateToAgentPage();
-    const params = new URLSearchParams(actions.find(a => a.type === 'navigate').path.split('?')[1]);
-    assert.equal(params.get('teamName'), 'team-a');
+    const [path, qs] = actions.find(a => a.type === 'navigate').path.split('?');
+    const params = new URLSearchParams(qs);
+    assert.equal(path, '/team/team-a/region/reg-a/agent');
+    assert.equal(params.get('teamName'), null);
     assert.equal(params.get('appId'), null);
     assert.equal(params.get('componentId'), null);
     assert.equal(params.get('componentName'), null);
@@ -191,8 +216,10 @@ test('workspace, application, component, and explore entry routes pass exact con
       appDetail: { service: { service_id: 'stale-svc', service_alias: 'stale', service_cname: '旧组件' } }
     });
     instance.navigateToAgentPage();
-    const params = new URLSearchParams(actions.find(a => a.type === 'navigate').path.split('?')[1]);
-    assert.equal(params.get('teamName'), 'team-a');
+    const [path, qs] = actions.find(a => a.type === 'navigate').path.split('?');
+    const params = new URLSearchParams(qs);
+    assert.equal(path, '/team/team-a/region/reg-a/agent');
+    assert.equal(params.get('teamName'), null);
     assert.equal(params.get('appId'), '101');
     assert.equal(params.get('componentId'), null);
     assert.equal(params.get('componentName'), null);
@@ -204,8 +231,10 @@ test('workspace, application, component, and explore entry routes pass exact con
       appDetail: { service: { service_id: 'svc-runtime-id', service_alias: 'api-alias', service_cname: '订单服务' } }
     });
     instance.navigateToAgentPage();
-    const params = new URLSearchParams(actions.find(a => a.type === 'navigate').path.split('?')[1]);
-    assert.equal(params.get('teamName'), 'team-a');
+    const [path, qs] = actions.find(a => a.type === 'navigate').path.split('?');
+    const params = new URLSearchParams(qs);
+    assert.equal(path, '/team/team-a/region/reg-a/agent');
+    assert.equal(params.get('teamName'), null);
     assert.equal(params.get('appId'), '101');
     assert.equal(params.get('componentId'), 'svc-runtime-id');
     assert.equal(params.get('componentName'), '订单服务');
@@ -217,13 +246,15 @@ test('workspace, application, component, and explore entry routes pass exact con
       appDetail: null
     });
     instance.navigateToAgentPage();
-    const params = new URLSearchParams(actions.find(a => a.type === 'navigate').path.split('?')[1]);
-    assert.equal(params.get('teamName'), 'team-a');
+    const [path, qs] = actions.find(a => a.type === 'navigate').path.split('?');
+    const params = new URLSearchParams(qs);
+    assert.equal(path, '/team/team-a/region/reg-a/agent');
+    assert.equal(params.get('teamName'), null);
     assert.equal(params.get('appId'), null);
     assert.equal(params.get('componentId'), 'worker-alias');
     assert.equal(params.get('componentName'), null);
   }
-  // 5. Explore view passes only regionName
+  // 5. Explore view passes only regionName when no team matches the region
   {
     const { instance, actions } = header({
       hash: '#/explore/e/index?teamName=ignored-team',
@@ -238,40 +269,45 @@ test('workspace, application, component, and explore entry routes pass exact con
   }
 });
 
-test('view switcher clears active highlight on /agent routes and still navigates back to console views', async () => {
-  const { instance, actions } = header({
-    hash: '#/agent/reg-1?teamName=team-2&returnTo=%2Fteam%2Fteam-2%2Fregion%2Freg-1%2Findex',
-    currentUser: {
-      is_enterprise_admin: true,
-      enterprise_id: 'e',
-      teams: [
-        { team_name: 'team-1', region: [{ team_region_name: 'reg-1' }] },
-        { team_name: 'team-2', region: [{ team_region_name: 'reg-1' }] }
-      ]
+test('view switcher clears active highlight on both legacy /agent and TeamLayout /team/:t/region/:r/agent routes', async () => {
+  for (const hash of [
+    '#/agent/reg-1?teamName=team-2&returnTo=%2Fteam%2Fteam-2%2Fregion%2Freg-1%2Findex',
+    '#/team/team-2/region/reg-1/agent?returnTo=%2Fteam%2Fteam-2%2Fregion%2Freg-1%2Findex'
+  ]) {
+    const { instance, actions } = header({
+      hash,
+      currentUser: {
+        is_enterprise_admin: true,
+        enterprise_id: 'e',
+        teams: [
+          { team_name: 'team-1', region: [{ team_region_name: 'reg-1' }] },
+          { team_name: 'team-2', region: [{ team_region_name: 'reg-1' }] }
+        ]
+      }
+    });
+    assert.equal(instance.getActiveViewIndex(), -1);
+    instance.state.sliderStyle = { left: 100, width: 80 };
+    instance.updateSliderPosition();
+    await new Promise(resolve => setTimeout(resolve, 120));
+    assert.equal(instance.state.sliderStyle.width, 0);
+
+    const tree = instance.renderViewSwitcher();
+    const inner = tree.props.children;
+    const items = inner.props.children.slice(0, 3);
+    for (const item of items) {
+      assert.ok(!String(item.props.className).includes('active'));
     }
-  });
-  assert.equal(instance.getActiveViewIndex(), -1);
-  instance.state.sliderStyle = { left: 100, width: 80 };
-  instance.updateSliderPosition();
-  await new Promise(resolve => setTimeout(resolve, 120));
-  assert.equal(instance.state.sliderStyle.width, 0);
 
-  const tree = instance.renderViewSwitcher();
-  const inner = tree.props.children;
-  const items = inner.props.children.slice(0, 3);
-  for (const item of items) {
-    assert.ok(!String(item.props.className).includes('active'));
+    instance.handleSwitchToWorkspace();
+    instance.handleSwitchToExplore();
+    instance.handleSwitchToPlatform();
+    assert.deepEqual(
+      actions.filter(a => a.type === 'navigate').map(a => a.path),
+      [
+        '/team/team-2/region/reg-1/index',
+        '/explore/e/index?teamName=team-2',
+        '/enterprise/e/index'
+      ]
+    );
   }
-
-  instance.handleSwitchToWorkspace();
-  instance.handleSwitchToExplore();
-  instance.handleSwitchToPlatform();
-  assert.deepEqual(
-    actions.filter(a => a.type === 'navigate').map(a => a.path),
-    [
-      '/team/team-2/region/reg-1/index',
-      '/explore/e/index?teamName=team-2',
-      '/enterprise/e/index'
-    ]
-  );
 });

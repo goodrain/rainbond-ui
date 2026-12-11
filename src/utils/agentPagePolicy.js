@@ -18,6 +18,9 @@ function selectAgentPlugin(plugins) {
 
 function safeAgentReturnPath(path) {
   const value = String(path || '').split('?')[0].split('#')[0];
+  if (/^\/team\/[^/]+\/region\/[^/]+\/agent(\/|$)/.test(value)) {
+    return '/redirect';
+  }
   return /^\/(team|enterprise|explore|account)\/[\w\-/]+$/.test(value) ? value : '/redirect';
 }
 
@@ -30,12 +33,17 @@ function buildAgentPagePath({
   returnTo
 } = {}) {
   const params = new URLSearchParams();
-  if (teamName) params.set('teamName', teamName);
+  const useTeamRoute = !!(teamName && regionName);
+  if (!useTeamRoute && teamName) params.set('teamName', teamName);
   if (appId) params.set('appId', appId);
   if (componentId) params.set('componentId', componentId);
   if (componentName) params.set('componentName', componentName);
   if (returnTo) params.set('returnTo', safeAgentReturnPath(returnTo));
-  const path = regionName ? `/agent/${encodeURIComponent(regionName)}` : '/agent';
+  const path = useTeamRoute
+    ? `/team/${encodeURIComponent(teamName)}/region/${encodeURIComponent(regionName)}/agent`
+    : regionName
+    ? `/agent/${encodeURIComponent(regionName)}`
+    : '/agent';
   const query = params.toString();
   return query ? `${path}?${query}` : path;
 }

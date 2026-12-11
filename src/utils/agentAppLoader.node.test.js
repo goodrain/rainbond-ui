@@ -17,11 +17,12 @@ test('bridge strips user secrets and return navigation cannot leave the applicat
   const user = publicAgentUser({ user_id: 7, nick_name: 'Demo', token: 'secret', password: 'secret', enterprise_id: 'e' });
   assert.equal(user.token, undefined);
   assert.equal(user.password, undefined);
-  for (const target of ['https://example.com', '//example.com', '/\\example.com', '/agent/rainbond', '/team/../user']) {
+  for (const target of ['https://example.com', '//example.com', '/\\example.com', '/agent/rainbond', '/team/team-a/region/cluster-a/agent', '/team/../user']) {
     assert.equal(safeAgentReturnPath(target), '/redirect');
   }
   const path = buildAgentPagePath({ regionName: 'cluster-a', teamName: 'team-a', returnTo: '/team/team-a/region/cluster-a/index?token=secret' });
-  assert.match(path, /^\/agent\/cluster-a\?/);
+  assert.match(path, /^\/team\/team-a\/region\/cluster-a\/agent\?/);
+  assert.ok(!path.includes('teamName='));
   assert.ok(!path.includes('secret'));
   assert.ok(!path.includes('token'));
 
@@ -33,8 +34,9 @@ test('bridge strips user secrets and return navigation cannot leave the applicat
     componentName: '订单服务',
     returnTo: '/team/team-a/region/cluster-a/apps/42/overview'
   });
+  assert.equal(componentPath.split('?')[0], '/team/team-a/region/cluster-a/agent');
   const componentQuery = new URLSearchParams(componentPath.split('?')[1]);
-  assert.equal(componentQuery.get('teamName'), 'team-a');
+  assert.equal(componentQuery.get('teamName'), null);
   assert.equal(componentQuery.get('appId'), '42');
   assert.equal(componentQuery.get('componentId'), 'svc-1');
   assert.equal(componentQuery.get('componentName'), '订单服务');

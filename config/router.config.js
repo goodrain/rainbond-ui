@@ -336,6 +336,12 @@ export default [
         // Routes: ['./src/layouts/TeamPermissions.js'],
         routes: [
           {
+            path: '/team/:teamName/region/:regionName/agent',
+            component: './AgentPage',
+            name: 'AgentPage',
+            authority: ['admin', 'user']
+          },
+          {
             path: '/team/:teamName/region/:regionName/recycle-bin',
             component: './ComponentRecycle',
             name: 'componentRecycle',

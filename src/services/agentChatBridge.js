@@ -322,6 +322,50 @@ export function createAgentChatBridge({
     getViewPreferences: () => request('GET', '/view-preferences'),
     saveViewPreferences: (value) =>
       request('PUT', '/view-preferences', value, value.preferences),
+    listImBots: () => request('GET', '/im/bots'),
+    startImBotOnboarding: ({ provider, displayName } = {}) =>
+      request('POST', '/im/bots/onboarding', undefined, {
+        provider,
+        ...(displayName ? { display_name: displayName } : {})
+      }),
+    pollImBotOnboarding: ({ attemptId }) =>
+      request('GET', `/im/bots/onboarding/${encodeURIComponent(attemptId)}`),
+    cancelImBotOnboarding: ({ attemptId }) =>
+      request('DELETE', `/im/bots/onboarding/${encodeURIComponent(attemptId)}`),
+    createImBotManual: ({ provider, displayName, credentials } = {}) =>
+      request('POST', '/im/bots/manual', undefined, {
+        provider,
+        ...(displayName ? { display_name: displayName } : {}),
+        credentials
+      }),
+    updateImBot: ({ botId, patch }) =>
+      request('PATCH', `/im/bots/${encodeURIComponent(botId)}`, undefined, patch),
+    claimImBotOwner: ({ botId, claimId, externalUserId }) =>
+      request(
+        'POST',
+        `/im/bots/${encodeURIComponent(botId)}/claim-owner`,
+        undefined,
+        {
+          ...(claimId ? { claim_id: claimId } : {}),
+          ...(externalUserId ? { external_user_id: externalUserId } : {})
+        }
+      ),
+    testImBot: ({ botId }) =>
+      request('POST', `/im/bots/${encodeURIComponent(botId)}/test`, undefined, {}),
+    deleteImBot: ({ botId }) =>
+      request('DELETE', `/im/bots/${encodeURIComponent(botId)}`),
+    listImBotGroups: ({ botId }) =>
+      request('GET', `/im/bots/${encodeURIComponent(botId)}/groups`),
+    updateImBotGroup: ({ botId, groupId, patch }) =>
+      request(
+        'PATCH',
+        `/im/bots/${encodeURIComponent(botId)}/groups/${encodeURIComponent(
+          groupId
+        )}`,
+        undefined,
+        patch
+      ),
+    listImSessions: () => request('GET', '/im/sessions'),
     selectResource(value) {
       check();
       if (onSelect) onSelect(value);

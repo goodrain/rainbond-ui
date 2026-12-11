@@ -43,6 +43,7 @@ import PluginUtil from '../utils/pulginUtils';
 import handleAPIError, { notifyAPIWarning } from '../utils/error';
 import * as customerServiceFloatVisibility from './customerServiceFloatVisibility';
 import * as teamMenuEnterprise from './teamMenuEnterprise';
+import { buildAgentPagePath } from '../utils/agentPagePolicy';
 
 const {
   getFallbackRoute,
@@ -360,7 +361,10 @@ class TeamLayout extends PureComponent {
   fetchGroup = callback => {
     const { dispatch } = this.props;
     const { teamName, regionName } = this.props.match.params;
+    const seq = (this.fetchGroupSeq || 0) + 1;
+    this.fetchGroupSeq = seq;
     const isCurrentRoute = () => !this._isUnmounted &&
+      this.fetchGroupSeq === seq &&
       this.props.match.params.teamName === teamName && this.props.match.params.regionName === regionName;
     dispatch({
       type: 'user/fetchCurrent',
@@ -733,9 +737,11 @@ class TeamLayout extends PureComponent {
     });
     this.fetchTeamApps();
     if (!resolvedTeam) this.fetchGroup();
+    const resolvedRegion = userUtil.hasTeamAndRegion(currentUser, teamName, regionName);
     this.setState({
       currentEnterprise: this.state.currentEnterprise || currentEnterprise || (enterpriseList && enterpriseList[0]) || null,
       currentTeam: team,
+      ...(resolvedRegion ? { currentRegion: resolvedRegion } : {}),
       ready: true,
       GroupShow: true
     });
@@ -865,6 +871,30 @@ class TeamLayout extends PureComponent {
     return 'team';
   }
   isAppOverviewPath = (pathname = '') => /\/apps\/[^/]+\/overview\/?$/.test(pathname);
+  isAgentPath = (pathname = '') => /^\/team\/[^/]+\/region\/[^/]+\/agent(\/|$)/.test(pathname || '');
+
+  handleTeamChange = item => {
+    const { eid } = this.state;
+    const { teamName, regionName } = (this.props.match && this.props.match.params) || {};
+    if (item && item.teamName && item.regionName) {
+      cookie.set('team_name', item.teamName);
+      cookie.set('region_name', item.regionName);
+      if (item.teamName !== teamName || item.regionName !== regionName) {
+        setTimeout(() => {
+          if (!this._isUnmounted) {
+            this.fetchPipePipeline(eid);
+          }
+        }, 10);
+        return;
+      }
+    }
+    setTimeout(() => {
+      if (!this._isUnmounted) {
+        this.fetchPipePipeline(eid);
+      }
+    }, 10);
+    this.fetchGroup();
+  };
 
   getInitialTeamGroupsScope = () => {
     const teamIdentity = this.getTeamOverviewIdentity();
@@ -1209,10 +1239,33 @@ class TeamLayout extends PureComponent {
     }
     // else 分支的 setState 也移除，避免在 render 中更新状态
 
-    const mode =
-      groupDetail && groupDetail.app_type === 'helm'
-        ? 'helm'
-        : this.getMode(appID || componentID);
+    const isAgentRoute = this.isAgentPath(pathname);
+    const matchedUserTeam = userUtil.getTeamByTeamName(currentUser, teamName);
+    const resolvedCurrentTeam =
+      currentTeam && currentTeam.team_name === teamName
+        ? currentTeam
+        : matchedUserTeam || {
+            ...(currentTeam || {}),
+            team_name: teamName,
+            team_alias: teamName
+          };
+    const matchedUserRegion = userUtil.hasTeamAndRegion(currentUser, teamName, regionName);
+    const resolvedCurrentRegion =
+      currentRegion && currentRegion.team_region_name === regionName
+        ? currentRegion
+        : matchedUserRegion || {
+            ...(currentRegion || {}),
+            team_region_name: regionName,
+            team_region_alias: regionName
+          };
+    const agentReturnTo = isAgentRoute
+      ? new URLSearchParams((location && location.search) || '').get('returnTo') || ''
+      : '';
+    const mode = isAgentRoute
+      ? 'team'
+      : groupDetail && groupDetail.app_type === 'helm'
+      ? 'helm'
+      : this.getMode(appID || componentID);
     const customHeader = () => {
       if (mode == 'team') {
         return (
@@ -1220,11 +1273,21 @@ class TeamLayout extends PureComponent {
             nobleIcon={BillingFunction && nobleIcon}
             teamName={teamName}
             currentEnterprise={currentEnterprise}
-            currentTeam={currentTeam}
-            currentRegion={currentRegion}
+            currentTeam={resolvedCurrentTeam}
+            currentRegion={resolvedCurrentRegion}
             regionName={regionName}
             upDataHeader={upDataHeader}
-            changeTeam={() => { setTimeout(() => { this.fetchPipePipeline(eid) }, 10); this.fetchGroup() }}
+            changeTeam={this.handleTeamChange}
+            getTeamLink={
+              isAgentRoute
+                ? item =>
+                    buildAgentPagePath({
+                      regionName: item.regionName,
+                      teamName: item.teamName,
+                      returnTo: agentReturnTo
+                    })
+                : undefined
+            }
           />
         );
       }
@@ -1237,15 +1300,15 @@ class TeamLayout extends PureComponent {
             initialGroupsScope={this.getInitialTeamGroupsScope()}
             teamName={teamName}
             currentEnterprise={currentEnterprise}
-            currentTeam={currentTeam}
-            currentRegion={currentRegion}
+            currentTeam={resolvedCurrentTeam}
+            currentRegion={resolvedCurrentRegion}
             regionName={regionName}
             appID={appID}
             nobleIcon={BillingFunction && nobleIcon}
             currentComponent={currentComponent}
             componentID={componentID}
             upDataHeader={upDataHeader}
-            changeTeam={() => { setTimeout(() => { this.fetchPipePipeline(eid) }, 10); this.fetchGroup() }}
+            changeTeam={this.handleTeamChange}
           />
         );
       }
@@ -1333,7 +1396,10 @@ class TeamLayout extends PureComponent {
         }
 
         return (
-          <div style={{ height: '100%' }}>
+          <div
+            key={isAgentRoute ? `agent-${regionName}` : `${teamName}-${regionName}`}
+            style={{ height: '100%' }}
+          >
             <Authorized
               logined
               authority={['admin', 'user']}
@@ -1343,10 +1409,13 @@ class TeamLayout extends PureComponent {
             </Authorized>
           </div>
         );
-      };      
-      const isApp = showMenu ? (mode == 'team' ? true : !componentID) : false
+      };
+      const isApp = showMenu ? (mode == 'team' ? true : !componentID) : false;
+      const effectiveShowMenu = isAgentRoute ? false : isApp;
+      const effectiveShowFooter = isAgentRoute ? false : showFooter;
+      const activeRouteKey = `${pathname || ''}${(location && location.search) || ''}`;
       return (
-          <Layout key={overflow}>
+          <Layout>
             <GlobalHeader
               eid={currentEnterprise?.enterprise_id}
               logo={fetchLogo}
@@ -1359,6 +1428,10 @@ class TeamLayout extends PureComponent {
               collapsed={collapsed}
               onCollapse={this.handleMenuCollapse}
               isMobile={this.state.isMobile}
+              teamName={teamName}
+              regionName={regionName}
+              pathname={pathname}
+              activeRouteKey={activeRouteKey}
               customHeader={teamView && customHeader}
             />
 
@@ -1381,11 +1454,21 @@ class TeamLayout extends PureComponent {
                   onCollapse={this.handleMenuCollapse}
                   menuData={menuData}
                   pathname={appID && pathname && pathname.startsWith(`/team/${teamName}/region/${regionName}/apps/${appID}/delivery/`) ? `/team/${teamName}/region/${regionName}/apps/${appID}/delivery` : pathname}
-                  showMenu={isApp}
+                  showMenu={effectiveShowMenu}
                 />
               )}
-              <div style={{ width: componentID ? '100%' : collapsed ? 'calc( 100% - 56px)' : 'calc( 100% - 200px)', }}>
-                {this.state.GroupShow ?
+              <div style={{ width: !effectiveShowMenu || componentID ? '100%' : collapsed ? 'calc( 100% - 56px)' : 'calc( 100% - 200px)' }}>
+                {isAgentRoute ? (
+                  <Content
+                    style={{
+                      height: 'calc(100vh - 56px)',
+                      overflow: 'hidden',
+                      width: '100%'
+                    }}
+                  >
+                    {renderContent()}
+                  </Content>
+                ) : this.state.GroupShow ?
                   <TransitionGroup
                     style={{
                       position: 'relative',
@@ -1409,7 +1492,7 @@ class TeamLayout extends PureComponent {
                         <div
                         >
                           {renderContent()}
-                          {showFooter && <CustomFooter />}
+                          {effectiveShowFooter && <CustomFooter />}
                         </div>
                       </Content>
                     </CSSTransition>
@@ -1425,11 +1508,11 @@ class TeamLayout extends PureComponent {
                     >
                       <div
                         style={{
-                          margin: !isApp ? '0px' : '24px 24px 0'
+                          margin: !effectiveShowMenu ? '0px' : '24px 24px 0'
                         }}
                       >
                         {renderContent()}
-                        {showFooter && <CustomFooter />}
+                        {effectiveShowFooter && <CustomFooter />}
                       </div>
                     </Content>
                   )
@@ -1443,7 +1526,7 @@ class TeamLayout extends PureComponent {
     return (
       <Fragment>
         <DocumentTitle title={SiteTitle}>
-          <ContainerQuery key={teamName + regionName} query={query}>
+          <ContainerQuery query={query}>
             {params => (
               <Context.Provider value={this.getContext()}>
                 <div className={classNames(params)}>{layout()}</div>

@@ -62,7 +62,8 @@ function harness(overrides = {}) {
   };
   vm.runInNewContext(code, sandbox);
   const props = { currentUser: { user_id: 1, enterprise_id: 'e', nick_name: 'User', token: 'secret' },
-    match: { params: { regionName: 'a' } }, location: { search: '?teamName=t&returnTo=%2Fteam%2Ft%2Fregion%2Fa%2Findex' },
+    match: { params: { teamName: 't', regionName: 'a' } },
+    location: { pathname: '/team/t/region/a/agent', search: '?returnTo=%2Fteam%2Ft%2Fregion%2Fa%2Findex' },
     dispatch: value => { calls.dispatches.push(value); },
     ...propOverrides,
   };
@@ -118,7 +119,7 @@ test('late import from an old region cannot replace the new region application',
   }) });
   const pending = page.load();
   await tick();
-  page.props = { ...page.props, match: { params: { regionName: 'b' } } };
+  page.props = { ...page.props, match: { params: { teamName: 't', regionName: 'b' } } };
   await page.load();
   old.resolve({ mount() { staleMounts++; } });
   await pending;
@@ -157,18 +158,35 @@ test('invalid mount cleans its container and a retry can load an upgraded module
   assert.ok(reload > 0);
 });
 
-test('context refresh stays inside the existing root and logout does not leak user data or draft', async () => {
+test('context refresh stays inside the existing root, skips redundant updates, and logout does not leak user data or draft', async () => {
   const { page, calls } = harness();
   await page.load();
+  // Embedded mode renders <main> directly without GlobalHeader
+  const tree = page.render();
+  assert.equal(tree.type, 'main');
+  assert.equal(tree.props.style.height, '100%');
+
+  // Unrelated Redux prop change must not trigger instance.update
+  const unchangedPrev = page.props;
+  page.props = { ...page.props, enterprise: { enterprise_id: 'e', name: 'Renamed' } };
+  page.componentDidUpdate(unchangedPrev);
+  assert.equal(calls.updates.length, 0);
+
+  // Switching teamName inside same region updates plugin in-place without remounting
   const previous = page.props;
-  page.props = { ...page.props, location: { search: '?teamName=other' } };
+  page.props = {
+    ...page.props,
+    match: { params: { teamName: 'other', regionName: 'a' } },
+    location: { pathname: '/team/other/region/a/agent', search: '' }
+  };
   page.componentDidUpdate(previous);
+  assert.equal(calls.updates.length, 1);
   assert.equal(calls.updates[0].context.teamName, 'other');
   assert.equal(calls.cookies.team_name, 'other');
   assert.equal(calls.cookies.region_name, 'a');
   assert.equal(calls.mounts, 1);
   const beforeLogout = page.props;
-  page.props = { ...page.props, currentUser: null };
+  page.props = { ...page.props, currentUser: null, enterprise: null };
   page.componentDidUpdate(beforeLogout);
   await tick();
   assert.equal(page.initialDraft, '');
@@ -177,9 +195,8 @@ test('context refresh stays inside the existing root and logout does not leak us
   assert.equal(page.buildContext().user.token, undefined);
 });
 
-test('cluster entry without teamName resolves first workspace, syncs URL & cookies, and handles empty cluster teams', async () => {
-  // 1. Resolves from currentUser.teams when present
-  let mountedContext;
+test('legacy /agent/:regionName redirects into TeamLayout and handles empty cluster teams', async () => {
+  // 1. Resolves from currentUser.teams when present and redirects into TeamLayout
   const fromUserTeams = harness({
     props: {
       currentUser: {
@@ -191,39 +208,31 @@ test('cluster entry without teamName resolves first workspace, syncs URL & cooki
         ]
       },
       match: { params: { regionName: 'a' } },
-      location: { search: '?returnTo=%2Fenterprise%2Fe%2Fclusters' }
-    },
-    loadAgentApp: async () => ({
-      mount(_node, options) {
-        mountedContext = options.context;
-        return { update() {}, unmount() {} };
-      }
-    })
+      location: { pathname: '/agent/a', search: '?returnTo=%2Fenterprise%2Fe%2Fclusters' }
+    }
   });
   await fromUserTeams.page.load();
-  assert.equal(fromUserTeams.page.state.status, 'ready');
-  assert.equal(mountedContext.teamName, 'target-team');
+  assert.equal(fromUserTeams.calls.mounts, 0);
   assert.equal(fromUserTeams.calls.cookies.team_name, 'target-team');
   assert.equal(fromUserTeams.calls.cookies.region_name, 'a');
   const replaceAction = fromUserTeams.calls.dispatches.find(d => d.type === 'replace');
-  assert.match(replaceAction.path, /^\/agent\/a\?/);
-  assert.match(replaceAction.path, /teamName=target-team/);
+  assert.equal(replaceAction.path, '/team/target-team/region/a/agent?returnTo=%2Fenterprise%2Fe%2Fclusters');
 
-  // 2. Falls back to fetchMyTeams when currentUser.teams is empty
+  // 2. Falls back to fetchMyTeams when currentUser.teams is empty and redirects into TeamLayout
   const fromApi = harness({
     props: {
       currentUser: { user_id: 1, enterprise_id: 'e', teams: [] },
       match: { params: { regionName: 'a' } },
-      location: { search: '' }
+      location: { pathname: '/agent/a', search: '' }
     },
     fetchMyTeams: async () => ({
       list: [{ team_name: 'api-team', region_list: ['a'] }]
     })
   });
   await fromApi.page.load();
-  assert.equal(fromApi.page.state.status, 'ready');
+  assert.equal(fromApi.calls.mounts, 0);
   assert.equal(fromApi.calls.cookies.team_name, 'api-team');
-  assert.ok(fromApi.calls.dispatches.some(d => d.type === 'replace' && /teamName=api-team/.test(d.path)));
+  assert.ok(fromApi.calls.dispatches.some(d => d.type === 'replace' && d.path === '/team/api-team/region/a/agent'));
 
   // 3. Shows noTeam state when cluster has zero workspaces for user
   const emptyCluster = harness({
@@ -234,7 +243,7 @@ test('cluster entry without teamName resolves first workspace, syncs URL & cooki
         teams: [{ team_name: 'other-team', region: [{ team_region_name: 'b' }] }]
       },
       match: { params: { regionName: 'a' } },
-      location: { search: '' }
+      location: { pathname: '/agent/a', search: '' }
     }
   });
   await emptyCluster.page.load();
@@ -243,14 +252,18 @@ test('cluster entry without teamName resolves first workspace, syncs URL & cooki
   const teamHeader = emptyCluster.page.renderTeamHeader();
   assert.equal(
     teamHeader.props.getTeamLink({ teamName: 'other-team', regionName: 'b' }),
-    '/agent/b?teamName=other-team'
+    '/team/other-team/region/b/agent'
   );
 });
 
-test('buildContext and onSelect pass componentId/componentName and omit sessionId', async () => {
+test('buildContext and onSelect preserve TeamLayout route, ignore stale team callbacks, and skip no-op replace', async () => {
   const { page, calls } = harness({
     props: {
-      location: { search: '?teamName=t&appId=8&componentId=svc-1&componentName=API%E6%9C%8D%E5%8A%A1&sessionId=legacy&returnTo=%2Fteam%2Ft%2Fregion%2Fa%2Fapps%2F8%2Foverview' }
+      match: { params: { teamName: 't', regionName: 'a' } },
+      location: {
+        pathname: '/team/t/region/a/agent',
+        search: '?appId=8&componentId=svc-1&componentName=API%E6%9C%8D%E5%8A%A1&sessionId=legacy&returnTo=%2Fteam%2Ft%2Fregion%2Fa%2Fapps%2F8%2Foverview'
+      }
     }
   });
   const ctx = page.buildContext();
@@ -261,22 +274,40 @@ test('buildContext and onSelect pass componentId/componentName and omit sessionI
   assert.equal('sessionId' in ctx, false);
 
   await page.load();
-  // Switch app without componentId: deletes componentId, componentName, and sessionId
+  // Switch app without componentId: stays on TeamLayout route, deletes componentId/componentName/sessionId/teamName query
   calls.onSelect({ teamName: 't', appId: '9', sessionId: 's-new' });
   const appSwitch = calls.dispatches.filter(d => d.type === 'replace').at(-1);
+  assert.equal(appSwitch.path.split('?')[0], '/team/t/region/a/agent');
   const appParams = new URLSearchParams(appSwitch.path.split('?')[1]);
-  assert.equal(appParams.get('teamName'), 't');
+  assert.equal(appParams.get('teamName'), null);
   assert.equal(appParams.get('appId'), '9');
   assert.equal(appParams.get('componentId'), null);
   assert.equal(appParams.get('componentName'), null);
   assert.equal(appParams.get('sessionId'), null);
 
-  // Explicit component selection preserves componentId & componentName
-  calls.onSelect({ teamName: 't2', appId: '9', componentId: 'svc-2', componentName: 'Worker' });
+  // Stale async callback from a different team must be ignored (never rolls back current route team)
+  const countBeforeStale = calls.dispatches.filter(d => d.type === 'replace').length;
+  calls.onSelect({ teamName: 'stale-old-team', appId: '9', componentId: 'svc-2', componentName: 'Worker' });
+  assert.equal(calls.dispatches.filter(d => d.type === 'replace').length, countBeforeStale);
+  assert.equal(calls.cookies.team_name, 't');
+
+  // Same-team component selection updates query cleanly
+  calls.onSelect({ teamName: 't', appId: '9', componentId: 'svc-2', componentName: 'Worker' });
   const compSwitch = calls.dispatches.filter(d => d.type === 'replace').at(-1);
+  assert.equal(compSwitch.path.split('?')[0], '/team/t/region/a/agent');
   const compParams = new URLSearchParams(compSwitch.path.split('?')[1]);
-  assert.equal(compParams.get('teamName'), 't2');
   assert.equal(compParams.get('componentId'), 'svc-2');
   assert.equal(compParams.get('componentName'), 'Worker');
-  assert.equal(calls.cookies.team_name, 't2');
+
+  // No-op replace when target pathname+search already matches current location
+  page.props = {
+    ...page.props,
+    location: {
+      pathname: '/team/t/region/a/agent',
+      search: `?${compSwitch.path.split('?')[1]}`
+    }
+  };
+  const countBeforeNoop = calls.dispatches.filter(d => d.type === 'replace').length;
+  calls.onSelect({ teamName: 't', appId: '9', componentId: 'svc-2', componentName: 'Worker' });
+  assert.equal(calls.dispatches.filter(d => d.type === 'replace').length, countBeforeNoop);
 });

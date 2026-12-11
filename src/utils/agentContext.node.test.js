@@ -132,6 +132,15 @@ assert.strictEqual(
   true,
   'AI assistant entry button should be hidden on /agent route'
 );
+const { isAgentRouteHidden: isHiddenOnTeamAgent } = loadAgentContextModule(
+  globalUtil,
+  '#/team/demo/region/test/agent?appId=8'
+);
+assert.strictEqual(
+  isHiddenOnTeamAgent(),
+  true,
+  'AI assistant entry button should be hidden on /team/:teamName/region/:regionName/agent routes'
+);
 const { isAgentRouteHidden: isHiddenOnTeam } = loadAgentContextModule(
   globalUtil,
   '#/team/demo/region/test/index'
