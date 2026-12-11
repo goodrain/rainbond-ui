@@ -4,7 +4,6 @@ import React, { PureComponent } from 'react';
 import { TransitionGroup, CSSTransition } from 'react-transition-group';
 import PageHeaderLayout from '../../layouts/PageHeaderLayout';
 import userUtil from '../../utils/user';
-import pageheaderSvg from '@/utils/pageHeaderSvg';
 import Infrastructure from './infrastructure';
 import { FormattedMessage } from 'umi';
 import { formatMessage } from '@/utils/intl';
@@ -248,7 +247,6 @@ export default class EnterpriseSetting extends PureComponent {
       <PageHeaderLayout
         title={title}
         content={content}
-        titleSvg={pageheaderSvg.getPageHeaderSvg('setting', 18)}
         isContent={Boolean(content)}
       >
         <div className={styles.settingsMainPanel}>

@@ -2265,7 +2265,6 @@ class ResourceCenter extends PureComponent {
       <PageHeaderLayout
         title={formatMessage({ id: 'resourceCenter.page.title' })}
         content={formatMessage({ id: 'resourceCenter.page.content' })}
-        titleSvg={pageheaderSvg.getPageHeaderSvg('k8s', 18)}
         wrapperClassName={styles.pageHeaderLayout}
         tabList={tabList}
         tabActiveKey={this.state.activeTab}

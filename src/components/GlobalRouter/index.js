@@ -9,6 +9,10 @@ import { formatMessage } from '@/utils/intl';
 import defaultLogo from '../../../public/logo-icon.png';
 import fullRainbondLogo from '../../../public/logoLogin.png';
 import globalUtil from '../../utils/global';
+import {
+  DESKTOP_SIDEBAR_COMPACT_BREAKPOINT,
+  subscribeResponsiveSidebar
+} from '../../utils/responsiveSidebar';
 import rainbondUtil from '../../utils/rainbond';
 import userUtil from '../../utils/user';
 import platformVersion from '../../utils/platformVersion';
@@ -70,11 +74,21 @@ export default class GlobalRouter extends PureComponent {
     this.initExpandedKeys();
     this.schedulePlatformUpdateStatus();
     this.syncCollapsedWithAgent();
+    this.unsubscribeResponsiveSidebar = subscribeResponsiveSidebar(nextCollapsed => {
+      const { onCollapse } = this.props;
+      if (onCollapse) {
+        onCollapse(nextCollapsed);
+      }
+    });
   }
 
   componentWillUnmount() {
     if (this.platformUpdateTimer) {
       clearTimeout(this.platformUpdateTimer);
+    }
+    if (this.unsubscribeResponsiveSidebar) {
+      this.unsubscribeResponsiveSidebar();
+      this.unsubscribeResponsiveSidebar = null;
     }
   }
 
@@ -355,7 +369,9 @@ export default class GlobalRouter extends PureComponent {
   setCollapsedState = nextCollapsed => {
     const { onCollapse } = this.props;
     onCollapse && onCollapse(nextCollapsed);
-    window.localStorage.setItem('collapsed', String(nextCollapsed));
+    if (typeof window !== 'undefined' && window.innerWidth >= DESKTOP_SIDEBAR_COMPACT_BREAKPOINT) {
+      window.localStorage.setItem('collapsed', String(nextCollapsed));
+    }
   };
 
   /**
@@ -595,13 +611,16 @@ export default class GlobalRouter extends PureComponent {
 
       if (visibleItems.length === 0) return null;
 
+      const resolvedGroupName =
+        groupName || (groupIndex === 0 && navMode !== 'app-rail' ? '主要' : '');
+
       return (
         <div
           key={groupKey || groupIndex}
           className={`${styles.menuGroup} ${groupIndex > 0 ? styles.menuGroupSeparated : ''}`}
         >
-          {showGroupTitle && groupName ? (
-            <div className={styles.groupTitle}>{groupName}</div>
+          {showGroupTitle && resolvedGroupName ? (
+            <div className={styles.groupTitle}>{resolvedGroupName}</div>
           ) : null}
           <div className={styles.groupItems}>
             {visibleItems.map(item => {
@@ -617,31 +636,53 @@ export default class GlobalRouter extends PureComponent {
   };
 
   /**
-   * 渲染通顶品牌大 Logo 区域（展开展示带字大 Logo，折叠展示图标 Logo）
+   * 渲染 OpenShip 风格极简品牌头（紧凑图标 + 深墨品牌字标 + 右上角收起侧栏按钮）
    */
   renderBrandHeader = () => {
-    const { logo, rainbondInfo } = this.props;
+    const { logo, rainbondInfo, title, agentVisible, navMode = 'workspace' } = this.props;
     const collapsed = this.getEffectiveCollapsed();
     const hasCustomLogo = Boolean(
       rainbondInfo && rainbondInfo.logo && rainbondInfo.logo.enable && rainbondInfo.logo.value
     );
-    const expandedLogoSrc = hasCustomLogo ? (logo || rainbondInfo.logo.value) : fullRainbondLogo;
-    const collapsedLogoSrc = hasCustomLogo ? (logo || defaultLogo) : defaultLogo;
+    const iconLogoSrc = hasCustomLogo ? (logo || rainbondInfo.logo.value) : defaultLogo;
+    const brandName = title || 'Rainbond';
+    const canToggleCollapse = navMode !== 'app-rail' && !agentVisible;
+    const toggleLabel = collapsed
+      ? formatMessage({ id: 'menu.expand', defaultMessage: '展开侧边栏' })
+      : formatMessage({ id: 'menu.collapse', defaultMessage: '收起侧边栏' });
 
     return (
       <div className={`${styles.sidebarBrandHeader} ${collapsed ? styles.sidebarBrandHeaderCollapsed : ''}`}>
         <button
           type="button"
           className={styles.sidebarBrandBtn}
-          onClick={this.handleBackToWorkspace}
-          aria-label="Rainbond"
+          onClick={collapsed && canToggleCollapse ? this.toggleCollapsed : this.handleBackToWorkspace}
+          aria-label={collapsed && canToggleCollapse ? toggleLabel : brandName}
+          title={collapsed && canToggleCollapse ? toggleLabel : brandName}
         >
           <img
-            src={collapsed ? collapsedLogoSrc : expandedLogoSrc}
-            alt="Rainbond"
-            className={collapsed ? styles.sidebarSmallLogo : styles.sidebarBigLogo}
+            src={iconLogoSrc}
+            alt={brandName}
+            className={styles.sidebarBrandMark}
           />
+          {!collapsed && <span className={styles.sidebarBrandWordmark}>{brandName}</span>}
         </button>
+        {!collapsed && canToggleCollapse && (
+          <Tooltip title={toggleLabel} placement="right">
+            <button
+              type="button"
+              className={styles.headerCollapseBtn}
+              onClick={this.toggleCollapsed}
+              aria-label={toggleLabel}
+            >
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <rect x="1.75" y="2.25" width="12.5" height="11.5" rx="2.5" stroke="currentColor" strokeWidth="1.35" />
+                <path d="M5.75 2.5V13.5" stroke="currentColor" strokeWidth="1.35" />
+                <path d="M10.5 6.25L8.75 8L10.5 9.75" stroke="currentColor" strokeWidth="1.35" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </button>
+          </Tooltip>
+        )}
       </div>
     );
   };
@@ -791,37 +832,59 @@ export default class GlobalRouter extends PureComponent {
   };
 
   /**
-   * 渲染侧栏右边缘垂直居中的收起/展开把手
+   * 渲染侧边栏底部主行动按钮（OpenShip 风格深石墨「+ 新建应用」快捷入口）
    */
-  renderEdgeCollapseHandle = () => {
-    const { agentVisible, navMode = 'workspace' } = this.props;
+  renderQuickCreateCta = () => {
+    const { navMode = 'workspace', dispatch, isMobile, onCollapse } = this.props;
     const collapsed = this.getEffectiveCollapsed();
-
-    if (navMode === 'app-rail' || agentVisible) {
+    if (navMode === 'app-rail') {
       return null;
     }
+    const { teamName, regionName } = this.getSettingsEntryContext();
+    if (!teamName || !regionName) {
+      return null;
+    }
+    const label = formatMessage({ id: 'versionUpdata_6_1.createApp', defaultMessage: '新建应用' });
+    const handleCreate = () => {
+      if (isMobile) {
+        onCollapse?.(true);
+      }
+      dispatch(routerRedux.push(`/team/${teamName}/region/${regionName}/create/wizard`));
+    };
 
-    const label = collapsed
-      ? formatMessage({ id: 'menu.expand', defaultMessage: '展开侧边栏' })
-      : formatMessage({ id: 'menu.collapse', defaultMessage: '收起侧边栏' });
+    if (collapsed) {
+      return (
+        <Tooltip title={label} placement="right">
+          <button
+            type="button"
+            className={`${styles.sidebarPrimaryCta} ${styles.sidebarPrimaryCtaCollapsed}`}
+            onClick={handleCreate}
+            aria-label={label}
+          >
+            <Icon type="plus" />
+          </button>
+        </Tooltip>
+      );
+    }
 
     return (
-      <Tooltip title={label} placement="right">
+      <div className={styles.sidebarCtaWrap}>
         <button
           type="button"
-          className={`${styles.edgeCollapseHandle} ${collapsed ? styles.edgeCollapseHandleCollapsed : ''}`}
-          onClick={this.toggleCollapsed}
-          aria-label={label}
+          className={styles.sidebarPrimaryCta}
+          onClick={handleCreate}
         >
-          <ModernIcon
-            name="chevron"
-            size={13}
-            className={`${styles.edgeCollapseIcon} ${collapsed ? styles.edgeCollapseIconExpand : ''}`}
-          />
+          <Icon type="plus" />
+          <span>{label}</span>
         </button>
-      </Tooltip>
+      </div>
     );
   };
+
+  /**
+   * 收起入口已整合至品牌头右上角，移除边缘凸出把手避免视觉杂乱
+   */
+  renderEdgeCollapseHandle = () => null;
 
   // 暂不展示左下角「新版本待升级」提示卡片
   renderUpgradeEntry = () => null;
@@ -838,27 +901,26 @@ export default class GlobalRouter extends PureComponent {
         className={`${styles.menuWrapper} ${collapsed ? styles.collapsed : ''} ${isRail ? styles.appRail : ''}`}
         style={{ display: showMenu ? 'flex' : 'none' }}
       >
-        {/* 右边缘垂直居中收起/展开把手 */}
-        {this.renderEdgeCollapseHandle()}
-
-        {/* 顶部通顶品牌大 Logo */}
+        {/* 顶部极简品牌头 + 右上角收起按钮 */}
         {this.renderBrandHeader()}
 
-        {/* 团队切换器 + 团队设置图标 */}
+        {/* 嵌入式工作空间胶囊切换器 */}
         {this.renderSidebarTop()}
 
-        {/* 中间：菜单列表 */}
+        {/* 中间：无分割线有序分组菜单 */}
         <div className={styles.menuContent}>
           <nav className={styles.menuNav}>
             {this.renderMenuGroups()}
           </nav>
         </div>
 
-        {/* 底部：升级提示 + 设置入口 + 左下角个人中心 */}
+        {/* 底部：平台设置 + 石墨黑主按钮 + 账户区块 */}
         <div className={menuFooterClassName}>
           {this.renderUpgradeEntry()}
           {this.renderSettingsFooterRow()}
+          {this.renderQuickCreateCta()}
           <div className={styles.userFooterSlot}>
+            {!collapsed && <div className={styles.userSectionLabel}>账户</div>}
             <SidebarUserMenu collapsed={collapsed} isActive={isAccountActive} />
           </div>
         </div>

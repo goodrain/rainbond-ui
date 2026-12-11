@@ -74,7 +74,7 @@ export default class Radar extends Component {
 
   render() {
     const defaultColors = [
-      '#1890FF',
+      '#0071e3',
       '#FACC14',
       '#2FC25B',
       '#8543E0',

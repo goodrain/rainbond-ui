@@ -1,5 +1,6 @@
 @import '~antd/lib/style/themes/default.less';
 
+/* Rainbond Design System 1.0 · 团队与用户管理 */
 .pageWrapper {
   :global {
     .ant-tabs-tab-active {
@@ -13,7 +14,7 @@
         bottom: 0;
         height: 2px;
         border-radius: 2px;
-        background: @primary-color;
+        background: var(--rbd-ink, #171717);
       }
     }
   }
@@ -27,6 +28,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 16px;
   margin-bottom: 16px;
 }
@@ -36,13 +38,12 @@
 }
 
 .primaryLink {
-  color: @primary-color;
+  color: var(--rbd-primary-color, #0071e3);
   font-size: @rbd-content-size;
   font-weight: 500;
 
   &:hover {
-    color: @primary-color;
-    opacity: 0.85;
+    color: var(--rbd-brand-hover, #005ec2);
   }
 }
 
@@ -71,8 +72,14 @@
 .example {
   text-align: center;
   font-weight: 500;
-  border-radius: 4px;
-  margin-bottom: 20px;
-  padding: 30px 50px;
-  margin: 20px 0;
+  border-radius: var(--rbd-radius-xl, 16px);
+  background: var(--rbd-surface-0, #ffffff);
+  box-shadow: var(--rbd-shadow-surface);
+  min-height: var(--rbd-table-empty-min-h, 280px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 32px 40px;
+  margin: 16px 0;
 }

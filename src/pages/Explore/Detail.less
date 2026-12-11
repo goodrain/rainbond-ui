@@ -1,14 +1,17 @@
 @import '~antd/lib/style/themes/default.less';
 
 .detailPage {
-  background: var(--rbd-canvas-bg, #ffffff);
+  background: var(--rbd-canvas-bg, #f7f8fa);
   min-height: 100%;
-  padding: 0 4%;
+  max-width: 1380px;
+  margin: 0 auto;
+  padding: 20px ~"clamp(16px, 2.6vw, 40px)" 44px;
+  box-sizing: border-box;
 }
 
 // 内容包裹区域
 .detailWrapper {
-  padding-top: 8px;
+  padding-top: 4px;
 }
 
 // 页面加载状态居中
@@ -16,38 +19,46 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 400px;
+  min-height: 360px;
 }
 
-// 返回按钮区域 - 粘性定位，与 index.js 的 tabSwitcher 样式一致
+// 返回按钮区域
 .backBar {
   display: flex;
   align-items: center;
-  padding: 16px 0 12px;
+  padding: 4px 0 12px;
   position: sticky;
   top: 0;
-  background: var(--rbd-canvas-bg, #ffffff);
+  background: var(--rbd-canvas-bg, #f7f8fa);
   z-index: 90;
 }
 
 .backBtn {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 6px 16px;
-  background: fade(@primary-color, 10%);
-  border-radius: 100px;
+  height: 32px;
+  padding: 0 12px;
+  background: var(--rbd-surface-0, #ffffff);
+  border: 1px solid var(--rbd-border-default, #e2e5ea);
+  border-radius: var(--rbd-radius-sm, 8px);
   cursor: pointer;
-  color: @primary-color;
-  font-size: 14px;
-  transition: all 0.3s;
+  color: var(--rbd-text-color, #374151);
+  font-size: 13.5px;
+  font-weight: 500;
+  box-shadow: var(--rbd-shadow-xs);
+  transition: background var(--rbd-duration-fast, 140ms) var(--rbd-ease-out),
+    color var(--rbd-duration-fast, 140ms) var(--rbd-ease-out),
+    border-color var(--rbd-duration-fast, 140ms) var(--rbd-ease-out);
 
   &:hover {
-    background: fade(@primary-color, 15%);
+    background: var(--rbd-surface-hover, #f1f3f5);
+    border-color: var(--rbd-border-strong, #cbd2db);
+    color: var(--rbd-ink, #171717);
   }
 
   .backIcon {
-    font-size: 14px;
+    font-size: 13px;
   }
 }
 
@@ -55,11 +66,11 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  background: #fff;
-  border-radius: 12px;
-  padding: 20px 24px;
-  margin-top: 16px;
-  box-shadow: @rbd-card-shadow;
+  background: var(--rbd-surface-0, #ffffff);
+  border-radius: var(--rbd-radius-xl, 16px);
+  padding: 22px 26px;
+  margin-top: 8px;
+  box-shadow: var(--rbd-shadow-surface);
 }
 
 .headerLeft {
@@ -489,7 +500,7 @@
 }
 
 .iconBlue {
-  color: #1890ff;
+  color: var(--rbd-primary-color, #0071e3);
 }
 
 .iconOrange {

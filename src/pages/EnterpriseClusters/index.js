@@ -443,7 +443,7 @@ export default class EnterpriseClusters extends PureComponent {
   getProgressStrokeColor = percent => {
     if (percent >= 90) return '#FC481B';
     if (percent >= 75) return '#FF8D3C';
-    return '#155aef';
+    return '#0071e3';
   };
 
   getProviderLabel = provider => {
@@ -852,7 +852,6 @@ export default class EnterpriseClusters extends PureComponent {
       <PageHeaderLayout
         title={<FormattedMessage id='enterpriseColony.PageHeaderLayout.title' />}
         content={<FormattedMessage id='enterpriseColony.PageHeaderLayout.content' />}
-        titleSvg={pageheaderSvg.getPageHeaderSvg('clusters', 20)}
       >
         {/* 第一行：视图切换与操作按钮 */}
         <div className={styles.toolbar}>

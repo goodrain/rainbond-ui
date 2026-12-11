@@ -1,78 +1,78 @@
-// 全局更改 antd 主题色
+// Rainbond Design System 1.0 · Vercel × Linear × macOS 极净黑白灰基底 + 克制苹果系统蓝微交互
 module.exports = {
-'primary-color': '#155aef' , // 全局主色
-'success-color': '#18B633', // 成功色
-'warning-color': '#FF8D3C', // 警告色
-'error-color': '#FC481B', // 错误色
-'heading-color': '#495464', // 标题色
-'text-color': '#495464', // 主文本色
-'text-color-secondary' : '#676f83', // 次文本色
-'border-color-base': '#E2E2E2', // 边框色
-'label-color':'#444444', // 表单 label 文本色
-'rbd-background-color': '#f2f4f7', // rainbond 背景色
-'rbd-label-color': '#8d9bad', // rainbond 标签色
+  // 克制系统交互蓝（macOS #0071E3，仅用于开关/进度/焦点/文本链接，主按钮为极净炭黑）
+  'primary-color': '#0071e3',
+  'link-color': '#0071e3',
+  'success-color': '#16a34a',
+  'warning-color': '#d97706',
+  'error-color': '#dc2626',
 
-// 卡片阴影
-'rbd-min-card-shadow': 'rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(16, 24, 40, 0.05) 0px 1px 2px 0px',
-'rbd-card-shadow': 'rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(16, 24, 40, 0.06) 0px 1px 2px 0px, rgba(16, 24, 40, 0.1) 0px 1px 3px 0px',
-'rbd-card-shadow-hover': 'rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(16, 24, 40, 0.03) 0px 4px 6px -2px, rgba(16, 24, 40, 0.08) 0px 12px 16px -4px',
-'rbd-card-shadow-hover-min': 'rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(16, 24, 40, 0.03) 0px 2px 4px -1px, rgba(16, 24, 40, 0.08) 0px 6px 8px -2px',
+  // 极净冷白中性色阶（零暖黄、零闷灰，对标 Vercel / Linear / macOS）
+  'heading-color': '#111827',
+  'text-color': '#374151',
+  'text-color-secondary': '#4b5563',
+  'border-color-base': '#e2e5ea',
+  'border-color-split': '#eef0f3',
+  'label-color': '#374151',
+  'rbd-background-color': '#f7f8fa',
+  'rbd-label-color': '#6b7280',
 
-// 平台总览的视觉层次；仅由总览组件消费，不修改宿主全局样式。
-'rbd-overview-font-family': 'Inter, "PingFang SC", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
-'rbd-overview-heading-color': '#263247',
-'rbd-overview-muted-color': '#68758b',
-'rbd-overview-border-color': '#d7dfeb',
-'rbd-overview-divider-color': '#e5eaf2',
-'rbd-overview-surface-color': '#ffffff',
-'rbd-overview-soft-surface-color': '#f8faff',
-'rbd-overview-card-shadow': '0 2px 5px rgba(34, 55, 91, 0.055), 0 9px 22px rgba(34, 55, 91, 0.045)',
-'rbd-overview-card-shadow-hover': '0 4px 9px rgba(34, 55, 91, 0.07), 0 13px 30px rgba(34, 55, 91, 0.065)',
+  // 字体与基础圆角
+  'font-family': 'Inter, -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif',
+  'code-family': '"JetBrains Mono", "SFMono-Regular", Menlo, Monaco, Consolas, monospace',
+  'font-size-base': '14px',
+  'border-radius-base': '8px',
+  'border-radius-sm': '6px',
 
-// 特大号醒目文字
-'rbd-display-size': '36px',
-'rbd-display-color': '#495464',
-'rbd-display-line-height': '50px',
+  // 极细微层阴影体系（Vercel / macOS 质感）
+  'rbd-min-card-shadow': '0 1px 2px rgba(0, 0, 0, 0.035)',
+  'rbd-card-shadow': '0 1px 2px rgba(0, 0, 0, 0.04), 0 0 0 1px rgba(0, 0, 0, 0.055)',
+  'rbd-card-shadow-hover': '0 8px 24px -6px rgba(0, 0, 0, 0.09), 0 0 0 1px rgba(0, 0, 0, 0.08)',
+  'rbd-card-shadow-hover-min': '0 4px 12px rgba(0, 0, 0, 0.055)',
 
-// 大号醒目文字
-'rbd-title-big-size': '24px',
-'rbd-title-big-color': '#495464',
-'rbd-title-big-line-height': '36px',
+  // 平台总览视觉层级
+  'rbd-overview-font-family': 'Inter, -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif',
+  'rbd-overview-heading-color': '#111827',
+  'rbd-overview-muted-color': '#6b7280',
+  'rbd-overview-border-color': '#eef0f3',
+  'rbd-overview-divider-color': '#eef0f3',
+  'rbd-overview-surface-color': '#ffffff',
+  'rbd-overview-soft-surface-color': '#f9fafb',
+  'rbd-overview-card-shadow': '0 1px 2px rgba(0, 0, 0, 0.04), 0 0 0 1px rgba(0, 0, 0, 0.055)',
+  'rbd-overview-card-shadow-hover': '0 8px 24px -6px rgba(0, 0, 0, 0.09), 0 0 0 1px rgba(0, 0, 0, 0.08)',
 
-// 一级标题
-'rbd-title-size':'18px',
-'rbd-title-color':'#495464',
-'rbd-title-line-height':'26px',
+  // 统一字阶体系（最低 12px）
+  'rbd-display-size': '32px',
+  'rbd-display-color': '#111827',
+  'rbd-display-line-height': '42px',
 
-// 二级标题
-'rbd-sub-title-size':'16px',
-'rbd-sub-title-color':'#495464',
-'rbd-sub-title-line-height':'24px',
+  'rbd-title-big-size': '26px',
+  'rbd-title-big-color': '#111827',
+  'rbd-title-big-line-height': '34px',
 
-// 正文
-'rbd-content-size':'14px',
-'rbd-content-color':'#495464',
-'rbd-content-color-secondary':'#676f83',
-'rbd-content-line-height':'22px',
+  'rbd-title-size': '18px',
+  'rbd-title-color': '#111827',
+  'rbd-title-line-height': '26px',
 
-// 辅助文字
-'rbd-auxiliary-size':'12px',
-'rbd-auxiliary-color':'#495464',
-'rbd-auxiliary-color-secondary':'#676f83',
-'rbd-auxiliary-line-height':'20px',
-// 状态色
+  'rbd-sub-title-size': '16px',
+  'rbd-sub-title-color': '#111827',
+  'rbd-sub-title-line-height': '24px',
 
-// 成功
-'rbd-success-status': '#00D777',
-// 异常
-'rbd-error-status': '#CD0200',
-// 警告
-'rbd-warning-status': '#F69D4A',
-// 下线
-'rbd-down-status': '#708090',
-// 处理 维护
-'rbd-processing-status': '#1890ff',
-// 未知
-'rbd-unKnown-status': '#fff',
+  'rbd-content-size': '14px',
+  'rbd-content-color': '#374151',
+  'rbd-content-color-secondary': '#4b5563',
+  'rbd-content-line-height': '22px',
 
-}
+  'rbd-auxiliary-size': '12px',
+  'rbd-auxiliary-color': '#6b7280',
+  'rbd-auxiliary-color-secondary': '#6b7280',
+  'rbd-auxiliary-line-height': '18px',
+
+  // 语义状态色
+  'rbd-success-status': '#16a34a',
+  'rbd-error-status': '#dc2626',
+  'rbd-warning-status': '#d97706',
+  'rbd-down-status': '#6b7280',
+  'rbd-processing-status': '#0071e3',
+  'rbd-unKnown-status': '#9ca3af'
+};

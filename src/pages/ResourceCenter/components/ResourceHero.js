@@ -1,6 +1,5 @@
 import React, { PureComponent } from 'react';
 import { Icon, Tooltip } from 'antd';
-import { formatMessage } from '@/utils/intl';
 import ConfigIcon from './ConfigIcon';
 import HelmIcon from './HelmIcon';
 import NetworkIcon from './NetworkIcon';
@@ -21,49 +20,43 @@ function renderHeroIcon(icon, size) {
 
 class ResourceHero extends PureComponent {
   render() {
-    const { meta, metrics, summary } = this.props;
-    const summaryItems = [
-      { label: formatMessage({ id: 'resourceCenter.summary.stable' }), value: summary.running, tone: styles.summaryItemRunning },
-      { label: formatMessage({ id: 'resourceCenter.summary.attention' }), value: summary.warning, tone: styles.summaryItemWarning },
-      { label: formatMessage({ id: 'resourceCenter.summary.abnormal' }), value: summary.error, tone: styles.summaryItemError },
-    ];
-
+    const { meta, metrics } = this.props;
     return (
       <div className={styles.sectionHero}>
         <div className={styles.sectionHeroTop}>
           <div className={styles.sectionHeroIntro}>
             <span className={styles.sectionHeroIcon}>
-              {renderHeroIcon(meta.icon, 30)}
+              {renderHeroIcon(meta.icon, 18)}
             </span>
             <div className={styles.sectionHeroCopy}>
-              <div className={styles.sectionHeroTitleRow}>
-                <h2 className={styles.sectionHeroTitle}>{meta.title}</h2>
-              </div>
+              <h2 className={styles.sectionHeroTitle}>{meta.title}</h2>
               <p className={styles.sectionHeroDescription}>{meta.description}</p>
             </div>
           </div>
-        </div>
-        <div className={styles.metricGrid}>
-          {metrics.map(metric => (
-            <Tooltip
-              key={metric.label}
-              title={metric.helper}
-              placement="top"
-            >
-              <div
-                className={`${styles.metricCard} ${styles[`metricCard${metric.tone.charAt(0).toUpperCase()}${metric.tone.slice(1)}`] || ''}`}
-              >
-                <div className={styles.metricLabel}>{metric.label}</div>
-                <div className={styles.metricValue}>
-                  <span
-                    className={`${styles.metricValueBadge} ${styles[`metricValueBadge${metric.tone.charAt(0).toUpperCase()}${metric.tone.slice(1)}`] || ''}`}
-                  >
-                    {metric.value}
-                  </span>
-                </div>
-              </div>
-            </Tooltip>
-          ))}
+          <div className={styles.metricStrip}>
+            {(metrics || []).map(metric => {
+              const toneSuffix = metric.tone
+                ? `${metric.tone.charAt(0).toUpperCase()}${metric.tone.slice(1)}`
+                : 'Default';
+              const isZero = Number(metric.value) === 0;
+              return (
+                <Tooltip key={metric.label} title={metric.helper} placement="top">
+                  <div className={styles.metricStripItem}>
+                    <span className={styles.metricStripLabel}>{metric.label}</span>
+                    <strong
+                      className={`${styles.metricStripValue} ${
+                        isZero
+                          ? styles.metricValueZero
+                          : styles[`metricValueBadge${toneSuffix}`] || ''
+                      }`}
+                    >
+                      {metric.value}
+                    </strong>
+                  </div>
+                </Tooltip>
+              );
+            })}
+          </div>
         </div>
       </div>
     );

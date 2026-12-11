@@ -715,7 +715,7 @@ const CreateComponentModal = ({ visible, onCancel, studio, Canvas, dispatch, cur
       title: formatMessage({ id: 'componentOverview.body.CreateComponentModal.from_market' }),
       key: 'market',
       hasSubMenu: true,
-      iconColor: '#1890ff',
+      iconColor: '#0071e3',
     },
     {
       icon: 'block',
@@ -773,7 +773,7 @@ const CreateComponentModal = ({ visible, onCancel, studio, Canvas, dispatch, cur
       key: `store-${store.name}`,
       storeName: store.name,
       showMarketModal: true,
-      iconColor: '#1890ff',
+      iconColor: '#0071e3',
     })),
     ...(hasLocalMarketApps ? [{
       icon: 'appstore',
@@ -781,7 +781,7 @@ const CreateComponentModal = ({ visible, onCancel, studio, Canvas, dispatch, cur
       title: formatMessage({ id: 'componentOverview.body.CreateComponentModal.local_market' }),
       key: 'local-market',
       showLocalMarketModal: true,
-      iconColor: '#1890ff',
+      iconColor: '#0071e3',
     }] : [])
   ];
 
@@ -793,7 +793,7 @@ const CreateComponentModal = ({ visible, onCancel, studio, Canvas, dispatch, cur
       title: formatMessage({ id: 'componentOverview.body.CreateComponentModal.offline_import' }),
       key: 'offline-import',
       path: 'shared/import',
-      iconColor: '#1890ff',
+      iconColor: '#0071e3',
     }] : [])
   ];
 
@@ -968,7 +968,7 @@ const CreateComponentModal = ({ visible, onCancel, studio, Canvas, dispatch, cur
       title: formatMessage({ id: 'componentOverview.body.CreateComponentModal.offline_import' }),
       key: 'offline-import',
       path: 'shared/import',
-      iconColor: '#1890ff',
+      iconColor: '#0071e3',
     }] : [])
   ];
 

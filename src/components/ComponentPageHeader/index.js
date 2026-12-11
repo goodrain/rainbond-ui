@@ -1,19 +1,18 @@
-import globalUtil from '@/utils/global';
-import { Tabs, Row, Col, Button, Icon } from 'antd';
+import { Tabs, Icon } from 'antd';
 import classNames from 'classnames';
 import { connect } from 'dva';
 import { routerRedux } from 'dva/router';
-import React, { createElement, PureComponent } from 'react';
+import React, { PureComponent } from 'react';
+import globalUtil from '@/utils/global';
 import AppState from '../ApplicationState';
-
 import styles from './index.less';
 
 const { TabPane } = Tabs;
 
 @connect()
 export default class PageHeader extends PureComponent {
-  static contextTypes = {
-  };
+  static contextTypes = {};
+
   onChange = key => {
     if (this.props.onTabChange) {
       this.props.onTabChange(key);
@@ -30,22 +29,23 @@ export default class PageHeader extends PureComponent {
       )
     );
     const iframe = document.querySelector('#myframe');
-    iframe?.contentWindow?.postMessage({
+    iframe?.contentWindow?.postMessage(
+      {
         type: 'TRIGGER_CLICK_BACKGROUND'
-    }, '*');
-  }
+      },
+      '*'
+    );
+  };
+
   render() {
     const {
       title,
-      logo,
       action,
       content,
       tabList,
       className,
       tabActiveKey,
-      isSvg,
       titleSvg,
-      pluginSVg,
       status
     } = this.props;
     const clsString = classNames(styles.pageHeader, className);
@@ -59,58 +59,45 @@ export default class PageHeader extends PureComponent {
     if (tabActiveKey !== undefined) {
       activeKeyProps.activeKey = tabActiveKey;
     }
+
     return (
-      <>
+      <div className={styles.drawerStickyHead}>
         <div className={clsString}>
-          <div className={styles.detail}>
-            <div className={styles.main}>
-              <div onClick={this.handleClose} className={styles.close} >
-                <Icon type="close" style={{ fontSize: 16 }} />
-              </div>
-              <Row className={styles.headerRow}>
-                <Col xs={24} md={12} style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-start', minHeight: 32 }}>
-                  {titleSvg && <div className={styles.title_svg}>{titleSvg}</div>}
-                  {title && <div className={styles.title_style}>{title}</div>}
-                  {status && <AppState AppStatus={status} />}
-                </Col>
-                <Col xs={24} md={12} style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end' }}>
-                  {action && <div className={styles.action}>{action}</div>}
-                </Col>
-              </Row>
-              <Row>
-                <Col span={24}>
-                  {content && <div className={styles.content}>{content}</div>}
-                </Col>
-              </Row>
-              {/* <div className={styles.row} style={{ marginBottom: '4px' }}>
-                {titleSvg && <div className={styles.title_svg}>{titleSvg}</div>}
-                {title && <h1 className={styles.title}>{title}</h1>}
-                {status && <AppState AppStatus={status} />}
-                {action && <div className={styles.action}>{action}</div>}
-              </div>
-              <div className={styles.row}>
-                {content && <div className={styles.content}>{content}</div>}
-              </div> */}
+          <div className={styles.headerRow}>
+            <div className={styles.headerLeft}>
+              {titleSvg && <div className={styles.title_svg}>{titleSvg}</div>}
+              {title && <div className={styles.title_style}>{title}</div>}
+              {status && <AppState AppStatus={status} />}
+            </div>
+            <div className={styles.headerRight}>
+              {action && <div className={styles.action}>{action}</div>}
+              <span className={styles.closeDivider} aria-hidden="true" />
+              <button
+                type="button"
+                onClick={this.handleClose}
+                className={styles.close}
+                aria-label="关闭面板"
+                title="关闭"
+              >
+                <Icon type="close" />
+              </button>
             </div>
           </div>
+          {content && <div className={styles.content}>{content}</div>}
         </div>
-        {tabList && tabList.length && (
+        {tabList && tabList.length > 0 && (
           <div className={styles.tabsStyle}>
             <Tabs
               className={styles.tabs}
               {...activeKeyProps}
               onChange={this.onChange}
-              type='card'
+              animated={false}
             >
               {tabList.map(item => {
                 const { key, tab } = item;
                 return (
                   <TabPane
-                    tab={
-                      <span className={styles.verticalCen}>
-                        {tab}
-                      </span>
-                    }
+                    tab={<span className={styles.verticalCen}>{tab}</span>}
                     key={key}
                   />
                 );
@@ -118,7 +105,7 @@ export default class PageHeader extends PureComponent {
             </Tabs>
           </div>
         )}
-      </>
+      </div>
     );
   }
 }

@@ -2022,7 +2022,6 @@ class Main extends PureComponent {
           onTabChange={this.handleTabChange}
           tabActiveKey={currentActiveTab}
           tabList={visibleTabList}
-          content={formatMessage({ id: 'versionUpdata_6_2.componentSettings.desc' })}
         />
         <AgentAbnormalGuideModal
           visible={showAbnormalAgentGuide}
@@ -2167,7 +2166,8 @@ class Main extends PureComponent {
           style={{
             position: 'relative',
             width: '100%',
-            height: 'calc(100% - 150px)',
+            flex: 1,
+            minHeight: 0,
             overflow: 'hidden'
           }}
         >

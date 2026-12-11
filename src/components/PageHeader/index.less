@@ -30,37 +30,39 @@
   text-align: center;
 }
 .tabsStyle{
-  margin: 10px 0 0;
+  margin: 20px 0 0;
   background: transparent;
-  height: 40px;
+  height: auto;
   .tabs {
     overflow: visible !important;
+    margin: 0;
     :global{
       .ant-tabs-nav-container {
-        height: 38px !important;
+        height: 40px !important;
       }
       .ant-tabs-nav{
         &>div:nth-of-type(1){
           display: flex !important;
-          gap: 4px;
+          gap: 6px;
         }
       }
       .ant-tabs-tab{
-        height: 36px !important;
-        line-height: 36px !important;
-        padding: 0 12px !important;
+        height: 38px !important;
+        line-height: 38px !important;
+        padding: 0 14px !important;
         background-color: transparent !important;
         margin-right: 0px !important;
-        border-radius: 6px 6px 0 0 !important;
+        border-radius: 8px 8px 0 0 !important;
         border: none !important;
-        font-size: 13px;
+        border-bottom: 2px solid transparent !important;
+        font-size: 14px;
         font-weight: 500;
-        color: @text-color-secondary;
+        color: var(--rbd-text-color-secondary, #4b5563);
         box-sizing: border-box;
         transition: color 0.16s ease, background 0.16s ease;
 
         &:hover {
-          color: @heading-color !important;
+          color: var(--rbd-ink, #0f172a) !important;
           background-color: rgba(15, 23, 42, 0.035) !important;
         }
       }
@@ -69,14 +71,15 @@
       }
       .ant-tabs-bar{
         margin: 0;
-        border-bottom: 1px solid rgba(15, 23, 42, 0.08) !important;
+        border-bottom: 1px solid var(--rbd-border-subtle, #e6e9ef) !important;
       }
       .ant-tabs-nav-container{
         overflow: visible !important;
       }
       .ant-tabs-tab-active{
-        color: @primary-color !important;
+        color: var(--rbd-ink, #0f172a) !important;
         font-weight: 600;
+        border-bottom: 2px solid var(--rbd-ink, #171717) !important;
       }
       .ant-tabs-nav-scroll{
         overflow: visible !important;
@@ -96,6 +99,7 @@
 
   .row {
     display: flex;
+    align-items: center;
   }
 
   .breadcrumb {
@@ -126,17 +130,15 @@
   }
 
   .title {
-    font-size: @rbd-title-size;
-    line-height: @rbd-title-line-height;
-    font-weight: 600;
-    color: @heading-color;
-    letter-spacing: -0.01em;
-    margin-bottom: 2px;
+    font-size: 26px;
+    line-height: 1.3;
+    font-weight: 650;
+    color: var(--rbd-ink, #0f172a);
+    letter-spacing: -0.025em;
+    margin: 0;
   }
-  .title_svg{
-        display: flex;
-    align-items: center;
-    margin-right: 4px;
+  .title_svg {
+    display: none;
   }
   .action {
     margin-left: 56px;
@@ -155,11 +157,12 @@
   }
 
   .content {
-    font-size: @rbd-auxiliary-size;
-    color: @rbd-auxiliary-color-secondary !important;
+    margin-top: 8px;
+    font-size: var(--rbd-text-base, 14px);
+    color: var(--rbd-label-color, #64748b) !important;
     letter-spacing: 0;
-    line-height: 23px;
-    line-height: @rbd-auxiliary-line-height;
+    line-height: 1.55;
+    max-width: 760px;
   }
 
   .title,

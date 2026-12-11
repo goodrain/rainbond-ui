@@ -1,27 +1,220 @@
+/* Rainbond Design System 1.0 · 悬浮圆角右侧组件抽屉（全 8 Tab 统一通透分区规范） */
 .slidePanel {
-  padding: 12px 18px;
+  padding: 20px 26px 22px;
   box-sizing: border-box;
-  width: 68%;
-  height: 98%;
-  background-color: #fff;
+  width: 72%;
+  max-width: 1060px;
+  min-width: 540px;
+  height: calc(100% - 24px);
+  background-color: var(--rbd-surface-0, #ffffff);
   position: absolute;
-  right: .6%;
-  bottom: 1%;
-  border-radius: 10px;
-  border: 1px solid #ddd;
-  box-shadow: 0 0 10px 0 rgba(0, 0, 0, 0.1);
-  padding-top: 18px;
+  top: 12px;
+  right: 12px;
+  bottom: 12px;
+  border-radius: var(--rbd-radius-xl, 16px);
+  border: 0;
+  box-shadow: var(--rbd-shadow-lg, 0 18px 48px -10px rgba(15, 23, 42, 0.16), 0 0 0 1px rgba(15, 23, 42, 0.05));
   z-index: 300;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  container-type: inline-size;
+  container-name: slide-panel;
+
+  /* 抽屉内统一规范：覆盖总览 / 日志 / 伸缩 / 监控 / 配置 / 依赖 / 高级 / 流量分析 */
+  :global {
+    /* 1. 统一去「白套白粗框」卡片，改为细线分隔分区 */
+    .ant-card {
+      background: transparent;
+      border-radius: 0;
+      box-shadow: none;
+    }
+
+    .ant-card-bordered {
+      border: 0 !important;
+      box-shadow: none !important;
+    }
+
+    .ant-card-head {
+      padding: 0 !important;
+      min-height: 44px;
+      border-bottom: 1px solid var(--rbd-border-subtle, #eef0f3) !important;
+      background: transparent;
+    }
+
+    .ant-card-head-title {
+      padding: 10px 0 !important;
+      font-size: 15.5px !important;
+      font-weight: 650 !important;
+      letter-spacing: -0.01em;
+      color: var(--rbd-ink, #0f172a) !important;
+    }
+
+    .ant-card-extra {
+      padding: 8px 0 !important;
+    }
+
+    .ant-card-body {
+      padding: 16px 0 22px;
+    }
+
+    /* 2. 全宽克制提示条（修复各 Tab 内半宽蓝色 Alert 悬浮问题） */
+    .ant-col:has(> .ant-alert) {
+      width: 100% !important;
+      float: none !important;
+    }
+
+    .ant-alert {
+      width: 100% !important;
+      border-radius: 10px !important;
+      padding: 10px 14px 10px 38px !important;
+      font-size: 13px !important;
+      line-height: 1.5 !important;
+      margin-bottom: 16px !important;
+    }
+
+    .ant-alert-info {
+      background-color: var(--rbd-surface-1, #f8f9fb) !important;
+      border: 1px solid var(--rbd-border-subtle, #e6e9ef) !important;
+
+      .ant-alert-message {
+        color: var(--rbd-text-color-secondary, #4b5563) !important;
+      }
+
+      .ant-alert-icon {
+        color: var(--rbd-label-color, #64748b) !important;
+        top: 12px !important;
+        left: 14px !important;
+      }
+    }
+
+    /* 3. 抽屉内统一紧凑数据表（44px 表头 / 48px 行高 / 去蓝字链接 / 修复空表右侧固定列断层） */
+    .ant-table-wrapper {
+      border: 1px solid var(--rbd-border-subtle, #eef0f3);
+      border-radius: 12px;
+      overflow: hidden;
+      background: var(--rbd-surface-0, #ffffff);
+    }
+
+    .ant-table {
+      border: 0 !important;
+      border-radius: 0 !important;
+    }
+
+    .ant-table-content {
+      min-height: 0 !important;
+    }
+
+    .ant-table-thead > tr > th {
+      height: var(--rbd-table-head-h, 44px);
+      background: var(--rbd-surface-1, #f8f9fb) !important;
+      color: var(--rbd-label-color, #64748b);
+      font-size: 12.5px;
+      font-weight: 600;
+      border-bottom: 1px solid var(--rbd-border-subtle, #eef0f3);
+      padding: 0 14px;
+      vertical-align: middle;
+    }
+
+    .ant-table-tbody > tr {
+      height: var(--rbd-table-row-h-sm, 48px);
+    }
+
+    .ant-table-tbody > tr > td {
+      padding: 10px 14px;
+      vertical-align: middle;
+      border-bottom: 1px solid var(--rbd-border-subtle, #eef0f3);
+      font-size: 13px;
+      color: var(--rbd-ink, #0f172a);
+      overflow-wrap: break-word;
+      word-break: normal;
+
+      a {
+        display: inline-flex;
+        align-items: center;
+        padding: 3px 8px;
+        margin: 0 2px;
+        border-radius: 6px;
+        font-size: 12.5px;
+        font-weight: 500;
+        color: var(--rbd-text-color-secondary, #4b5563);
+        transition: background 0.14s ease, color 0.14s ease;
+
+        &:hover {
+          background: var(--rbd-surface-2, #f1f3f5);
+          color: var(--rbd-ink, #0f172a);
+        }
+      }
+    }
+
+    .ant-table-placeholder {
+      min-height: 128px !important;
+      padding: 20px 16px !important;
+      border-bottom: 0 !important;
+    }
+
+    .ant-table-empty .ant-table-fixed-right {
+      display: none !important;
+    }
+
+    .ant-table-empty .ant-table-body {
+      overflow-x: hidden !important;
+    }
+
+    /* 4. 抽屉内统一深钴蓝控件（Switch / Slider） */
+    .ant-switch-checked {
+      background-color: var(--rbd-primary-color, #0071e3) !important;
+    }
+
+    .ant-slider-track {
+      background-color: var(--rbd-primary-color, #0071e3) !important;
+    }
+
+    .ant-slider-handle {
+      border-color: var(--rbd-primary-color, #0071e3) !important;
+    }
+
+    .ant-slider-dot-active {
+      border-color: var(--rbd-primary-color, #0071e3) !important;
+    }
+  }
 }
 
 .visible {
-  transform: translate(0, 0);
+  transform: translate3d(0, 0, 0);
   opacity: 1;
-  transition: transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.5s ease-in-out;
+  transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.2s ease-out;
 }
 
 .hidden {
-  transform: translate(100%, 100%);
+  transform: translate3d(104%, 0, 0);
   opacity: 0;
-  transition: transform 0.6s cubic-bezier(0.4, 0.0, 0.6, 1), opacity 0.5s ease-in-out;
+  pointer-events: none;
+  transition: transform 0.24s cubic-bezier(0.4, 0, 0.6, 1), opacity 0.18s ease-in;
+}
+
+@media (min-width: 1600px) {
+  .slidePanel {
+    width: 68%;
+    max-width: 1080px;
+    padding: 22px 28px 24px;
+  }
+}
+
+@media (max-width: 1279px) {
+  .slidePanel {
+    width: 82%;
+    min-width: 520px;
+    padding: 18px 22px 20px;
+  }
+}
+
+@media (max-width: 1023px) {
+  .slidePanel {
+    width: calc(100% - 24px);
+    min-width: 0;
+    left: 12px;
+    right: 12px;
+    padding: 16px 18px;
+  }
 }

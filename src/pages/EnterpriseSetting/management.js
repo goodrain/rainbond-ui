@@ -187,13 +187,18 @@ export default class Management extends PureComponent {
         title: formatMessage({ id: 'enterpriseSetting.enterpriseAdmin.col.time' }),
         dataIndex: 'create_time',
         key: 'create_time',
-        width: '20%',
-        render: text => moment(text).format('YYYY-MM-DD HH:mm:ss'),
+        width: '24%',
+        render: text => (
+          <span style={{ whiteSpace: 'nowrap', fontFamily: 'var(--rbd-font-mono)', fontSize: 13 }}>
+            {moment(text).format('YYYY-MM-DD HH:mm:ss')}
+          </span>
+        ),
       },
       {
         title: formatMessage({ id: 'enterpriseSetting.enterpriseAdmin.col.operation' }),
         key: 'action',
-        width: '15%',
+        width: '11%',
+        align: 'right',
         render: (_, record) => (
           userId !== record.user_id && (
             <a onClick={() => this.showDelTeam(record.user_id)}>
@@ -205,7 +210,7 @@ export default class Management extends PureComponent {
     ];
 
     return (
-      <ScrollerX sm={840}>
+      <ScrollerX sm={640}>
         {showAddAdmin && (
           <AddAdmin
             eid={eid}

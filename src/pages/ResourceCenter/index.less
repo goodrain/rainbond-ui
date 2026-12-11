@@ -7,7 +7,7 @@
 }
 
 .pageHeaderLayout {
-  background: @component-background;
+  background: transparent;
   box-shadow: none;
 
   &:hover {
@@ -91,7 +91,6 @@
   align-items: stretch;
   gap: 20px;
   min-width: 0;
-  min-height: calc(100vh - 48px);
 }
 
 .sidebar {
@@ -218,40 +217,43 @@
   flex: 1;
   min-width: 0;
   display: flex;
-  min-height: 100%;
 }
 
+/* OpenShip 风格单行精炼卡头 + 等宽概要指标条 */
 .sectionHero {
   min-width: 0;
-  padding: 16px;
-  background: transparent;
+  padding: 24px 28px 20px;
+  background: var(--rbd-surface-0, #ffffff);
+  border-bottom: 1px solid var(--rbd-border-subtle, #eef0f3);
 }
 
 .sectionHeroTop {
   display: flex;
   justify-content: space-between;
-  align-items: flex-start;
-  gap: 16px;
+  align-items: center;
+  gap: 20px;
+  flex-wrap: wrap;
 }
 
 .sectionHeroIntro {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 14px;
   min-width: 0;
   flex: 1;
 }
 
 .sectionHeroIcon {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  justify-content: flex-start;
-  width: auto;
-  height: auto;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
   flex-shrink: 0;
-  background: transparent;
-  color: @rbd-title-color;
-  font-size: @rbd-title-big-size;
+  background: var(--rbd-surface-2, #f1f3f5);
+  color: var(--rbd-ink, #0f172a);
+  font-size: 18px;
 }
 
 .sectionHeroCopy {
@@ -270,18 +272,62 @@
 
 .sectionHeroTitle {
   margin: 0;
-  color: @rbd-title-color;
-  font-size: @rbd-sub-title-size;
-  line-height: @rbd-sub-title-line-height;
-  font-weight: 600;
+  color: var(--rbd-ink, #0f172a);
+  font-size: 18px;
+  letter-spacing: -0.015em;
+  line-height: 1.35;
+  font-weight: 650;
 }
 
 .sectionHeroDescription {
-  max-width: none;
-  color: @text-color-secondary;
-  font-size: @rbd-content-size;
-  line-height: @rbd-content-line-height;
-  margin-bottom: 0;
+  max-width: 640px;
+  color: var(--rbd-label-color, #7c8594);
+  font-size: 13.5px;
+  line-height: 1.55;
+  margin: 4px 0 0;
+}
+
+.metricStrip {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: var(--rbd-surface-1, #f8f9fb);
+  border: 1px solid var(--rbd-border-subtle, #eef0f3);
+}
+
+.metricStripItem {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 4px 12px;
+  cursor: help;
+
+  & + & {
+    border-left: 1px solid var(--rbd-border-subtle, #eef0f3);
+  }
+}
+
+.metricStripLabel {
+  font-size: 12px;
+  color: var(--rbd-label-color, #7c8594);
+  font-weight: 500;
+}
+
+.metricStripValue {
+  font-family: var(--rbd-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 16px;
+  font-weight: 650;
+  line-height: 1.2;
+  color: var(--rbd-ink, #0f172a);
+}
+
+.metricValueZero {
+  color: var(--rbd-label-color, #94a3b8) !important;
+  font-weight: 500;
 }
 
 .sectionTips {
@@ -377,7 +423,7 @@
 }
 
 .metricValueBadgeDefault {
-  color: @primary-color;
+  color: var(--rbd-ink, #0f172a);
   background: transparent;
 }
 
@@ -412,7 +458,6 @@
   display: flex;
   flex-direction: column;
   flex: 1;
-  min-height: 100%;
   min-width: 0;
 }
 
@@ -420,21 +465,60 @@
   display: flex;
   flex: 1;
   width: 100%;
-  min-height: 100%;
   min-width: 0;
   overflow: hidden;
-  border: 1px solid @border-color-base;
-  border-radius: 16px;
-  box-shadow: none;
-  background: @component-background;
+  border: 0;
+  border-radius: 18px;
+  box-shadow: var(--rbd-shadow-surface);
+  background: var(--rbd-surface-0, #ffffff);
 
   :global {
     .ant-card-body {
       display: flex;
       flex: 1;
       flex-direction: column;
-      min-height: 100%;
       min-width: 0;
+    }
+
+    /* 二级网络切换 (Services / Ingresses) 升级为 L2 灰底分段器 */
+    .ant-tabs-bar {
+      border-bottom: 0;
+      margin-bottom: 16px;
+    }
+
+    .ant-tabs-nav-container {
+      margin-bottom: 0;
+    }
+
+    .ant-tabs-nav {
+      display: inline-flex;
+      padding: 3px;
+      border-radius: 10px;
+      background: var(--rbd-surface-2, #f1f3f5);
+    }
+
+    .ant-tabs-ink-bar {
+      display: none !important;
+    }
+
+    .ant-tabs-nav .ant-tabs-tab {
+      margin: 0 2px 0 0;
+      padding: 6px 14px;
+      border-radius: 7px;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--rbd-text-color-secondary, #4b5563);
+
+      &:last-child {
+        margin-right: 0;
+      }
+    }
+
+    .ant-tabs-nav .ant-tabs-tab-active {
+      background: var(--rbd-surface-0, #ffffff);
+      color: var(--rbd-ink, #0f172a);
+      font-weight: 600;
+      box-shadow: var(--rbd-shadow-xs);
     }
   }
 }
@@ -465,8 +549,8 @@
   flex: 1;
   flex-direction: column;
   min-width: 0;
-  padding: 0 16px 16px;
-  background: @component-background;
+  padding: 20px 28px 28px;
+  background: var(--rbd-surface-0, #ffffff);
 
   > * {
     width: 100%;
@@ -480,7 +564,7 @@
   justify-content: space-between;
   gap: 12px;
   flex-wrap: wrap;
-  margin-bottom: 16px;
+  margin-bottom: 18px;
 }
 
 .toolbarFilters {
@@ -526,8 +610,12 @@
       min-width: 0;
     }
 
+    .ant-table-tbody > tr {
+      height: var(--rbd-table-row-h, 56px);
+    }
+
     .ant-table-tbody > tr > td {
-      vertical-align: top;
+      vertical-align: middle;
     }
 
     .ant-table-body {
@@ -536,6 +624,11 @@
 
     .ant-pagination {
       margin-top: 16px;
+    }
+
+    .ant-table-placeholder {
+      padding: 0 !important;
+      min-height: var(--rbd-table-empty-min-h, 280px);
     }
 
     .ant-table-placeholder .ant-table-row > td {
@@ -550,9 +643,9 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  min-height: 360px;
-  gap: 12px;
-  padding: 56px 16px;
+  min-height: var(--rbd-table-empty-min-h, 280px);
+  gap: 10px;
+  padding: 36px 24px;
   text-align: center;
 }
 
@@ -560,12 +653,12 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 64px;
-  height: 64px;
-  border-radius: 20px;
-  background: fade(@primary-color, 10%);
-  color: @primary-color;
-  font-size: @rbd-display-size;
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  background: var(--rbd-surface-2, #f1f3f5);
+  color: var(--rbd-text-color-secondary, #4b5563);
+  font-size: 22px;
 }
 
 .emptyStateTitle {

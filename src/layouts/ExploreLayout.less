@@ -3,10 +3,12 @@
 .exploreLayout {
   display: flex;
   flex-direction: row;
-  height: 100vh;
+  height: 100%;
+  min-height: var(--rbd-viewport-min-h, 640px);
   width: 100%;
+  min-width: var(--rbd-viewport-min-w, 960px);
   overflow: hidden;
-  background: var(--rbd-shell-bg, #ffffff);
+  background: var(--rbd-shell-bg, #f7f8fa);
 }
 
 .exploreBody {
@@ -15,9 +17,9 @@
   flex: 1;
   min-width: 0;
   min-height: 0;
-  height: 100vh;
+  height: 100%;
   overflow: hidden;
-  background: var(--rbd-shell-bg, #ffffff);
+  background: var(--rbd-shell-bg, #f7f8fa);
 }
 
 .contentScroll {

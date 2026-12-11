@@ -1025,10 +1025,10 @@ export default class EnterpriseShared extends PureComponent {
           })}
         <Lists
           key={appId}
-          // stylePro={{ margin: '10px' }}
+          stylePro={{ marginBottom: 0 }}
           Cols={
             <div
-              className={styles.h70}
+              className={`${styles.h70} ${styles.marketRow}`}
               onClick={e => {
                 e.stopPropagation();
                 if (types === 'localsContent') {
@@ -1038,31 +1038,15 @@ export default class EnterpriseShared extends PureComponent {
                 }
               }}
             >
-              <Col span={3} style={{ display: 'flex' }}>
-                {!isHelmContent && (
-                  <div
-                    className={styles.lt}
-                    onClick={e => {
-                      e.stopPropagation();
-                    }}
-                  >
-                    <Tooltip
-                      title={<FormattedMessage id='applicationMarket.localMarket.have.installNumber' />}
-                    >
-                      <div title={installNumber}>
-                        {globalUtil.nFormatter(installNumber)}
-                      </div>
-                    </Tooltip>
-                  </div>
-                )}
+              {/* 左区：应用图标 + 名称/状态 + 简介（统一双行均衡高度） */}
+              <div className={styles.marketAppCol}>
                 <div className={styles.imgs}>
                   {pic ? <img src={pic} alt="" /> : defaulAppImg}
                 </div>
-              </Col>
-              <Col span={12} className={styles.tits}>
-                <div>
-                  <p>
+                <div className={styles.marketAppInfo}>
+                  <div className={styles.marketAppTitleLine}>
                     <a
+                      className={styles.marketAppName}
                       onClick={e => {
                         e.stopPropagation();
                         this.showMarketAppDetail(item);
@@ -1070,55 +1054,58 @@ export default class EnterpriseShared extends PureComponent {
                     >
                       {appName || name}
                     </a>
-                  </p>
-                  <p>
-                    <Tooltip
-                      placement="topLeft"
-                      title={(helmInfo && helmInfo.description) || describe}
+                    {devStatus && (
+                      <span className={styles.dev_status}>{devStatus}</span>
+                    )}
+                  </div>
+                  <Tooltip
+                    placement="topLeft"
+                    title={(helmInfo && helmInfo.description) || describe || ''}
+                  >
+                    <p
+                      className={`${styles.marketAppDesc} ${
+                        !((helmInfo && helmInfo.description) || describe)
+                          ? styles.marketAppDescEmpty
+                          : ''
+                      }`}
                     >
-                      {(helmInfo && helmInfo.description) || describe}
-                    </Tooltip>
-                  </p>
-                </div>
-              </Col>
-              <Col span={3} className={styles.status}>
-                <div>
-                  {devStatus && (
-                    <p className={styles.dev_status}>{devStatus}</p>
-                  )}
-                  {versions && versions.length > 0 ? (
-                    <p className={styles.dev_version}>
-                      {isLocalsContent
-                        ? versions[isHelmContent ? 0 : versions.length - 1]
-                          .version
-                        : versions[0].app_version}
+                      {(helmInfo && helmInfo.description) || describe || '暂无应用简介'}
                     </p>
-                  ) : (
-                    <p className={styles.dev_version}>
-                      <FormattedMessage id='applicationMarket.localMarket.have.versions' />
-                    </p>
-                  )}
+                  </Tooltip>
                 </div>
-              </Col>
-              <Col span={4} className={styles.tags}>
+              </div>
+
+              {/* 中区：版本号 + 版本数 + 分类标签 */}
+              <div className={styles.marketVersionCol}>
+                {versions && versions.length > 0 ? (
+                  <span className={styles.dev_version}>
+                    {isLocalsContent
+                      ? versions[isHelmContent ? 0 : versions.length - 1].version
+                      : versions[0].app_version}
+                  </span>
+                ) : (
+                  <span className={styles.dev_version}>
+                    <FormattedMessage id='applicationMarket.localMarket.have.versions' />
+                  </span>
+                )}
+                {versions && versions.length > 1 && (
+                  <span className={styles.versionCountHint}>
+                    {versions.length} 个版本
+                  </span>
+                )}
                 {tags &&
                   tags.length > 0 &&
-                  tags.map((items, index) => {
-                    if (index > 2) {
-                      return null;
-                    }
-                    return (
-                      <div
-                        key={isLocalsContent ? items.tag_id : items}
-                        style={{ marginRight: '5px' }}
-                      >
-                        {isLocalsContent ? items.name : items}
-                      </div>
-                    );
-                  })}
-                {tags && tags.length > 3 && (
+                  tags.slice(0, 2).map(items => (
+                    <span
+                      key={isLocalsContent ? items.tag_id : items}
+                      className={styles.marketTagChip}
+                    >
+                      {isLocalsContent ? items.name : items}
+                    </span>
+                  ))}
+                {tags && tags.length > 2 && (
                   <a
-                    style={{ marginLeft: '5px' }}
+                    className={styles.marketMoreTag}
                     onClick={e => {
                       e.stopPropagation();
                       const customTags = isLocalsContent
@@ -1127,15 +1114,32 @@ export default class EnterpriseShared extends PureComponent {
                       this.handleOpenMoreTags(customTags);
                     }}
                   >
-                    <FormattedMessage id='enterpriseOverview.team.more' />
+                    +{tags.length - 2}
                   </a>
                 )}
-              </Col>
-              <Col
-                span={2}
-                className={styles.tags}
-                style={{ justifyContent: 'center' }}
-              >
+              </div>
+
+              {/* 右中区：安装次数 */}
+              {!isHelmContent && (
+                <div
+                  className={styles.marketInstallCol}
+                  onClick={e => {
+                    e.stopPropagation();
+                  }}
+                >
+                  <Tooltip
+                    title={<FormattedMessage id='applicationMarket.localMarket.have.installNumber' />}
+                  >
+                    <span className={styles.marketInstallNum} title={installNumber}>
+                      {globalUtil.nFormatter(installNumber)}
+                      <small>次安装</small>
+                    </span>
+                  </Tooltip>
+                </div>
+              )}
+
+              {/* 右区：安装按钮 */}
+              <div className={styles.marketActionCol}>
                 <div
                   className={styles.installBox}
                   onClick={e => {
@@ -1165,7 +1169,7 @@ export default class EnterpriseShared extends PureComponent {
                     <FormattedMessage id='applicationMarket.localMarket.have.install' />
                   </div>
                 </div>
-              </Col>
+              </div>
             </div>
           }
           overlay={managementMenu ? managementMenu(item) : null}
@@ -1704,17 +1708,25 @@ export default class EnterpriseShared extends PureComponent {
             <Spin />
           </div>
         ) : componentList && componentList.length > 0 ? (
-          componentList.map((item, index) => {
-            const { pic, versions_info: versions } = item;
-            return this.handleLists(
-              'localsContent',
-              managementMenu,
-              item,
-              pic,
-              versions,
-              index
-            );
-          })
+          <div className={styles.marketListFrame}>
+            <div className={styles.marketListHeader}>
+              <span className={styles.marketHeaderApp}>应用模版</span>
+              <span className={styles.marketHeaderVersion}>版本与标签</span>
+              <span className={styles.marketHeaderInstall}>安装次数</span>
+              <span className={styles.marketHeaderAction}>操作</span>
+            </div>
+            {componentList.map((item, index) => {
+              const { pic, versions_info: versions } = item;
+              return this.handleLists(
+                'localsContent',
+                managementMenu,
+                item,
+                pic,
+                versions,
+                index
+              );
+            })}
+          </div>
         ) : (
           noLocalMarket
         )}
@@ -1862,7 +1874,6 @@ export default class EnterpriseShared extends PureComponent {
         <PageHeaderLayout
           title={<FormattedMessage id="applicationMarket.pageHeaderLayout.title" />}
           content={<FormattedMessage id="applicationMarket.PageHeaderLayout.content" />}
-          titleSvg={pageheaderSvg.getPageHeaderSvg('shareAlt', 20)}
           isContent={true}
         >
           {showMarketCloudAuth && (

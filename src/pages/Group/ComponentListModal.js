@@ -472,7 +472,7 @@ export default class ComponentListModal extends Component {
                       height: '20px',
                       width: '20px',
                       display: 'inline-block',
-                      background: '#1890ff',
+                      background: '#0071e3',
                       verticalAlign: 'top',
                       marginRight: '3px'
                     }}

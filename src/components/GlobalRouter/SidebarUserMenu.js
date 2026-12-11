@@ -196,6 +196,9 @@ export default class SidebarUserMenu extends PureComponent {
     }
 
     const displayName = currentUser.nick_name || currentUser.user_name || '';
+    const subText =
+      currentUser.email ||
+      (currentUser.is_enterprise_admin ? '平台管理员' : '工作空间成员');
     const trigger = (
       <div
         className={`${styles.userTrigger} ${collapsed ? styles.userTriggerCollapsed : ''} ${
@@ -203,7 +206,7 @@ export default class SidebarUserMenu extends PureComponent {
         }`}
       >
         <Avatar
-          size={collapsed ? 28 : 28}
+          size={collapsed ? 32 : 36}
           className={styles.userTriggerAvatar}
           src={currentUser.logo || userIcon}
         >
@@ -213,11 +216,26 @@ export default class SidebarUserMenu extends PureComponent {
           <>
             <div className={styles.userTriggerMeta}>
               <div className={styles.userTriggerName}>{displayName}</div>
-              {currentUser.email ? (
-                <div className={styles.userTriggerSub}>{currentUser.email}</div>
+              {subText ? (
+                <div className={styles.userTriggerSub}>{subText}</div>
               ) : null}
             </div>
-            <ModernIcon name="more" size={16} className={styles.userTriggerMore} />
+            <svg
+              width="14"
+              height="14"
+              viewBox="0 0 16 16"
+              fill="none"
+              className={styles.userTriggerChevron}
+              aria-hidden="true"
+            >
+              <path
+                d="M5.25 6.25L8 3.5L10.75 6.25M5.25 9.75L8 12.5L10.75 9.75"
+                stroke="currentColor"
+                strokeWidth="1.4"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
           </>
         )}
       </div>

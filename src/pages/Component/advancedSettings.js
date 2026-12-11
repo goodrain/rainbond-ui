@@ -162,20 +162,47 @@ export default class advancedSettings extends Component {
     const advancedRenderKey = `${activeTab[0]}-${refreshKey}-${pendingMutationRefreshKey}`;
     return (
       <div>
-        <Row>
-          <Menu
-            onSelect={this.changeMenu}
-            selectedKeys={activeTab}
-            style={{ paddingBottom: 10, border: 0 }}
-            mode="horizontal"
-          >
-            {tabs.map(tab => (
-              <Menu.Item key={tab.key}>
+        <div
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 4,
+            padding: 4,
+            marginBottom: 18,
+            borderRadius: 10,
+            background: '#f1f3f5'
+          }}
+          role="tablist"
+          aria-label="高级设置分组"
+        >
+          {tabs.map(tab => {
+            const isActive = activeTab && activeTab[0] === tab.key;
+            return (
+              <button
+                key={tab.key}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                onClick={() => this.changeMenu({ selectedKeys: [tab.key] })}
+                style={{
+                  height: 30,
+                  padding: '0 14px',
+                  border: 0,
+                  borderRadius: 7,
+                  background: isActive ? '#ffffff' : 'transparent',
+                  color: isActive ? '#0f172a' : '#4b5563',
+                  fontSize: 13,
+                  fontWeight: isActive ? 600 : 500,
+                  cursor: 'pointer',
+                  boxShadow: isActive ? '0 1px 2px rgba(15, 23, 42, 0.08)' : 'none',
+                  transition: 'background 0.14s ease, color 0.14s ease, box-shadow 0.14s ease'
+                }}
+              >
                 {tab.tab}
-              </Menu.Item>
-            ))}
-          </Menu>
-        </Row>
+              </button>
+            );
+          })}
+        </div>
         <TransitionGroup
           style={{
             position: 'relative',

@@ -247,7 +247,7 @@ export default class CloudApp extends PureComponent {
           <div className={BasicListStyles.extraContent}>
             <RadioGroup>
               <RadioButton
-                style={{ background: '#4D73B1', color: '#fff' }}
+                style={{ background: '#0071e3', color: '#fff' }}
                 onClick={this.handleClose}
               >
                 关闭

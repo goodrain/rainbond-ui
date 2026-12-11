@@ -8,7 +8,7 @@ import styles from '../index.less';
 import { getTablePagination, getTableScroll } from '../helpers';
 import { formatBrowserLocalTime } from '../utils';
 
-const HELM_TABLE_SCROLL_X = 1180;
+const HELM_TABLE_SCROLL_X = 940;
 
 class HelmTab extends PureComponent {
   render() {
@@ -30,8 +30,7 @@ class HelmTab extends PureComponent {
         title: formatMessage({ id: 'resourceCenter.common.releaseName' }),
         dataIndex: 'name',
         key: 'name',
-        width: 220,
-        fixed: 'left',
+        width: 190,
         render: (text, record) => (
           <span className={styles.resourceLink} onClick={() => onDetail(record)}>
             {text}
@@ -49,21 +48,21 @@ class HelmTab extends PureComponent {
           </span>
         ),
       },
-      { title: formatMessage({ id: 'resourceCenter.common.status' }), dataIndex: 'status', key: 'status', width: 120, render: value => <StatusDot status={value} /> },
-      { title: formatMessage({ id: 'resourceCenter.common.version' }), dataIndex: 'version', key: 'version', width: 100, align: 'center', render: value => value || '-' },
-      { title: formatMessage({ id: 'resourceCenter.common.namespace' }), dataIndex: 'namespace', key: 'namespace', width: 180, render: value => <code className={styles.monoCode}>{value || '-'}</code> },
+      { title: formatMessage({ id: 'resourceCenter.common.status' }), dataIndex: 'status', key: 'status', width: 108, render: value => <StatusDot status={value} /> },
+      { title: formatMessage({ id: 'resourceCenter.common.version' }), dataIndex: 'version', key: 'version', width: 82, align: 'center', render: value => value || '-' },
+      { title: formatMessage({ id: 'resourceCenter.common.namespace' }), dataIndex: 'namespace', key: 'namespace', width: 140, render: value => <code className={styles.monoCode}>{value || '-'}</code> },
       {
         title: formatMessage({ id: 'resourceCenter.common.updatedAt' }),
         dataIndex: 'updated',
         key: 'updated',
-        width: 180,
+        width: 164,
         render: value => <span className={styles.tableAuxText}>{formatBrowserLocalTime(value)}</span>,
       },
       {
         title: formatMessage({ id: 'resourceCenter.common.operation' }),
         key: 'action',
-        width: 140,
-        fixed: 'right',
+        width: 120,
+        align: 'right',
         render: (_, record) => (
           <span>
             <a className={styles.resourceLink} onClick={() => onDetail(record)}>{formatMessage({ id: 'resourceCenter.common.detail' })}</a>

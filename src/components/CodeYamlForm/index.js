@@ -262,70 +262,95 @@ export default class Index extends PureComponent {
     return (
       <>
         <div className={styles.yaml_container}>
-          <Form {...formItemLayout} layout="vertical" onSubmit={this.handleSubmit}>
-            {!group_id && <>
-              <Form.Item
-                label={formatMessage({ id: 'popover.newApp.appName' })}
-                {...formItemLayout}
-              >
-                {getFieldDecorator('group_name', {
-                  initialValue: this.props.form.getFieldValue('service_cname') || '',
-                  rules: getGroupNameRules()
-                })(<Input placeholder={formatMessage({ id: 'popover.newApp.appName.placeholder' })} />)}
-              </Form.Item>
-              <Form.Item {...formItemLayout} label={formatMessage({ id: 'popover.newApp.appEngName' })}>
-                {getFieldDecorator('k8s_app', {
-                  initialValue: this.generateEnglishName(this.props.form.getFieldValue('group_name') || ''),
-                  rules: getK8sAppNameRules()
-                })(<Input placeholder={formatMessage({ id: 'popover.newApp.appEngName.placeholder' })} />)}
-              </Form.Item>
-            </>}
-            <Form.Item
-              label={formatMessage({ id: 'teamAdd.create.upload.uploadFiles' })}
-              extra={formatMessage({ id: 'teamAdd.create.upload.uploadYaml' })}
-            >
-              {getFieldDecorator('packageTarFile', {
-
-              })(
-                <Dragger
-                  fileList={fileList}
-                  accept=".yaml,.yml"
-                  name="packageTarFile"
-                  onChange={this.onChangeUpload}
-                  onRemove={this.onRemove}
-                  action={record.upload_url}
-                  headers={myheaders}
-                  multiple={true}
-                >
-                  <p className="ant-upload-drag-icon">
-                    <Icon type="inbox" />
-                  </p>
-                </Dragger>
-              )}
-            </Form.Item>
-            <Form.Item label={formatMessage({ id: 'teamAdd.create.fileList' })}>
-              {existFileList.length > 0 ?
-                (<div className={styles.update}>
-                  <div className={styles.delete}>
-                    <Icon onClick={this.handleJarWarUploadDelete} style={{ marginLeft: '12px', color: 'red', cursor: 'pointer' }} type="close" />
+          <Form {...formItemLayout} layout="vertical" hideRequiredMark onSubmit={this.handleSubmit}>
+            {!group_id && (
+              <div className="rbd-form-section">
+                <div className="rbd-form-section-head">
+                  <div className="rbd-form-section-title-group">
+                    <h3 className="rbd-form-section-title">基本信息</h3>
+                    <p className="rbd-form-section-desc">设置应用显示名称及集群英文标识</p>
                   </div>
-                  {existFileList.map((item) => {
-                    return (
-                      <div className={styles.fileName}>
-                        <Icon style={{ marginRight: '6px' }} type="inbox" />
-                        {item}
-                      </div>
-                    )
-                  })}
                 </div>
+                <div className="rbd-form-grid-2">
+                  <Form.Item
+                    label={formatMessage({ id: 'popover.newApp.appName' })}
+                    {...formItemLayout}
+                  >
+                    {getFieldDecorator('group_name', {
+                      initialValue: this.props.form.getFieldValue('service_cname') || '',
+                      rules: getGroupNameRules()
+                    })(<Input placeholder={formatMessage({ id: 'popover.newApp.appName.placeholder' })} />)}
+                  </Form.Item>
+                  <Form.Item {...formItemLayout} label={formatMessage({ id: 'popover.newApp.appEngName' })}>
+                    {getFieldDecorator('k8s_app', {
+                      initialValue: this.generateEnglishName(this.props.form.getFieldValue('group_name') || ''),
+                      rules: getK8sAppNameRules()
+                    })(<Input placeholder={formatMessage({ id: 'popover.newApp.appEngName.placeholder' })} />)}
+                  </Form.Item>
+                </div>
+              </div>
+            )}
+            <div className="rbd-form-section">
+              <div className="rbd-form-section-head">
+                <div className="rbd-form-section-title-group">
+                  <h3 className="rbd-form-section-title">YAML 配置文件</h3>
+                  <p className="rbd-form-section-desc">上传一个或多个 Kubernetes YAML 文件，平台将自动解析并部署资源</p>
+                </div>
+              </div>
+              <Form.Item
+                label={formatMessage({ id: 'teamAdd.create.upload.uploadFiles' })}
+                extra={formatMessage({ id: 'teamAdd.create.upload.uploadYaml' })}
+              >
+                {getFieldDecorator('packageTarFile', {
+
+                })(
+                  <Dragger
+                    fileList={fileList}
+                    accept=".yaml,.yml"
+                    name="packageTarFile"
+                    onChange={this.onChangeUpload}
+                    onRemove={this.onRemove}
+                    action={record.upload_url}
+                    headers={myheaders}
+                    multiple={true}
+                  >
+                    <p className="ant-upload-drag-icon">
+                      <Icon type="inbox" />
+                    </p>
+                    <p className="ant-upload-text">点击或拖拽 YAML 文件到此区域上传</p>
+                    <p className="ant-upload-hint">支持同时上传多个 .yaml / .yml 配置文件</p>
+                  </Dragger>
+                )}
+              </Form.Item>
+              <Form.Item label={formatMessage({ id: 'teamAdd.create.fileList' })}>
+                {existFileList.length > 0 ? (
+                  <div className="rbd-upload-file-list">
+                    {existFileList.map((item, idx) => (
+                      <div key={`${item}-${idx}`} className="rbd-upload-file-row">
+                        <div className="rbd-upload-file-name">
+                          <Icon type="file-text" />
+                          <span title={item}>{item}</span>
+                        </div>
+                        {idx === 0 && (
+                          <button
+                            type="button"
+                            className="rbd-upload-file-del"
+                            onClick={this.handleJarWarUploadDelete}
+                            aria-label="delete"
+                          >
+                            <Icon type="delete" />
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
                 ) : (
-                  <div className={styles.empty}>
+                  <div className="rbd-upload-empty">
                     {formatMessage({ id: 'teamAdd.create.null_data' })}
                   </div>
-                )
-              }
-
-            </Form.Item>
+                )}
+              </Form.Item>
+            </div>
             {showSubmitBtn && (
               <Form.Item
                 wrapperCol={{

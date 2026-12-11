@@ -830,7 +830,7 @@ export default class AppShareBase extends PureComponent {
                   dep_service_name.length > 0 &&
                   dep_service_name.map((item, index) => (
                     <span
-                      style={{ marginLeft: '5px', color: '#4d73b1' }}
+                      style={{ marginLeft: '5px', color: '#0071e3' }}
                       key={index}
                     >
                       {item}

@@ -1,43 +1,69 @@
+/* Rainbond Design System 1.0 · 企业用户管理（16px 悬浮岛 + 深钴蓝主按钮） */
 .automaTictelescopingSwitch {
   :global {
-
-
     .ant-switch::after {
-      background: #C8C8C8 !important;
-      width     : 20px !important;
-      height    : 20px !important;
-
+      width: 18px !important;
+      height: 18px !important;
     }
   }
 }
 
-.btns,.btns:hover {
-  background    : #4D73B1;
-  box-shadow    : 1px 0 2px 0 rgba(0, 0, 0, 0.30);
-  font-family   : PingFangSC-Regular;
-  font-size     : 12px;
-  color         : #FFFFFF;
+.btns {
+  background: var(--rbd-primary-color, #0071e3);
+  border-color: var(--rbd-primary-color, #0071e3);
+  box-shadow: var(--rbd-shadow-btn-primary);
+  font-family: var(--rbd-font-sans);
+  font-size: var(--rbd-text-sm, 13.5px);
+  color: #ffffff;
   letter-spacing: 0;
+
+  &:hover,
+  &:focus {
+    background: var(--rbd-brand-hover, #005ec2);
+    border-color: var(--rbd-brand-hover, #005ec2);
+    color: #ffffff;
+  }
 }
+
 .bor {
-  border-left: 1px solid #F4F4F4;
-  height     : 70px;
-  display    : flex;
-  align-items: center;
-}
-.cardHeader{
+  border-left: 1px solid var(--rbd-border-subtle, #eef0f3);
+  min-height: 64px;
   display: flex;
   align-items: center;
-  border-top-left-radius: 5px;
-  border-top-right-radius: 5px;
-  padding: 18px 24px;
-  border-bottom: 1px solid #e3e3e3;
-  background-color: #fafbfc;
 }
-.cardBody{
-  :global{
-    .ant-card-body{
+
+.cardHeader {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  border-top-left-radius: var(--rbd-radius-xl, 16px);
+  border-top-right-radius: var(--rbd-radius-xl, 16px);
+  padding: 18px 24px;
+  border-bottom: 1px solid var(--rbd-border-subtle, #eef0f3);
+  background-color: var(--rbd-surface-0, #ffffff);
+}
+
+.cardBody {
+  background: var(--rbd-surface-0, #ffffff);
+  border-radius: var(--rbd-radius-xl, 16px);
+  box-shadow: var(--rbd-shadow-surface);
+  overflow: hidden;
+
+  :global {
+    .ant-card {
+      border: 0 !important;
+      box-shadow: none !important;
+      background: transparent;
+    }
+
+    .ant-card-body {
       padding: 0;
+    }
+
+    .ant-table {
+      border: 0 !important;
+      border-radius: 0 !important;
     }
   }
 }

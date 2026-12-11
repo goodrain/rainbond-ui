@@ -748,7 +748,7 @@ const cloud = {
         return <span style={{ color: 'green' }}>{formatMessage({id:'utils.getAliyunClusterStatus.operation'})}</span>;
 
       case 'initial':
-        return <span style={{ color: '#1890ff' }}>{formatMessage({id:'utils.getAliyunClusterStatus.Initializing'})}</span>;
+        return <span style={{ color: '#0071e3' }}>{formatMessage({id:'utils.getAliyunClusterStatus.Initializing'})}</span>;
       case 'deleting':
         return <span style={{ color: 'red' }}>{formatMessage({id:'utils.getAliyunClusterStatus.Deleting'})}</span>;
       case 'offline':

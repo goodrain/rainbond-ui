@@ -1,50 +1,18 @@
-.storeList{
-    // padding-right: 20%;
-    color: @primary-color;
-    font-size: @rbd-content-size;
-    line-height: @rbd-content-line-height;
-    cursor: pointer;
-    text-align: right;
+.storeList {
+  margin: 8px 0 0;
+  color: var(--rbd-primary-color, #0071e3);
+  font-size: var(--rbd-text-xs, 12px);
+  font-weight: 500;
+  line-height: 1.5;
+  cursor: pointer;
+  text-align: right;
 }
 .yaml_container {
-    :global {
-        // 统一表单标签样式
-        .ant-form-item-label > label {
-          font-size: 14px !important;
-          color: rgba(0, 0, 0, 0.85) !important;
-          font-weight: 600 !important;
-        }
-        .ant-upload {
-          width: 200px;
-        }
-        .ant-form-item-children{
-          display: flex;
-        }
-        .ant-upload-list-item-info{
-          margin-right: 12px;
-        }
+  :global {
+    .ant-upload-list-item-info {
+      margin-right: 12px;
     }
-    .update{
-      width: 300px;
-      display: flex;
-      max-height: 200px;
-      overflow: hidden;
-      padding: 16px 24px;
-      border: 1px solid #e3e3e3;
-      position: relative;
-      .delete{
-        position: absolute;
-        top: -5%;
-        right: 2%;
-      }
-      .fileName{
-        width: 250px;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        line-height: 24px;
-      }
-    }
+  }
 }
 .file{
   width: 250px;

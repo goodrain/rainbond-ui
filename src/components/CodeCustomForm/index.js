@@ -552,221 +552,211 @@ export default class Index extends PureComponent {
               </div>
             </Form.Item>
           )}
-          <Form.Item
-            {...is_language}
-            label={
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%' }}>
-                <span>{formatMessage({ id: 'teamAdd.create.form.service_cname' })}</span>
-                {!autoUseDemo && (
-                  <Button
-                    type="link"
-                    size="small"
-                    style={{ padding: 0, height: 'auto', fontSize: 14, display: 'flex', alignItems: 'center' }}
-                    onClick={this.handleToggleDemoSelect}
-                  >
-                    <svg
-                      xmlns="http://www.w3.org/2000/svg"
-                      width="16"
-                      height="16"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      style={{ marginRight: 4 }}
-                    >
-                      <path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z" />
-                      <path d="M20 3v4" />
-                      <path d="M22 5h-4" />
-                      <path d="M4 17v2" />
-                      <path d="M5 18H3" />
-                    </svg>
-                    {showDemoSelect ? formatMessage({ id: 'teamAdd.create.demo.cancel' }) : formatMessage({ id: 'teamAdd.create.demo.use' })}
-                  </Button>
-                )}
+          <div className="rbd-form-section">
+            <div className="rbd-form-section-head">
+              <div className="rbd-form-section-title-group">
+                <h3 className="rbd-form-section-title">基本信息</h3>
+                <p className="rbd-form-section-desc">设置组件显示名称及集群内英文标识</p>
               </div>
-            }
-          >
-            <div style={{ display: 'flex', gap: 8 }}>
-              <div style={{ flex: showDemoSelect ? 2 : 1, transition: 'flex 0.3s ease' }}>
+              {!autoUseDemo && (
+                <button
+                  type="button"
+                  className="rbd-form-demo-btn"
+                  onClick={this.handleToggleDemoSelect}
+                >
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    width="14"
+                    height="14"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z" />
+                    <path d="M20 3v4" />
+                    <path d="M22 5h-4" />
+                    <path d="M4 17v2" />
+                    <path d="M5 18H3" />
+                  </svg>
+                  {showDemoSelect ? formatMessage({ id: 'teamAdd.create.demo.cancel' }) : formatMessage({ id: 'teamAdd.create.demo.use' })}
+                </button>
+              )}
+            </div>
+            {showDemoSelect && (
+              <Form.Item {...is_language} label={formatMessage({ id: 'teamAdd.create.demo.select' })}>
+                <Select
+                  disabled={isDemoLocked}
+                  placeholder={formatMessage({ id: 'teamAdd.create.demo.select' })}
+                  value={selectedDemo}
+                  onChange={this.handleDemoChange}
+                  style={{ width: '100%' }}
+                >
+                  {sourceExamples.map(example => (
+                    <Option key={example.id} value={example.id}>
+                      {this.getExampleLabel(example)}
+                    </Option>
+                  ))}
+                </Select>
+              </Form.Item>
+            )}
+            <div className="rbd-form-grid-2">
+              <Form.Item {...is_language} label={formatMessage({ id: 'teamAdd.create.form.service_cname' })}>
                 {getFieldDecorator('service_cname', {
                   initialValue: data.service_cname || '',
                   rules: getServiceNameRules()
                 })(
                   <Input placeholder={DEFAULT_DEMO.name} disabled={isDemoLocked} />
                 )}
+              </Form.Item>
+              {/* 集群内组件名称 */}
+              <Form.Item {...is_language} label={formatMessage({ id: 'teamAdd.create.form.k8s_component_name' })}>
+                {getFieldDecorator('k8s_component_name', {
+                  initialValue: this.generateEnglishName(form.getFieldValue('service_cname')),
+                  rules: getK8sComponentNameRules()
+                })(<Input placeholder={DEFAULT_DEMO.name} disabled={isDemoLocked} />)}
+              </Form.Item>
+            </div>
+          </div>
+
+          <div className="rbd-form-section">
+            <div className="rbd-form-section-head">
+              <div className="rbd-form-section-title-group">
+                <h3 className="rbd-form-section-title">仓库与构建来源</h3>
+                <p className="rbd-form-section-desc">填写源码仓库地址与目标分支，平台将自动识别语言并构建</p>
               </div>
-              {showDemoSelect && (
-                <div style={{ flex: 1, transition: 'flex 0.3s ease' }}>
-                  <Select
-                    disabled={isDemoLocked}
-                    placeholder={formatMessage({ id: 'teamAdd.create.demo.select' })}
-                    value={selectedDemo}
-                    onChange={this.handleDemoChange}
-                    style={{ width: '100%' }}
-                  >
-                    {sourceExamples.map(example => (
-                      <Option key={example.id} value={example.id}>
-                        {this.getExampleLabel(example)}
-                      </Option>
-                    ))}
-                  </Select>
+            </div>
+            <Form.Item {...is_language} label={formatMessage({ id: 'teamAdd.create.code.address' })}>
+              {getFieldDecorator('git_url', {
+                initialValue: data.git_url || '',
+                force: true,
+                rules: getGitUrlRules(createUrlValidator(serverType))
+              })(
+                <Input
+                  data-testid="rbd-create-code-giturl"
+                  addonBefore={prefixSelector}
+                  disabled={isDemoLocked}
+                  placeholder={DEFAULT_DEMO.gitUrl}
+                />
+              )}
+            </Form.Item>
+            {!isDemoLocked && gitUrl && isSSH && this.fetchCheckboxGroup('showKey', serverType)}
+            {gitUrl &&
+              !isDemoLocked &&
+              isHttp &&
+              this.fetchCheckboxGroup('showUsernameAndPass', serverType)}
+
+            {showUsernameAndPass && isHttp && (
+              <div className="rbd-form-grid-2">
+                <Form.Item {...is_language} label={formatMessage({ id: "teamAdd.create.form.user" })}>
+                  {getFieldDecorator('username_1', {
+                    initialValue: data.username || '',
+                    rules: getUsernameRules()
+                  })(<Input autoComplete="off" placeholder={formatMessage({ id: 'placeholder.username_1' })} />)}
+                </Form.Item>
+                <Form.Item {...is_language} label={formatMessage({ id: "teamAdd.create.form.password" })}>
+                  {getFieldDecorator('password_1', {
+                    initialValue: data.password || '',
+                    rules: getPasswordRules()
+                  })(
+                    <Input
+                      autoComplete="new-password"
+                      type="password"
+                      placeholder={formatMessage({ id: 'placeholder.password_1' })}
+                    />
+                  )}
+                </Form.Item>
+              </div>
+            )}
+
+            <div className={subdirectories && serverType === 'git' ? 'rbd-form-grid-2' : undefined}>
+              {serverType !== 'oss' && (
+                <Form.Item {...is_language} label={formatMessage({ id: 'teamAdd.create.code.versions' })}>
+                  {getFieldDecorator('code_version', {
+                    initialValue: data.code_version || '',
+                    rules: getCodeVersionRules()
+                  })(
+                    <Input
+                      data-testid="rbd-create-code-branch"
+                      addonBefore={versionSelector}
+                      disabled={isDemoLocked}
+                      placeholder={DEFAULT_DEMO.codeVersion}
+                    />
+                  )}
+                </Form.Item>
+              )}
+              {subdirectories && serverType === 'git' && (
+                <Form.Item {...is_language} label={formatMessage({ id: 'teamAdd.create.code.path' })}>
+                  {getFieldDecorator('subdirectories', {
+                    initialValue: '',
+                    rules: getSubdirectoriesRules()
+                  })(<Input placeholder={formatMessage({ id: 'placeholder.subdirectories' })} disabled={isDemoLocked} />)}
+                </Form.Item>
+              )}
+            </div>
+
+            {archLength === 2 &&
+              <Form.Item {...is_language} label={formatMessage({ id: 'enterpriseColony.mgt.node.framework' })}>
+                {getFieldDecorator('arch', {
+                  initialValue: arch,
+                  rules: getArchRules()
+                })(
+                  <Radio.Group>
+                    <Radio value='amd64'>amd64</Radio>
+                    <Radio value='arm64'>arm64</Radio>
+                  </Radio.Group>
+                )}
+              </Form.Item>}
+          </div>
+
+          {!group_id && !isDemoLocked && (
+            <div className="rbd-form-accordion">
+              <button
+                type="button"
+                className="rbd-form-accordion-trigger"
+                onClick={() => this.setState({ showAdvanced: !this.state.showAdvanced })}
+              >
+                <span>
+                  <span className="rbd-form-accordion-title">
+                    {formatMessage({ id: 'kubeblocks.database.create.form.advanced.title' })}
+                  </span>
+                  <span className="rbd-form-accordion-sub">自定义所属应用名称与集群标识</span>
+                </span>
+                <Icon className="rbd-form-accordion-icon" type={this.state.showAdvanced ? "up" : "down"} />
+              </button>
+
+              {this.state.showAdvanced && (
+                <div className="rbd-form-accordion-body">
+                  <div className="rbd-form-grid-2">
+                    <Form.Item
+                      label={formatMessage({ id: 'popover.newApp.appName' })}
+                      colon={false}
+                      {...formItemLayout}
+                    >
+                      {getFieldDecorator('group_name', {
+                        initialValue: this.props.form.getFieldValue('service_cname') || '',
+                        rules: getGroupNameRules()
+                      })(<Input
+                        placeholder={formatMessage({ id: 'popover.newApp.appName.placeholder' })}
+                      />
+                      )}
+                    </Form.Item>
+                    <Form.Item {...formItemLayout} label={formatMessage({ id: 'teamAdd.create.form.k8s_app_name' })}>
+                      {getFieldDecorator('k8s_app', {
+                        initialValue: this.generateEnglishName(this.props.form.getFieldValue('group_name') || ''),
+                        rules: getK8sComponentNameRules()
+                      })(<Input
+                        placeholder={formatMessage({ id: 'placeholder.appEngName' })}
+                      />
+                      )}
+                    </Form.Item>
+                  </div>
                 </div>
               )}
             </div>
-          </Form.Item>
-          {/* 集群内组件名称 */}
-          <Form.Item {...is_language} label={formatMessage({ id: 'teamAdd.create.form.k8s_component_name' })}>
-            {getFieldDecorator('k8s_component_name', {
-              initialValue: this.generateEnglishName(form.getFieldValue('service_cname')),
-              rules: getK8sComponentNameRules()
-            })(<Input placeholder={DEFAULT_DEMO.name} disabled={isDemoLocked} />)}
-          </Form.Item>
-          <Form.Item {...is_language} label={formatMessage({ id: 'teamAdd.create.code.address' })}>
-            {getFieldDecorator('git_url', {
-              initialValue: data.git_url || '',
-              force: true,
-              rules: getGitUrlRules(createUrlValidator(serverType))
-            })(
-              <Input
-                data-testid="rbd-create-code-giturl"
-                addonBefore={prefixSelector}
-                disabled={isDemoLocked}
-                placeholder={DEFAULT_DEMO.gitUrl}
-              />
-            )}
-          </Form.Item>
-          {!isDemoLocked && gitUrl && isSSH && this.fetchCheckboxGroup('showKey', serverType)}
-          {gitUrl &&
-            !isDemoLocked &&
-            isHttp &&
-            this.fetchCheckboxGroup('showUsernameAndPass', serverType)}
-
-          {showUsernameAndPass && isHttp && (
-            <Form.Item {...is_language} label={formatMessage({ id: "teamAdd.create.form.user" })}>
-              {getFieldDecorator('username_1', {
-                initialValue: data.username || '',
-                rules: getUsernameRules()
-              })(<Input autoComplete="off" placeholder={formatMessage({ id: 'placeholder.username_1' })} />)}
-            </Form.Item>
           )}
-          {showUsernameAndPass && isHttp && (
-            <Form.Item {...is_language} label={formatMessage({ id: "teamAdd.create.form.password" })}>
-              {getFieldDecorator('password_1', {
-                initialValue: data.password || '',
-                rules: getPasswordRules()
-              })(
-                <Input
-                  autoComplete="new-password"
-                  type="password"
-                  placeholder={formatMessage({ id: 'placeholder.password_1' })}
-                />
-              )}
-            </Form.Item>
-          )}
-
-          {subdirectories && serverType === 'git' && (
-            <Form.Item {...is_language} label={formatMessage({ id: 'teamAdd.create.code.path' })}>
-              {getFieldDecorator('subdirectories', {
-                initialValue: '',
-                rules: getSubdirectoriesRules()
-              })(<Input placeholder={formatMessage({ id: 'placeholder.subdirectories' })} disabled={isDemoLocked} />)}
-            </Form.Item>
-          )}
-          {serverType !== 'oss' && (
-            <Form.Item {...is_language} label={formatMessage({ id: 'teamAdd.create.code.versions' })}>
-              {getFieldDecorator('code_version', {
-                initialValue: data.code_version || '',
-                rules: getCodeVersionRules()
-              })(
-                <Input
-                  data-testid="rbd-create-code-branch"
-                  addonBefore={versionSelector}
-                  disabled={isDemoLocked}
-                  placeholder={DEFAULT_DEMO.codeVersion}
-                />
-              )}
-            </Form.Item>
-          )}
-
-          {archLength === 2 &&
-            <Form.Item {...is_language} label={formatMessage({ id: 'enterpriseColony.mgt.node.framework' })}>
-              {getFieldDecorator('arch', {
-                initialValue: arch,
-                rules: getArchRules()
-              })(
-                <Radio.Group>
-                  <Radio value='amd64'>amd64</Radio>
-                  <Radio value='arm64'>arm64</Radio>
-                </Radio.Group>
-              )}
-            </Form.Item>}
-          {!group_id && !isDemoLocked && <>
-            <div className="advanced-btn">
-              <Button
-                type="link"
-                style={{
-                  fontWeight: 500,
-                  fontSize: 14,
-                  padding: '0px 0',
-                  display: 'flex',
-                  alignItems: 'center',
-                  // color: '#1890ff'
-                }}
-                onClick={() => this.setState({ showAdvanced: !this.state.showAdvanced })}
-              >
-                <Icon type={this.state.showAdvanced ? "up" : "down"} />
-                {formatMessage({ id: 'kubeblocks.database.create.form.advanced.title' })}
-              </Button>
-            </div>
-
-            {this.state.showAdvanced && (
-              <div
-                className="userpass-card">
-                <div className="advanced-divider" style={{ margin: '0 0 10px 0' }} />
-                <Form.Item
-                  label={formatMessage({ id: 'popover.newApp.appName' })}
-                  colon={false}
-                  {...formItemLayout}
-                  style={{ marginBottom: 18 }}
-                >
-                  {getFieldDecorator('group_name', {
-                    initialValue: this.props.form.getFieldValue('service_cname') || '',
-                    rules: getGroupNameRules()
-                  })(<Input
-                    placeholder={formatMessage({ id: 'popover.newApp.appName.placeholder' })}
-                    style={{
-                      borderRadius: 6,
-                      height: 40,
-                      fontSize: 15,
-                      boxShadow: '0 1px 3px #f0f1f2',
-                      border: '1px solid #e6e6e6',
-                      transition: 'border 0.2s, box-shadow 0.2s'
-                    }}
-                  />
-                  )}
-                </Form.Item>
-                <Form.Item {...formItemLayout} label={formatMessage({ id: 'teamAdd.create.form.k8s_app_name' })}>
-                  {getFieldDecorator('k8s_app', {
-                    initialValue: this.generateEnglishName(this.props.form.getFieldValue('group_name') || ''),
-                    rules: getK8sComponentNameRules()
-                  })(<Input
-                    placeholder={formatMessage({ id: 'placeholder.appEngName' })}
-                    style={{
-                      borderRadius: 6,
-                      height: 40,
-                      fontSize: 15,
-                      boxShadow: '0 1px 3px #f0f1f2',
-                      border: '1px solid #e6e6e6',
-                      transition: 'border 0.2s, box-shadow 0.2s'
-                    }}
-                  />
-                  )}
-                </Form.Item>
-              </div>
-            )}
-          </>}
 
           {showSubmitBtn ? (
             <Form.Item

@@ -591,7 +591,7 @@ export default class Index extends PureComponent {
                     style={{
                       wordBreak: 'break-all',
                       wordWrap: 'break-word',
-                      color: '#1890ff'
+                      color: '#0071e3'
                     }}
                   >
                     <Button size="small"><FormattedMessage id='componentOverview.body.Ports.manage'/></Button>

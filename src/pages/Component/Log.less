@@ -1,12 +1,12 @@
 @import '~antd/lib/style/themes/default.less';
 
-// Main container
+// Rainbond Design System 1.0 · 现代日志终端容器
 .logContainer {
-  background: #fff;
-  border-radius: 8px;
+  background: var(--rbd-surface-0, #ffffff);
+  border-radius: 12px;
   overflow: hidden;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
-  border: 1px solid #e8e8e8;
+  box-shadow: none;
+  border: 1px solid var(--rbd-border-subtle, #e6e9ef);
 }
 
 // Header section
@@ -14,15 +14,15 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 12px 20px;
-  background: #fff;
-  border-bottom: 1px solid #e8e8e8;
+  padding: 12px 16px;
+  background: var(--rbd-surface-1, #f8f9fb);
+  border-bottom: 1px solid var(--rbd-border-subtle, #eef0f3);
 }
 
 .logHeaderLeft {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 12px;
 }
 
 .logHeaderRight {
@@ -32,30 +32,32 @@
 
 // Status indicator
 .logStatus {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 6px 12px;
-  background: #f5f5f5;
-  border-radius: 20px;
+  gap: 7px;
+  height: 28px;
+  padding: 0 11px;
+  background: var(--rbd-surface-0, #ffffff);
+  border: 1px solid var(--rbd-border-subtle, #e6e9ef);
+  border-radius: 999px;
 }
 
 .statusDot {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
   transition: all 0.3s ease;
 }
 
 .statusActive {
-  background: #52c41a;
-  box-shadow: 0 0 8px rgba(82, 196, 26, 0.6);
-  animation: pulse 1.5s infinite;
+  background: var(--rbd-success-text, #15803d);
+  box-shadow: 0 0 0 3px rgba(21, 128, 61, 0.16);
+  animation: pulse 1.8s infinite;
 }
 
 .statusInactive {
-  background: #faad14;
-  box-shadow: 0 0 4px rgba(250, 173, 20, 0.4);
+  background: var(--rbd-warning-text, #d97706);
+  box-shadow: 0 0 0 3px rgba(217, 119, 6, 0.14);
 }
 
 @keyframes pulse {
@@ -70,24 +72,25 @@
 }
 
 .statusText {
-  color: rgba(0, 0, 0, 0.65);
-  font-size: 13px;
+  color: var(--rbd-ink, #0f172a);
+  font-size: 12.5px;
   font-weight: 500;
 }
 
 // Control buttons
 .controlBtn {
-  border-radius: 4px;
-  font-size: 12px;
+  border-radius: 8px;
+  font-size: 12.5px;
   height: 28px;
 }
 
 .historyBtn {
-  color: @primary-color !important;
+  color: var(--rbd-text-color-secondary, #4b5563) !important;
   font-size: 13px;
+  font-weight: 500;
 
   &:hover {
-    color: @primary-5 !important;
+    color: var(--rbd-ink, #0f172a) !important;
   }
 }
 
@@ -95,10 +98,11 @@
 .logToolbar {
   display: flex;
   align-items: center;
-  gap: 24px;
-  padding: 12px 20px;
-  background: #fafafa;
-  border-bottom: 1px solid #e8e8e8;
+  flex-wrap: wrap;
+  gap: 18px;
+  padding: 10px 16px;
+  background: var(--rbd-surface-0, #ffffff);
+  border-bottom: 1px solid var(--rbd-border-subtle, #eef0f3);
 }
 
 .toolbarItem {
@@ -108,13 +112,14 @@
 }
 
 .toolbarLabel {
-  color: rgba(0, 0, 0, 0.65);
-  font-size: 13px;
+  color: var(--rbd-label-color, #64748b);
+  font-size: 12.5px;
+  font-weight: 500;
   white-space: nowrap;
 }
 
 .searchInput {
-  width: 200px;
+  width: 220px;
 }
 
 .cascaderInput {
@@ -123,33 +128,37 @@
 
 // Log content area
 .logContent {
-  border-radius: 0 0 8px 8px;
+  border-radius: 0 0 12px 12px;
   overflow: hidden;
 }
 
-// Log display area (keep original styles)
+// Modern deep slate terminal display
 .logsss {
-  background: #212121;
-  min-height: 300px;
-  padding: 15px;
+  background: #0f172a;
+  color: #e2e8f0;
+  font-family: var(--rbd-font-mono);
+  min-height: 360px;
+  padding: 16px 18px;
   max-height: 600px;
   overflow: auto;
+  user-select: text;
 
   div {
     margin-bottom: 0;
     display: flex;
-    min-height: 19px;
-    font-size: 12px;
-    line-height: 19px;
+    min-height: 22px;
+    font-size: 12.5px;
+    line-height: 1.65;
 
     span:nth-of-type(1) {
       display: inline-block;
-      min-width: 30px;
-      padding-right: 6px;
+      min-width: 36px;
+      padding-right: 10px;
+      color: #64748b;
 
       span {
         display: inline-block;
-        width: 20px;
+        width: 24px;
         text-align: right;
       }
     }
@@ -161,14 +170,14 @@
     span:nth-of-type(3) {
       width: 15%;
       border-radius: 6px;
-      height: 16px;
+      height: 18px;
       text-align: center;
-      line-height: 16px;
+      line-height: 18px;
     }
   }
 
   div:hover {
-    background: #444444;
+    background: rgba(255, 255, 255, 0.06);
   }
 }
 

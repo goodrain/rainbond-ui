@@ -1,9 +1,9 @@
-// 市场列表容器 - 整体容器
+// 市场列表容器（弹窗列表模式保持 560px 滚动容器，工作台网格模式自然舒展）
 .marketListContainer {
   display: flex;
   flex-direction: column;
-  height: 600px;
-  padding: 24px;
+  height: 560px;
+  padding: 20px 24px 24px;
 }
 
 // 搜索框样式
@@ -17,28 +17,16 @@
 
   .searchInput {
     flex: 1;
-    max-width: 500px;
+    max-width: 340px;
   }
 
   .totalInfo {
     flex-shrink: 0;
-    font-size: 14px;
-    color: #8c8c8c;
+    font-size: var(--rbd-text-xs, 12px);
+    color: var(--rbd-label-color, #6b7280);
     white-space: nowrap;
-    font-weight: 400;
-  }
-
-  :global {
-    .ant-input-search {
-      .ant-input {
-        height: 40px;
-        font-size: 14px;
-      }
-
-      .ant-input-search-button {
-        height: 40px;
-      }
-    }
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
   }
 }
 
@@ -58,56 +46,74 @@
   justify-content: center;
   align-items: center;
   flex: 1;
+  min-height: 280px;
 }
 
-// 应用列表容器 - 可滚动部分
+// 应用列表容器
 .appListWrapper {
   flex: 1;
   overflow-y: auto;
-  padding-right: 8px;
-
-  // 自定义滚动条
-  &::-webkit-scrollbar {
-    width: 6px;
-  }
-
-  &::-webkit-scrollbar-thumb {
-    background: #d9d9d9;
-    border-radius: 3px;
-  }
-
-  &::-webkit-scrollbar-thumb:hover {
-    background: #bfbfbf;
-  }
+  padding: 2px 4px 4px 2px;
 }
 
-// 应用列表
+// 弹窗默认单列列表
 .appList {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
 }
 
-// 应用卡片
+// 应用卡片（单列模式：左信息 + 中简介 + 右按钮）
 .appCard {
   display: flex;
   align-items: center;
-  padding: 16px;
-  // border: 1px solid #e8e8e8;
-  background-color: #fff;
-  border-radius: 12px;
-  transition: all 0.3s;
-  border: 1px solid #e3e3e3;
-  box-shadow: @rbd-card-shadow;
+  gap: 14px;
+  padding: 14px 18px;
+  background-color: var(--rbd-surface-0, #ffffff);
+  border-radius: var(--rbd-radius-lg, 14px);
+  border: 1px solid var(--rbd-border-subtle, #eef0f3);
+  box-shadow: var(--rbd-shadow-xs);
+  transition: box-shadow var(--rbd-duration-fast, 140ms) var(--rbd-ease-out),
+    border-color var(--rbd-duration-fast, 140ms) var(--rbd-ease-out),
+    transform var(--rbd-duration-fast, 140ms) var(--rbd-ease-out);
 
   &:hover {
-    box-shadow: @rbd-card-shadow-hover;
+    border-color: var(--rbd-border-default, #e2e5ea);
+    box-shadow: var(--rbd-shadow-sm);
+    transform: translateY(-1px);
   }
 }
 
+.appCardMain {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  flex: 0 1 260px;
+}
+
 .appIcon {
-  margin-right: 16px;
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  background: var(--rbd-surface-1, #f9fafb);
+  border: 1px solid var(--rbd-border-subtle, #eef0f3);
+  display: flex;
+  align-items: center;
+  justify-content: center;
   flex-shrink: 0;
+  overflow: hidden;
+
+  :global(.ant-avatar) {
+    background: transparent !important;
+    width: 34px !important;
+    height: 34px !important;
+    line-height: 34px !important;
+
+    img {
+      object-fit: contain;
+    }
+  }
 }
 
 .appInfo {
@@ -118,33 +124,76 @@
 .appHeader {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin-bottom: 8px;
+  gap: 6px;
+  min-width: 0;
 }
 
 .appName {
-  font-weight: 500;
-  font-size: 14px;
-  color: #262626;
+  font-weight: 650;
+  font-size: 14.5px;
+  letter-spacing: -0.01em;
+  color: var(--rbd-heading-color, #111827);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.appMetaRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  flex-wrap: wrap;
 }
 
 .archTag,
-.versionTag {
-  padding: 2px 8px;
-  font-size: 12px;
-  border-radius: 2px;
-  background: #f0f0f0;
-  color: #595959;
+.versionTag,
+.scopeTagEnterprise,
+.scopeTagTeam {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 7px;
+  font-size: 11.5px;
+  font-weight: 500;
+  border-radius: 6px;
+  line-height: 1;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .versionTag {
-  background: #e6f7ff;
-  color: #1890ff;
+  font-family: var(--rbd-font-mono);
+  font-variant-numeric: tabular-nums;
+  background: var(--rbd-surface-2, #f1f3f5);
+  color: var(--rbd-text-color-secondary, #4b5563);
+}
+
+.archTag {
+  font-family: var(--rbd-font-mono);
+  background: var(--rbd-surface-1, #f9fafb);
+  border: 1px solid var(--rbd-border-subtle, #eef0f3);
+  color: var(--rbd-label-color, #6b7280);
+}
+
+.scopeTagEnterprise {
+  background: var(--rbd-info-bg, #f5f9ff);
+  border: 1px solid var(--rbd-info-border, #dbeafe);
+  color: var(--rbd-info-text, #0071e3);
+}
+
+.scopeTagTeam {
+  background: var(--rbd-warning-bg, #fffbeb);
+  border: 1px solid var(--rbd-warning-border, #fde68a);
+  color: var(--rbd-warning-text, #d97706);
 }
 
 .appDescription {
-  font-size: 12px;
-  color: #8c8c8c;
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--rbd-label-color, #6b7280);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -153,11 +202,27 @@
 .appActions {
   display: flex;
   align-items: center;
-  margin-left: 16px;
-  :global{
+  flex-shrink: 0;
+
+  :global {
     .ant-btn {
-      background-color: @primary-color;
-      color: #fff;
+      height: 30px;
+      padding: 0 14px;
+      background: var(--rbd-ink-btn-bg, linear-gradient(180deg, #262626 0%, #141414 100%));
+      background-color: var(--rbd-ink, #171717);
+      border-color: var(--rbd-ink, #171717);
+      color: #ffffff;
+      border-radius: var(--rbd-radius-sm, 8px);
+      font-size: 12.5px;
+      font-weight: 500;
+      box-shadow: var(--rbd-shadow-btn-primary);
+
+      &:hover {
+        background: var(--rbd-ink-btn-hover, linear-gradient(180deg, #333333 0%, #1f1f1f 100%));
+        background-color: var(--rbd-ink-hover, #2e2e2e);
+        border-color: var(--rbd-ink-hover, #2e2e2e);
+        color: #ffffff;
+      }
     }
   }
 }
@@ -169,7 +234,8 @@
   align-items: center;
   gap: 8px;
   padding: 16px;
-  color: #8c8c8c;
+  color: var(--rbd-label-color, #6b7280);
+  font-size: 13px;
 }
 
 // 空状态
@@ -178,51 +244,133 @@
   flex-direction: column;
   justify-content: center;
   align-items: center;
-  min-height: 300px;
-  color: #8c8c8c;
+  min-height: var(--rbd-table-empty-min-h, 280px);
+  color: var(--rbd-label-color, #6b7280);
 }
 
 .emptyText {
-  margin-top: 16px;
+  margin-top: 12px;
   font-size: 14px;
 }
 
 // 安装表单样式
 .installFormWrapper {
-  padding: 8px 0;
+  padding: 4px 0 8px;
 }
 
 .appDescriptionBanner {
-  background: rgba(24, 144, 255, 0.1);
-  padding: 12px;
-  margin-bottom: 24px;
-  border-radius: 4px;
-  color: #262626;
-  font-size: 14px;
-  line-height: 1.5;
+  background: var(--rbd-surface-1, #f9fafb);
+  border: 1px solid var(--rbd-border-subtle, #eef0f3);
+  padding: 12px 16px;
+  margin-bottom: 22px;
+  border-radius: var(--rbd-radius-md, 10px);
+  color: var(--rbd-text-color-secondary, #4b5563);
+  font-size: 13.5px;
+  line-height: 1.6;
 }
 
 .resourceInfo {
-  margin-top: 8px;
-  font-size: 12px;
-  color: #8c8c8c;
+  margin-top: 6px;
+  font-size: var(--rbd-text-xs, 12px);
+  font-family: var(--rbd-font-mono);
+  color: var(--rbd-label-color, #6b7280);
 }
 
 .installHint {
-  margin-top: 8px;
-  font-size: 12px;
-  color: #8c8c8c;
+  margin-top: 6px;
+  font-size: var(--rbd-text-xs, 12px);
+  color: var(--rbd-label-color, #6b7280);
 }
 
+/* CreateStudio 网格模式：严格对齐全站 4 → 3 → 2 列规范 + 修复 Less 3.x 1/-1 除法 Bug */
 .grid {
-  .appList { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
-  .appCard { min-width: 0; flex-wrap: wrap; align-content: flex-start; gap: 10px; border-color: var(--rbd-border-default); box-shadow: var(--rbd-shadow-xs); }
-  .appIcon, .appActions { margin: 0; }
-  .appHeader { flex-wrap: wrap; }
-  .appName { overflow-wrap: anywhere; }
-  .appActions { width: 100%; justify-content: flex-end; }
-  .loadMore { grid-column: 1 / -1; justify-self: center; }
-  .loadingMoreState, .emptyState { grid-column: 1 / -1; }
-  @media (max-width: 960px) { .appList { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-  @media (max-width: 640px) { .appList { grid-template-columns: 1fr; } }
+  height: auto;
+  min-height: 440px;
+  padding: 20px 24px 28px;
+
+  .appListWrapper {
+    overflow: visible;
+    padding: 0;
+  }
+
+  .appList {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+  }
+
+  .appCard {
+    min-width: 0;
+    min-height: 156px;
+    padding: 18px;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: space-between;
+    gap: 12px;
+    background: var(--rbd-surface-0, #ffffff);
+    border: 1px solid var(--rbd-border-subtle, #eef0f3);
+    border-radius: var(--rbd-radius-lg, 14px);
+    box-shadow: var(--rbd-shadow-xs);
+
+    &:hover {
+      border-color: var(--rbd-border-default, #e2e5ea);
+      box-shadow: var(--rbd-shadow-sm);
+      transform: translateY(-2px);
+    }
+  }
+
+  .appCardMain {
+    flex: none;
+    width: 100%;
+  }
+
+  .appDescription {
+    flex: 1;
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-height: 40px;
+  }
+
+  .appActions {
+    width: 100%;
+    padding-top: 10px;
+    border-top: 1px solid var(--rbd-border-subtle, #f1f3f5);
+    justify-content: flex-end;
+  }
+
+  .loadMore {
+    grid-column: ~"1 / -1";
+    display: flex;
+    justify-content: center;
+    padding-top: 8px;
+  }
+
+  .loadingMoreState,
+  .emptyState {
+    grid-column: ~"1 / -1";
+  }
+}
+
+/* XL 宽屏桌面（page-shell >= 1160px）：4 列网格 */
+@container page-shell (min-width: 1160px) {
+  .grid .appList {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 16px;
+  }
+}
+
+/* S 最小安全窗口或侧边展开 AI 面板（page-shell <= 859px）：2 列网格 */
+@container page-shell (max-width: 859px) {
+  .grid {
+    padding: 16px 18px 24px;
+  }
+
+  .grid .appList {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+  }
 }

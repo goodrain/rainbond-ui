@@ -165,11 +165,6 @@ class TeamLayout extends PureComponent {
     this.getNewbieGuideConfig();
     this.getUserNewbieGuideConfig();
     this.fetchUserInfo();
-    // 使用 localStorage 中保存的折叠状态
-    const savedCollapsed = window.localStorage.getItem('collapsed');
-    if (savedCollapsed !== null) {
-      this.handleMenuCollapse(savedCollapsed === 'true');
-    }
     const { teamAppCreatePermission: { isAccess } } = this.state
     // 避免 SaaS 下重复调用 getUserNewbieGuideConfig
     if (isAccess) {
@@ -1377,8 +1372,9 @@ class TeamLayout extends PureComponent {
             <Layout
               style={{
                 flexDirection: 'column',
-                height: 'calc(100vh - var(--rbd-header-height, 52px))',
+                height: 'calc(max(100vh, var(--rbd-viewport-min-h, 640px)) - var(--rbd-header-height, 52px))',
                 width: '100%',
+                minWidth: 'var(--rbd-viewport-min-w, 960px)',
                 overflow: 'hidden',
                 background: 'var(--rbd-canvas-bg, #f7f8fa)'
               }}
@@ -1430,10 +1426,12 @@ class TeamLayout extends PureComponent {
           key={overflow}
           style={{
             flexDirection: 'row',
-            height: '100vh',
+            height: '100%',
+            minHeight: 'var(--rbd-viewport-min-h, 640px)',
             width: '100%',
+            minWidth: 'var(--rbd-viewport-min-w, 960px)',
             overflow: 'hidden',
-            background: 'var(--rbd-shell-bg, #ffffff)'
+            background: 'var(--rbd-shell-bg, #f7f8fa)'
           }}
         >
           {teamView && (
@@ -1466,9 +1464,9 @@ class TeamLayout extends PureComponent {
               flex: 1,
               minWidth: 0,
               minHeight: 0,
-              height: '100vh',
+              height: '100%',
               overflow: 'hidden',
-              background: 'var(--rbd-shell-bg, #ffffff)'
+              background: 'var(--rbd-shell-bg, #f7f8fa)'
             }}
           >
             <GlobalHeader

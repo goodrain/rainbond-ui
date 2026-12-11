@@ -1,14 +1,40 @@
-.container{
-  height: calc(100% - 104px);
-  margin: 18px;
-  .info{
-    height: 20%;
-    width: 100%;
-    background-color: blue;
+.container {
+  width: 100%;
+  max-width: 1380px;
+  margin: 0 auto;
+  padding: 24px ~"clamp(18px, 2.4vw, 32px)" 40px;
+  box-sizing: border-box;
+  container-type: inline-size;
+  container-name: page-shell;
+}
+
+.content {
+  width: 100%;
+  min-width: 0;
+}
+
+@media screen and (min-width: 1600px) {
+  .container {
+    max-width: 1440px;
+    padding: 28px 40px 48px;
   }
-  .appList{
-    height: 70%;
-    width: 100%;
-    background-color: green;
+}
+
+@media screen and (max-width: 1279px) {
+  .container {
+    padding: 20px 24px 34px;
+  }
+}
+
+@media screen and (max-width: 1023px) {
+  .container {
+    padding: 16px 18px 28px;
+  }
+}
+
+@media screen and (max-height: 760px) {
+  .container {
+    padding-top: 16px;
+    padding-bottom: 28px;
   }
 }

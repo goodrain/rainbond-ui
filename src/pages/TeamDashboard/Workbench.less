@@ -1,9 +1,20 @@
 @import "~antd/lib/style/themes/default.less";
 
 .workbench {
-  max-width: 1180px;
+  width: 100%;
+  max-width: 1380px;
   margin: 0 auto;
-  padding: 20px 24px 36px;
+  padding: 24px ~"clamp(18px, 2.4vw, 32px)" 40px;
+  box-sizing: border-box;
+  container-type: inline-size;
+  container-name: page-shell;
+}
+
+@media screen and (min-width: 1600px) {
+  .workbench {
+    max-width: 1440px;
+    padding: 28px 40px 48px;
+  }
 }
 
 .heroHeader {

@@ -1454,7 +1454,11 @@ class Explore extends PureComponent {
 
         {marketInfoSwitch ? (
           <div className={styles.exploreContainer}>
-            {/* 手写的两个选项 */}
+            <div className={styles.exploreHero}>
+              <h2>{formatMessage({ id: 'menu.team.market', defaultMessage: '应用市场' })}</h2>
+              <p>浏览并一键部署开源云原生应用模版与团队本地组件库。</p>
+            </div>
+            {/* 市场源切换与搜索工具栏 */}
             <div className={styles.tabSwitcher}>
               <div className={styles.tabSwitcherLeft}>
                 <div
@@ -1508,7 +1512,7 @@ class Explore extends PureComponent {
                       }
                     }
                   }}
-                  style={{ width: 215 }}
+                  className={styles.exploreSearch}
                 />
               </div>
             </div>

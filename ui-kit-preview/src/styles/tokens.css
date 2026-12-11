@@ -1,0 +1,143 @@
+:root {
+  /* ── 1. 表面与画布层级 (Surface & Canvas — OpenShip 柔和浅灰画布 + 悬浮纯白岛) */
+  --canvas-bg: #f7f8fa;
+  --canvas: #ffffff;
+  --surface: #f9fafb;
+  --surface-hover: #f1f3f5;
+  --surface-active: #eceef2;
+
+  /* ── 2. 边框与分隔线 (Vercel / macOS 极细通透边框) ──────────────── */
+  --line: #eef0f3;
+  --line-strong: #e2e5ea;
+  --edge: #d1d5db;
+
+  /* ── 3. 文字与墨色层级 (纯粹炭黑中性灰) ─────────────────────────── */
+  --ink: #171717;
+  --ink-hover: #2e2e2e;
+  --secondary: #374151;
+  --muted: #6b7280;
+
+  /* ── 4. 克制系统交互蓝 (macOS #0071E3 · 仅作焦点/开关/链接微点睛) ── */
+  --accent: #0071e3;
+  --accent-hover: #005ec2;
+  --accent-active: #004ea3;
+  --accent-soft: #eff6ff;
+  --accent-border: #cde3fe;
+  --focus-ring: 0 0 0 3px rgba(0, 113, 227, 0.15);
+
+  --success: #15803d;
+  --success-soft: #f0fdf4;
+  --success-border: #bbf7d0;
+  --warning: #b45309;
+  --warning-soft: #fffbeb;
+  --warning-border: #fde68a;
+  --danger: #dc2626;
+  --danger-soft: #fef2f2;
+  --danger-border: #fecaca;
+
+  /* ── 5. 字体与可读字阶 (Typography — 最低 12px，拒绝细弱小字) ─── */
+  --font-sans:
+    'Inter Variable', -apple-system, BlinkMacSystemFont, 'SF Pro Text',
+    'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+  --font-mono:
+    'JetBrains Mono Variable', 'SFMono-Regular', Menlo, Monaco, Consolas,
+    monospace;
+
+  --text-xs: 12px;
+  --text-sm: 13.5px;
+  --text-base: 14.5px;
+  --text-md: 16px;
+  --text-lg: 18px;
+  --text-xl: 22px;
+  --text-2xl: 28px;
+  --text-3xl: 36px;
+  --text-4xl: 42px;
+
+  /* ── 6. 间距与页面边距标尺 (Spacing — 4px 网格) ───────────────── */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+
+  --page-px: 32px;
+  --page-py: 28px;
+  --section-gap: 24px;
+  --card-p: 24px;
+  --panel-p: 20px;
+
+  /* ── 7. 圆角映射 (Radius Discipline — 现代柔和圆角体系) ───────── */
+  --radius-xs: 6px;
+  --radius-sm: 8px;
+  --radius-md: 10px;
+  --radius: 12px;
+  --radius-lg: 14px;
+  --radius-xl: 16px;
+  --radius-pill: 999px;
+
+  /* ── 8. 阴影与动效 (Elevation & Motion) ───────────────────────── */
+  --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.04);
+  --shadow-surface: 0 1px 3px rgba(15, 23, 42, 0.03), 0 0 0 1px rgba(15, 23, 42, 0.04);
+  --shadow-btn-primary:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 1px 2px rgba(0, 0, 0, 0.18);
+  --shadow-float:
+    0 12px 32px -6px rgba(15, 23, 42, 0.12), 0 2px 6px rgba(15, 23, 42, 0.05);
+
+  --duration-fast: 140ms;
+  --duration: 160ms;
+  --duration-slow: 220ms;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+
+  /* ── 9. 布局、桌面端窗口与控件尺寸 (Layout & Desktop Shell) ───── */
+  --control-h-sm: 30px;
+  --control-h-md: 36px;
+  --control-h-lg: 40px;
+  --row-h: 56px;
+  --table-head-h: 44px;
+  --table-row-h: 56px;
+  --table-row-h-sm: 48px;
+  --table-row-h-double: 68px;
+  --table-body-min-h: 320px;
+  --table-empty-min-h: 280px;
+  --table-empty-min-h-compact: 200px;
+  --sidebar-width: 260px;
+  --panel-width: 420px;
+  --viewport-min-w: 960px;
+  --viewport-min-h: 640px;
+  --breakpoint-xl: 1600px;
+  --breakpoint-lg: 1280px;
+  --breakpoint-md: 1180px;
+  --breakpoint-sm: 1024px;
+  --desktop-titlebar-h: 38px;
+  --desktop-statusbar-h: 28px;
+  --mac-safe-left: 78px;
+  --win-safe-right: 138px;
+  --scrollbar-thumb: rgba(15, 23, 42, 0.16);
+  --scrollbar-thumb-hover: rgba(15, 23, 42, 0.32);
+}
+
+/* 矮屏桌面窗口（高度 <= 760px）自动切入紧凑垂直密度 */
+@media (max-height: 760px) {
+  :root {
+    --page-py: 18px;
+    --section-gap: 18px;
+    --table-body-min-h: 240px;
+    --table-empty-min-h: 210px;
+    --table-empty-min-h-compact: 168px;
+  }
+}
+
+/* 桌面端紧凑密度模式：缩小留白与行高，但保持字号 >= 12px 可读底线 */
+[data-density='compact'] {
+  --page-px: 24px;
+  --page-py: 20px;
+  --section-gap: 16px;
+  --card-p: 18px;
+  --panel-p: 16px;
+  --control-h-md: 32px;
+  --control-h-sm: 28px;
+  --row-h: 44px;
+}

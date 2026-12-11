@@ -26,7 +26,6 @@ import ConfirmModal from '../../components/ConfirmModal';
 import CreateTeam from '../../components/CreateTeam';
 import PageHeaderLayout from '../../layouts/PageHeaderLayout';
 import userUtil from '../../utils/user';
-import pageheaderSvg from '@/utils/pageHeaderSvg';
 import cookie from '../../utils/cookie';
 import globalUtil from '../../utils/global';
 import styles from './index.less';
@@ -672,7 +671,6 @@ export default class EnterpriseTeams extends PureComponent {
         wrapperClassName={styles.pageWrapper}
         title={title}
         content={content}
-        titleSvg={pageheaderSvg.getPageHeaderSvg('teams', 20)}
         tabList={tabList}
         tabActiveKey={activeTab}
         onTabChange={this.handleTabChange}

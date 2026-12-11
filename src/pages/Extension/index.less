@@ -1,15 +1,19 @@
+/* Rainbond Design System 1.0 · 功能扩展（极简 L1 下划线 Tabs + 16px 悬浮岛） */
 .spin {
   width: 100%;
-  height: 300px;
+  min-height: var(--rbd-table-empty-min-h, 280px);
   display: flex;
   justify-content: center;
   align-items: center;
+  background: var(--rbd-surface-0, #ffffff);
+  border-radius: var(--rbd-radius-xl, 16px);
+  box-shadow: var(--rbd-shadow-surface);
 }
 
 .logInfoStyle {
   :global {
     .ant-card {
-      border: 0
+      border: 0;
     }
   }
 }
@@ -18,56 +22,62 @@
   overflow: visible !important;
 
   :global {
+    .ant-tabs-bar {
+      margin: 0 0 20px;
+      border-bottom: 1px solid var(--rbd-border-subtle, #e6e9ef) !important;
+    }
+
     .ant-tabs-nav-container {
-      height: 38px !important;
+      height: 44px !important;
+      overflow: visible !important;
     }
 
     .ant-tabs-tab {
-      height: 38px !important;
-      background-color: #fff !important;
-      margin-right: 0px !important;
+      height: 44px !important;
+      line-height: 42px !important;
+      padding: 0 4px !important;
+      margin: 0 24px 0 0 !important;
+      background-color: transparent !important;
       border-radius: 0 !important;
-      border: 1px solid #E2E2E2 !important;
-      border-left: none !important;
+      border: 0 !important;
+      border-bottom: 2px solid transparent !important;
+      color: var(--rbd-text-color-secondary, #4b5563) !important;
+      font-size: 14px;
+      font-weight: 500;
       box-sizing: border-box;
+      transition: color var(--rbd-duration-fast, 140ms) var(--rbd-ease-out);
+
+      &:hover {
+        color: var(--rbd-ink, #0f172a) !important;
+      }
     }
 
     .ant-tabs-tab:first-child {
-      border-left: 1px solid #E2E2E2 !important;
-    }
-
-    .ant-tabs-bar {
-      margin: 0;
-    }
-
-    .ant-tabs-nav-container {
-      overflow: visible !important;
+      border-left: 0 !important;
     }
 
     .ant-tabs-tab-active {
-      color: @primary-color !important;
-      // background-color: #f9f9f9 !important;
+      color: var(--rbd-ink, #0f172a) !important;
+      font-weight: 600 !important;
+      border-bottom: 2px solid var(--rbd-ink, #171717) !important;
+      box-shadow: none !important;
     }
 
     .ant-tabs-top-content {
-      border-radius: 5px;
-
+      border-radius: var(--rbd-radius-xl, 16px);
     }
 
     .ant-tabs-card-content {
-      background-color: #fff;
-      padding: 0;
+      background-color: var(--rbd-surface-0, #ffffff);
+      border-radius: var(--rbd-radius-xl, 16px);
+      box-shadow: var(--rbd-shadow-surface);
+      padding: 20px 24px;
     }
 
-    .ant-tabs-nav-scroll {
-      overflow: visible !important;
-    }
-
+    .ant-tabs-nav-scroll,
     .ant-tabs-nav-container-scrolling {
       overflow: visible !important;
     }
-
-    
   }
 }
 
@@ -76,7 +86,7 @@
 
   :global {
     .ant-tabs-tab:first-child {
-      border-left: 0px solid #E2E2E2 !important;
+      border-left: 0 !important;
     }
 
     .ant-tabs-nav-container {
@@ -84,40 +94,35 @@
     }
 
     .ant-tabs-tab {
-      background-color: #fff !important;
-      height: 41px !important;
+      background-color: transparent !important;
+      height: 42px !important;
       border: 0 !important;
     }
 
     .ant-tabs-bar {
-      border: 1px solid #fff !important;
-      border-bottom: 1px solid transparent !important;
+      border: 0 !important;
+      border-bottom: 1px solid var(--rbd-border-subtle, #eef0f3) !important;
     }
 
     .ant-tabs-tab-active {
-      height: 41px !important;
-      border: 0px solid #4d73b1 !important;
-      border-bottom: 0px solid #fff !important;
-      background-color: #fff !important;
+      height: 42px !important;
+      border: 0 !important;
+      border-bottom: 2px solid var(--rbd-ink, #171717) !important;
+      background-color: transparent !important;
+      color: var(--rbd-ink, #0f172a) !important;
     }
 
     .ant-tabs-top-content {
-      border-radius: 5px;
+      border-radius: var(--rbd-radius-xl, 16px);
     }
 
     .ant-tabs-card-content {
-      background-color: #fff;
-      box-shadow: #242e4229 2px 4px 10px 0px !important;
+      background-color: var(--rbd-surface-0, #ffffff);
+      border-radius: var(--rbd-radius-xl, 16px);
+      box-shadow: var(--rbd-shadow-surface) !important;
     }
 
-    .ant-tabs-nav-scroll {
-      overflow: hidden !important;
-
-      .ant-tabs-tab:first-child {
-        border-left: none !important;
-      }
-    }
-
+    .ant-tabs-nav-scroll,
     .ant-tabs-nav-container-scrolling {
       overflow: hidden !important;
     }

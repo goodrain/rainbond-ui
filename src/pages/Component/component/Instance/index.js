@@ -112,43 +112,51 @@ class Index extends PureComponent {
     }
   };
 
-  schedulingBox = (list, isupdate) => {
-    const wd = isupdate ? 3 : 2;
+  schedulingBox = list => {
     return (
-      <div>
-        <Row>
-          {list &&
-            list.length > 0 &&
-            list.map(item => {
-              const { pod_status: podStatus, pod_name: podName } = item;
-              const displayStatus = getInstanceDisplayStatus(podStatus);
-              return (
-                <Col
-                  xs={wd}
-                  xm={wd}
-                  md={wd}
-                  lg={wd}
-                  xl={wd}
-                  key={podName}
-                  className={styles.boxImg}
+      <div className={styles.podChipGrid}>
+        {list &&
+          list.length > 0 &&
+          list.map((item, idx) => {
+            const { pod_status: podStatus, pod_name: podName } = item;
+            const displayStatus = getInstanceDisplayStatus(podStatus);
+            const stateColor = globalUtil.fetchStateColor(displayStatus);
+            const shortPodName = podName
+              ? podName.length > 22
+                ? `…${podName.slice(-14)}`
+                : podName
+              : `pod-${idx + 1}`;
+            return (
+              <Tooltip
+                key={podName || idx}
+                title={
+                  <div>
+                    <div>{podName}</div>
+                    <div>
+                      <FormattedMessage id="componentOverview.body.tab.overview.instance.tooltip" />
+                    </div>
+                  </div>
+                }
+              >
+                <button
+                  type="button"
+                  className={styles.podChip}
+                  onClick={() => {
+                    this.showModal(podName);
+                  }}
                 >
-                  <Tooltip title={<FormattedMessage id='componentOverview.body.tab.overview.instance.tooltip'/>}>
-                    <div
-                      className={styles.nodeBox}
-                      onClick={() => {
-                        this.showModal(podName);
-                      }}
-                      style={{
-                        cursor: 'pointer',
-                        background: globalUtil.fetchStateColor(displayStatus)
-                      }}
-                    />
-                  </Tooltip>
-                  <p>{globalUtil.fetchStateText(displayStatus)}</p>
-                </Col>
-              );
-            })}
-        </Row>
+                  <span
+                    className={styles.podChipDot}
+                    style={{ backgroundColor: stateColor }}
+                  />
+                  <span className={styles.podChipStatus}>
+                    {globalUtil.fetchStateText(displayStatus)}
+                  </span>
+                  <span className={styles.podChipName}>{shortPodName}</span>
+                </button>
+              </Tooltip>
+            );
+          })}
       </div>
     );
   };
@@ -417,9 +425,9 @@ class Index extends PureComponent {
           </div>
         </Modal>
         <Row
-          gutter={24}
+          gutter={isOldPods ? 16 : 0}
           style={{
-            margin: isOldPods ? '10px 0' : '0'
+            margin: isOldPods ? '4px 0' : '0'
           }}
         >
           {isOldPods && (
@@ -429,7 +437,7 @@ class Index extends PureComponent {
               md={10}
               lg={10}
               xl={10}
-              style={{ background: '#fff', }}
+              style={{ background: 'transparent' }}
             >
               {oldPods &&
                 this.schedulingBox(oldPods, oldPods && oldPods.length)}
@@ -439,8 +447,8 @@ class Index extends PureComponent {
           {isOldPods && (
             <Col xs={4} xm={4} md={4} lg={4} xl={4}>
               <div>
-                <p style={{ marginTop: '40px', textAlign: 'center' }}>
-                  <FormattedMessage id='componentOverview.body.tab.overview.instance.Updating'/>&#8680;
+                <p style={{ margin: '8px 0', textAlign: 'center', fontSize: 12, color: '#64748b' }}>
+                  <FormattedMessage id='componentOverview.body.tab.overview.instance.Updating'/> &#8680;
                 </p>
               </div>
             </Col>
@@ -452,19 +460,13 @@ class Index extends PureComponent {
             md={isOldPods ? 10 : 24}
             lg={isOldPods ? 10 : 24}
             xl={isOldPods ? 10 : 24}
-            style={{ background: '#fff', }}
+            style={{ background: 'transparent' }}
           >
             {newPods && this.schedulingBox(newPods, oldPods && oldPods.length)}
           </Col>
         </Row>
         {!newPods && !oldPods && (
-          <div
-            style={{
-              background: '#fff',
-              paddingBottom: '30px',
-              textAlign: 'center'
-            }}
-          >
+          <div className={this.props.inline ? styles.podInlineEmpty : styles.podBlockEmpty}>
             <FormattedMessage
               id={
                 podType === 'vm' && status && ['starting', 'waiting', 'restoring'].includes(status.status)

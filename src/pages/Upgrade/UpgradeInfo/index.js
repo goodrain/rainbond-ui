@@ -496,7 +496,7 @@ export default class AppList extends PureComponent {
     const isUpgrade = item.service.type === 'upgrade';
     switch (item.status) {
       case 2:
-        return <Icon type="sync" style={{ color: '#1890ff' }} spin />;
+        return <Icon type="sync" style={{ color: '#0071e3' }} spin />;
       case 8:
         return (
           <Tooltip title={formatMessage({ id: 'helmAppInstall.UpgradeInfo.hand' })}>

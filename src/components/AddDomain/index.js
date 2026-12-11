@@ -192,7 +192,7 @@ export default class AddDomain extends PureComponent {
               style={{
                 wordBreak: 'break-all',
                 wordWrap: 'break-word',
-                color: '#1890ff'
+                color: '#0071e3'
               }}
             >
               <FormattedMessage id='componentOverview.body.AddDomain.into'/>

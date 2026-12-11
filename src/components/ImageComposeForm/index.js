@@ -215,17 +215,23 @@ export default class Index extends PureComponent {
     }
     return (
       <Fragment>
-        <Card bordered={false}>
-          <Form
-            autocomplete="off"
-            onSubmit={this.handleSubmit}
-            layout="vertical"
-            hideRequiredMark
-          >
-            {!group_id &&
-              <>
+        <Form
+          autocomplete="off"
+          onSubmit={this.handleSubmit}
+          layout="vertical"
+          hideRequiredMark
+        >
+          {!group_id && (
+            <div className="rbd-form-section">
+              <div className="rbd-form-section-head">
+                <div className="rbd-form-section-title-group">
+                  <h3 className="rbd-form-section-title">基本信息</h3>
+                  <p className="rbd-form-section-desc">设置应用显示名称与集群英文标识</p>
+                </div>
+              </div>
+              <div className="rbd-form-grid-2">
                 <Form.Item
-                  label={"名称"}
+                  label={"应用名称"}
                   {...formItemLayout}
                 >
                   {getFieldDecorator('group_name', {
@@ -233,13 +239,23 @@ export default class Index extends PureComponent {
                     rules: getGroupNameRules()
                   })(<Input placeholder={formatMessage({ id: 'popover.newApp.appName.placeholder' })} />)}
                 </Form.Item>
-                <Form.Item {...formItemLayout} label={"英文名称"}>
+                <Form.Item {...formItemLayout} label={"应用英文名称"}>
                   {getFieldDecorator('k8s_app', {
                     initialValue: this.generateEnglishName(this.props.form.getFieldValue('group_name') || ''),
                     rules: getK8sAppNameRules()
                   })(<Input placeholder={formatMessage({ id: 'placeholder.k8s_component_name' })} />)}
                 </Form.Item>
-              </>}
+              </div>
+            </div>
+          )}
+
+          <div className="rbd-form-section">
+            <div className="rbd-form-section-head">
+              <div className="rbd-form-section-title-group">
+                <h3 className="rbd-form-section-title">Docker Compose 项目包</h3>
+                <p className="rbd-form-section-desc">上传包含 docker-compose.yml 的压缩包并指定入口路径</p>
+              </div>
+            </div>
 
             {/* Docker Compose 项目文件上传 */}
             <Form.Item
@@ -247,7 +263,7 @@ export default class Index extends PureComponent {
               label="Docker Compose 项目文件"
               extra={
                 <span>
-                  支持上传 .tar, .tgz, .zip 格式的压缩包，包含 docker-compose.yml 及相关文件；不确定项目包格式？
+                  支持上传 .tar, .tgz, .zip 格式的压缩包，包含 docker-compose.yml 及相关文件；不确定项目包格式？{' '}
                   <a href={dockerComposeDocUrl} target="_blank" rel="noopener noreferrer">
                     点击参考部署说明
                   </a>
@@ -282,46 +298,45 @@ export default class Index extends PureComponent {
               {formatMessage({ id: 'teamAdd.create.image.configHint' })}{' '}
               <a
                 onClick={() => {
-                  this.setState({ showUsernameAndPass: true });
+                  this.setState({ showUsernameAndPass: !this.state.showUsernameAndPass });
                 }}
                 href="javascript:;"
               >
                 {formatMessage({ id: 'teamAdd.create.image.hint2' })}
               </a>
             </Form.Item>
-            <Form.Item
-              style={{ display: this.state.showUsernameAndPass ? '' : 'none' }}
-              {...is_language}
-              label={formatMessage({ id: 'teamAdd.create.form.user' })}
-            >
-              {getFieldDecorator('user_name', {
-                initialValue: data.user_name || '',
-                rules: getUsernameRules()
-              })(
-                <Input
-                  style={{ maxWidth: 300 }}
-                  autoComplete="off"
-                  placeholder={formatMessage({ id: 'placeholder.user_name' })}
-                />
-              )}
-            </Form.Item>
-            <Form.Item
-              style={{ display: this.state.showUsernameAndPass ? '' : 'none' }}
-              {...is_language}
-              label={formatMessage({ id: 'teamAdd.create.form.password' })}
-            >
-              {getFieldDecorator('password', {
-                initialValue: data.password || '',
-                rules: getPasswordRules()
-              })(
-                <Input
-                  autoComplete="new-password"
-                  type="password"
-                  style={{ maxWidth: 300 }}
-                  placeholder={formatMessage({ id: 'placeholder.password' })}
-                />
-              )}
-            </Form.Item>
+
+            <div className="rbd-form-grid-2" style={{ display: this.state.showUsernameAndPass ? 'grid' : 'none' }}>
+              <Form.Item
+                {...is_language}
+                label={formatMessage({ id: 'teamAdd.create.form.user' })}
+              >
+                {getFieldDecorator('user_name', {
+                  initialValue: data.user_name || '',
+                  rules: getUsernameRules()
+                })(
+                  <Input
+                    autoComplete="off"
+                    placeholder={formatMessage({ id: 'placeholder.user_name' })}
+                  />
+                )}
+              </Form.Item>
+              <Form.Item
+                {...is_language}
+                label={formatMessage({ id: 'teamAdd.create.form.password' })}
+              >
+                {getFieldDecorator('password', {
+                  initialValue: data.password || '',
+                  rules: getPasswordRules()
+                })(
+                  <Input
+                    autoComplete="new-password"
+                    type="password"
+                    placeholder={formatMessage({ id: 'placeholder.password' })}
+                  />
+                )}
+              </Form.Item>
+            </div>
             {archLength === 2 &&
               <Form.Item {...is_language} label={formatMessage({ id: 'enterpriseColony.mgt.node.framework' })}>
                 {getFieldDecorator('arch', {
@@ -334,30 +349,30 @@ export default class Index extends PureComponent {
                   </Radio.Group>
                 )}
               </Form.Item>}
-            {showSubmitBtn ? (
-              <Form.Item
-                wrapperCol={{
-                  xs: { span: 24, offset: 0 },
-                  sm: {
-                    span: 24,
-                    offset: 0
-                  }
-                }}
-                label=""
-              >
-                <div style={{ textAlign: 'center', marginTop: '24px' }}>
-                  <Button
-                    onClick={this.handleSubmit}
-                    type="primary"
-                    loading={createAppByCompose}
-                  >
-                    {formatMessage({ id: 'teamAdd.create.btn.create' })}
-                  </Button>
-                </div>
-              </Form.Item>
-            ) : null}
-          </Form>
-        </Card>
+          </div>
+          {showSubmitBtn ? (
+            <Form.Item
+              wrapperCol={{
+                xs: { span: 24, offset: 0 },
+                sm: {
+                  span: 24,
+                  offset: 0
+                }
+              }}
+              label=""
+            >
+              <div style={{ textAlign: 'center', marginTop: '24px' }}>
+                <Button
+                  onClick={this.handleSubmit}
+                  type="primary"
+                  loading={createAppByCompose}
+                >
+                  {formatMessage({ id: 'teamAdd.create.btn.create' })}
+                </Button>
+              </div>
+            </Form.Item>
+          ) : null}
+        </Form>
       </Fragment>
     );
   }

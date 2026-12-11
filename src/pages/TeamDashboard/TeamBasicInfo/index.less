@@ -1,736 +1,761 @@
-.teamHotAppList {
-  display: flex;
-  flex-wrap: wrap;
+/* Rainbond Design System 1.0 · 应用管理（OpenShip 单岛极简清单默认 + 无灰盒极简卡片） */
+.appWorkspace {
   width: 100%;
-  gap: 16px;
-  position: relative;
+  min-width: 0;
+}
 
-  .emptyTip {
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    transform: translate(-50%, -50%);
-    font-size: 14px;
+.appHeroRow {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 24px;
+  flex-wrap: wrap;
+  margin-bottom: 22px;
+}
+
+.appHeaderTitleGroup {
+  min-width: 0;
+
+  h2 {
+    margin: 0;
+    font-size: 26px;
+    font-weight: 650;
+    letter-spacing: -0.025em;
+    line-height: 1.3;
+    color: var(--rbd-ink, #0f172a);
+  }
+
+  p {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 6px 0 0;
+    font-size: 13.5px;
+    color: var(--rbd-label-color, #64748b);
+    line-height: 1.5;
+
+    strong {
+      font-family: var(--rbd-font-mono);
+      font-variant-numeric: tabular-nums;
+      font-weight: 600;
+      color: var(--rbd-ink, #0f172a);
+    }
+  }
+}
+
+.heroSummaryDot {
+  color: var(--rbd-border-strong, #cbd5e1);
+}
+
+.heroRunningSummary {
+  color: var(--rbd-success-text, #15803d);
+  font-weight: 500;
+}
+
+.primaryCreateBtn {
+  height: 38px !important;
+  padding: 0 18px !important;
+  border-radius: 10px !important;
+  font-size: 13.5px !important;
+  font-weight: 600 !important;
+  flex-shrink: 0;
+}
+
+/* 列表模式：单一大悬浮纯白岛（工具栏 + 清单表 + 分页一体化，彻底消除碎片化） */
+.appUnifiedIsland {
+  background: var(--rbd-surface-0, #ffffff);
+  border-radius: var(--rbd-radius-xl, 16px);
+  box-shadow: var(--rbd-shadow-surface);
+  overflow: hidden;
+}
+
+.appGridShell {
+  width: 100%;
+  min-width: 0;
+}
+
+.appToolbarRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+}
+
+.appToolbarInsideIsland {
+  margin-bottom: 0;
+  padding: 16px 22px;
+  border-bottom: 1px solid var(--rbd-border-subtle, #eef0f3);
+  background: var(--rbd-surface-0, #ffffff);
+}
+
+.appToolbarFilters {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.toolbarSearch {
+  width: 280px;
+}
+
+.toolbarSelect {
+  width: 152px;
+}
+
+.viewModeSwitch {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--rbd-surface-2, #f1f3f5);
+  gap: 2px;
+
+  button {
+    height: 30px;
+    padding: 0 11px;
+    border: 0;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--rbd-label-color, #64748b);
+    font-size: 13px;
     font-weight: 500;
-    color: @text-color;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    transition: background var(--rbd-duration-fast) var(--rbd-ease-out),
+      color var(--rbd-duration-fast) var(--rbd-ease-out),
+      box-shadow var(--rbd-duration-fast) var(--rbd-ease-out);
+
+    &:hover {
+      color: var(--rbd-ink, #0f172a);
+    }
+
+    &:focus {
+      outline: none;
+    }
+  }
+}
+
+.viewModeActive {
+  background: var(--rbd-surface-0, #ffffff) !important;
+  color: var(--rbd-ink, #171717) !important;
+  font-weight: 600 !important;
+  box-shadow: var(--rbd-shadow-xs);
+}
+
+/* ── 极简无表头悬浮清单（去条条框框、去重复状态胶囊、去空横杠、Hover 渐显操作） ── */
+.appCleanListIsland {
+  background: var(--rbd-surface-0, #ffffff);
+  border-radius: var(--rbd-radius-xl, 16px);
+  box-shadow: var(--rbd-shadow-surface);
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+}
+
+.cleanListRow {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 92px 84px 104px;
+  align-items: center;
+  gap: 16px;
+  min-height: 62px;
+  padding: 10px 16px;
+  border-radius: 12px;
+  cursor: pointer;
+  transition: background var(--rbd-duration-fast, 140ms) var(--rbd-ease-out);
+
+  & + &::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 64px;
+    right: 16px;
+    height: 1px;
+    background: rgba(15, 23, 42, 0.045);
     pointer-events: none;
-    z-index: 1;
-    text-align: center;
-    line-height: 188px;
+    transition: opacity var(--rbd-duration-fast, 140ms) var(--rbd-ease-out);
   }
 
-  >div {
-    width: calc((100% - 48px) / 4);
-    height: 188px;
+  &:hover {
+    background: var(--rbd-surface-1, #f7f8fa);
 
-    .teamHotAppItemEmpty {
-      background: var(--rbd-surface-0);
-      width: 100%;
-      height: 188px;
-      border-radius: 12px;
-      position: relative;
-
-      // 渐变蒙版 - 第2段（从原色渐变到中间色）
-      &.fadeRow2::after {
-        content: '';
-        position: absolute;
-        top: 0;
-        left: 0;
-        right: 0;
-        bottom: 0;
-        background: linear-gradient(to bottom, rgba(242, 244, 247, 0.5), rgba(242, 244, 247, 1));
-        border-radius: 12px;
-        pointer-events: none;
-      }
-
-      // 渐变蒙版 - 第3段（从中间色渐变到背景色）
-      &.fadeRow3::after {
-        content: '';
-        position: absolute;
-        top: 0;
-        left: 0;
-        right: 0;
-        bottom: 0;
-        background:  rgba(242, 244, 247, 1);
-        border-radius: 12px;
-        pointer-events: none;
-      }
+    &::before,
+    & + .cleanListRow::before {
+      opacity: 0;
     }
 
-    .teamHotAppItem {
-      background: var(--rbd-surface-0);
-      width: 100%;
-      height: 188px;
-      border-radius: 12px;
-      border: 1px solid var(--rbd-border-default);
-      display: flex;
-      flex-direction: column;
-      position: relative;
-      cursor: pointer;
-      transition: box-shadow var(--rbd-duration-fast) var(--rbd-ease-out), transform var(--rbd-duration-fast) var(--rbd-ease-out);
-      overflow: hidden;
+    .cleanRowTitle {
+      color: var(--rbd-ink, #171717);
+    }
 
-      // 顶部状态条
-      .appStatusBar {
-        width: 100%;
-        height: 4px;
-        min-height: 4px;
-        border-radius: 12px 12px 0 0;
-      }
-
-      // 卡片主内容
-      .appCardContent {
-        position: relative;
-        z-index: 1;
-        flex: 1;
-        padding: 14px 18px;
-        display: flex;
-        flex-direction: column;
-        justify-content: flex-start;
-
-        // 第一行：图标 + 应用名/状态 + 访问按钮
-        .appCardHeader {
-          display: flex;
-          justify-content: space-between;
-          align-items: flex-start;
-
-          .appCardHeaderLeft {
-            display: flex;
-            align-items: flex-start;
-            flex: 1;
-            min-width: 0;
-
-            .appIcon {
-              display: flex;
-              align-items: center;
-              justify-content: center;
-              width: 48px;
-              height: 48px;
-              margin-right: 10px;
-              flex-shrink: 0;
-              padding: 8px;
-              border-radius: 10px;
-
-              .appIconText {
-                display: block;
-                max-width: 100%;
-                font-size: 22px;
-                font-weight: 700;
-                line-height: 1;
-                text-transform: uppercase;
-                white-space: nowrap;
-                overflow: hidden;
-                text-overflow: ellipsis;
-              }
-            }
-
-            .appNameWrapper {
-              display: flex;
-              flex-direction: column;
-              min-width: 0;
-              flex: 1;
-
-              .appName {
-                max-width: 160px;
-                font-size: 16px;
-                font-weight: 700;
-                color: @rbd-title-color;
-                white-space: nowrap;
-                overflow: hidden;
-                text-overflow: ellipsis;
-                line-height: @rbd-title-line-height;
-              }
-
-              .appComponentSummary {
-                margin-top: 4px;
-                color: @rbd-content-color-secondary;
-                font-size: @rbd-auxiliary-size;
-                line-height: @rbd-auxiliary-line-height;
-                white-space: nowrap;
-                overflow: hidden;
-                text-overflow: ellipsis;
-              }
-            }
-          }
-
-          .appCardHeaderRight {
-            display: flex;
-            align-items: center;
-            margin-left: 8px;
-            flex-shrink: 0;
-            color: @rbd-auxiliary-color-secondary;
-            padding-top: 4px;
-
-            .appCardStatus {
-              display: flex;
-              align-items: center;
-              height: 22px;
-              padding: 0 9px;
-              border-radius: 12px;
-
-              .statusDot {
-                width: 6px;
-                height: 6px;
-                border-radius: 50%;
-                margin-right: 5px;
-              }
-
-              .statusText {
-                font-size: @rbd-auxiliary-size;
-                font-weight: 500;
-              }
-            }
-          }
-        }
-
-        .appMetaRow {
-          font-variant-numeric: tabular-nums;
-          display: flex;
-          align-items: center;
-          // flex-wrap: wrap;
-          gap: 8px 12px;
-          margin-top: 16px;
-          padding-bottom: 16px;
-          border-bottom: 1px solid @border-color-base;
-
-          .appMetaItem {
-            max-width: 100%;
-            font-size: @rbd-auxiliary-size;
-            line-height: @rbd-auxiliary-line-height;
-            color: @rbd-content-color-secondary;
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
-          }
-
-          .appMetaDivider {
-            color: @rbd-content-color-secondary;
-            font-size: @rbd-auxiliary-size;
-            line-height: @rbd-auxiliary-line-height;
-          }
-        }
-
-        .appCardActions {
-          display: grid;
-          grid-template-columns: 2fr 2fr 1fr;
-          gap: 8px;
-          margin-top: 16px;
-
-          .appActionButton,
-          .appVisitAction {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            width: 100%;
-            height: 34px;
-            padding: 0 12px;
-            border-radius: 10px;
-            fill: currentColor;
-            font-size: 14px;
-            line-height: 34px;
-            white-space: nowrap;
-
-            i {
-              margin-right: 6px;
-              font-size: 16px;
-            }
-          }
-
-          .appActionButton[disabled] {
-            border-color: @border-color-base;
-            background: @rbd-background-color;
-            color: @rbd-auxiliary-color-secondary;
-          }
-
-          .appVisitAction {
-            border-color: @border-color-base;
-            background: #fff;
-            color: @primary-color;
-
-            &:hover,
-            &:focus {
-              border-color: @border-color-base;
-              background: #fff;
-              color: @primary-color;
-            }
-          }
-
-          .moreActionButton {
-            padding: 0;
-
-            .moreActionIcon {
-              margin-right: 0;
-              font-size: 18px;
-            }
-          }
-        }
-      }
-
-      &:hover {
-        box-shadow: var(--rbd-shadow-sm);
-        transform: translateY(-2px);
-      }
+    .listRowActions {
+      opacity: 1;
     }
   }
 }
 
-.teamHotAppListCompact {
-  column-gap: 16px;
-  row-gap: 10px;
+.cleanListRowRunning {
+  .listRowActions {
+    opacity: 0.85;
+  }
+}
 
-  >div {
-    height: 180px;
-    min-height: 180px;
+.cleanRowIdentity {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
 
-    .teamHotAppItemEmpty {
-      height: 180px;
+.cleanRowAvatar {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--rbd-surface-2, #f1f3f5);
+  color: var(--rbd-text-color-secondary, #4b5563);
+  font-size: 13.5px;
+  font-weight: 650;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  text-transform: uppercase;
+}
+
+.cleanRowAvatarRunning {
+  background: var(--rbd-success-bg, #f0fdf4);
+  color: var(--rbd-success-text, #16a34a);
+}
+
+.cleanRowText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.cleanRowTitle {
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--rbd-heading-color, #111827);
+  letter-spacing: -0.012em;
+  line-height: 1.35;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cleanRowMeta {
+  font-size: 12.5px;
+  font-family: var(--rbd-font-sans);
+  font-variant-numeric: tabular-nums;
+  color: var(--rbd-label-color, #8590a0);
+  line-height: 1.4;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cleanRowStatus {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  white-space: nowrap;
+}
+
+.cleanStatusDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.cleanStatusLabel {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--rbd-label-color, #8590a0);
+}
+
+.cleanRowTime {
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  color: #9ca3af;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.listRowActions {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+  opacity: 0.42;
+  transition: opacity var(--rbd-duration-fast, 140ms) var(--rbd-ease-out);
+
+  .appActionButton,
+  .appVisitAction {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 28px;
+    padding: 0 9px;
+    border: 0 !important;
+    border-radius: 7px;
+    background: transparent !important;
+    box-shadow: none !important;
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--rbd-text-color-secondary, #64748b);
+
+    i {
+      margin-right: 4px;
+      font-size: 12.5px;
     }
 
-    .teamHotAppItem {
-      height: 180px;
-      min-height: 180px;
-    }
-
-    .teamHotAppItem {
-      .appStatusBar {
-        height: 4px;
-        min-height: 4px;
-      }
-
-      .appCardContent {
-        padding: 10px 14px 8px;
-        justify-content: flex-start;
-
-        .appCardHeader {
-          display: grid;
-          grid-template-columns: minmax(0, 1fr) auto;
-          column-gap: 8px;
-          align-items: flex-start;
-
-          .appCardHeaderLeft {
-            .appIcon {
-              width: 40px;
-              height: 40px;
-              margin-right: 8px;
-              padding: 6px;
-              border-radius: 10px;
-            }
-          }
-
-          .appCardHeaderRight {
-            margin-left: 0;
-            padding-top: 0;
-
-            .appCardStatus {
-              height: 20px;
-              padding: 0 8px;
-              border-radius: 10px;
-
-              .statusDot {
-                width: 5px;
-                height: 5px;
-                margin-right: 4px;
-              }
-
-              .statusText {
-                font-size: 12px;
-              }
-            }
-          }
-        }
-
-        .appMetaRow {
-          display: flex;
-          gap: 4px 2px;
-          margin-top: 10px;
-          font-size: 10px;
-        }
-
-        .appCardActions {
-          gap: 6px;
-          padding-top: 2px;
-
-          .appActionButton,
-          .appVisitAction {
-            height: 32px;
-            padding: 0 8px;
-            font-size: 12px;
-            line-height: 30px;
-
-            i {
-              font-size: 14px;
-            }
-          }
-        }
-      }
+    &:hover {
+      background: var(--rbd-surface-2, #eceef2) !important;
+      color: var(--rbd-ink, #171717);
     }
   }
 
-  .addNewAppCard {
-    .addNewAppContent {
-      padding: 10px 14px 8px;
-      justify-content: flex-start;
-      gap: 8px;
+  .appVisitAction {
+    color: var(--rbd-primary-color, #0071e3);
 
-      .addNewAppHeader {
-        align-items: flex-start;
-
-        .addNewAppIcon {
-          width: 38px;
-          height: 38px;
-          margin-right: 10px;
-          border-radius: 10px;
-
-          i {
-            font-size: 18px;
-          }
-        }
-
-        .addNewAppTitleWrapper {
-          min-width: 0;
-
-          .addNewAppTitle {
-            font-size: 14px;
-            line-height: 20px;
-          }
-
-          .addNewAppSubtitle {
-            font-size: 12px;
-            line-height: 18px;
-          }
-        }
-      }
-
-      .addNewAppIcons {
-        margin-top: 0;
-        gap: 8px;
-        flex-wrap: wrap;
-
-        .iconItem {
-          width: 30px;
-          height: 30px;
-          border-radius: 7px;
-
-          svg {
-            width: 16px;
-            height: 16px;
-          }
-        }
-      }
-
-      .addNewAppFooterWrapper {
-        margin-top: 0;
-        align-items: flex-end;
-
-        .addNewAppFooter {
-          font-size: 11px;
-          line-height: 16px;
-        }
-      }
+    &:hover {
+      background: var(--rbd-brand-soft, #eff6ff) !important;
+      color: var(--rbd-brand-hover, #005ec2);
     }
   }
 }
 
-.teamHotAppListMini {
-  row-gap: 12px;
+.listIconAction {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--rbd-label-color, #64748b);
+  font-size: 15px;
+  cursor: pointer;
+  transition: background var(--rbd-duration-fast) var(--rbd-ease-out),
+    color var(--rbd-duration-fast) var(--rbd-ease-out);
 
-  >div {
-    height: auto;
-    min-height: 198px;
+  &:hover {
+    background: var(--rbd-surface-2, #eef0f3);
+    color: var(--rbd-ink, #0f172a);
+  }
 
-    .teamHotAppItemEmpty {
-      height: 198px;
+  &:focus {
+    outline: none;
+  }
+}
+
+/* ── 精致桌面卡片视图（品牌徽标 + 全宽标题 + 开放 3 列指标 + 行动底栏） ── */
+.teamHotAppList {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+  width: 100%;
+}
+
+/* XL 宽屏桌面（内容区 >= 1160px）：舒展 4 列 */
+@container page-shell (min-width: 1160px) {
+  .teamHotAppList {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 18px;
+  }
+}
+
+/* S 最小安全窗口或展开右侧面板（内容区 <= 859px）：清晰 2 列 */
+@container page-shell (max-width: 859px) {
+  .teamHotAppList {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+  }
+}
+
+.appCardSlot {
+  min-width: 0;
+}
+
+.teamHotAppItem {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-height: 152px;
+  background: var(--rbd-surface-0, #ffffff);
+  border: 0;
+  border-radius: var(--rbd-radius-xl, 16px);
+  box-shadow: var(--rbd-shadow-surface);
+  cursor: pointer;
+  overflow: hidden;
+  transition: box-shadow var(--rbd-duration-fast) var(--rbd-ease-out),
+    transform var(--rbd-duration-fast) var(--rbd-ease-out);
+
+  &:hover {
+    box-shadow: var(--rbd-shadow-md);
+    transform: translateY(-2px);
+
+    .appCardActions {
+      opacity: 1;
     }
 
-    .teamHotAppItem {
-      height: auto;
-      min-height: 198px;
+    .cardMoreBtn {
+      opacity: 1;
+    }
+  }
+}
+
+.teamHotAppItemRunning {
+  box-shadow: 0 2px 12px -4px rgba(22, 163, 74, 0.1), 0 0 0 1px rgba(22, 163, 74, 0.16);
+}
+
+.appCardContent {
+  flex: 1;
+  padding: 20px 22px 18px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.appCardTopMeta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.appIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--rbd-surface-1, #f5f7fa);
+  border: 1px solid var(--rbd-border-subtle, #e4e8ef);
+  color: var(--rbd-text-color-secondary, #334155);
+  flex-shrink: 0;
+
+  .appIconText {
+    font-size: 14.5px;
+    font-weight: 700;
+    line-height: 1;
+    text-transform: uppercase;
+  }
+}
+
+.appIconRunning {
+  background: var(--rbd-success-bg, #f0fdf4);
+  border-color: var(--rbd-success-border, #bbf7d0);
+  color: var(--rbd-success-text, #16a34a);
+}
+
+.appCardHeaderRight {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.appCardStatus {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 22px;
+  padding: 0;
+  background: transparent;
+
+  .statusDot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .statusText {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--rbd-label-color, #8590a0);
+    white-space: nowrap;
+  }
+}
+
+.cardMoreBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--rbd-label-color, #94a3b8);
+  font-size: 15px;
+  cursor: pointer;
+  opacity: 0.45;
+  transition: opacity var(--rbd-duration-fast) var(--rbd-ease-out),
+    background var(--rbd-duration-fast) var(--rbd-ease-out),
+    color var(--rbd-duration-fast) var(--rbd-ease-out);
+
+  &:hover {
+    background: var(--rbd-surface-2, #f1f3f5);
+    color: var(--rbd-ink, #0f172a);
+  }
+
+  &:focus {
+    outline: none;
+  }
+}
+
+.appNameWrapper {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  width: 100%;
+}
+
+.appName {
+  display: block;
+  font-size: 16px;
+  font-weight: 650;
+  color: var(--rbd-ink, #0f172a);
+  letter-spacing: -0.015em;
+  line-height: 1.35;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: color var(--rbd-duration-fast) var(--rbd-ease-out);
+}
+
+.appCardSubtitle {
+  font-size: 12.5px;
+  color: var(--rbd-label-color, #8590a0);
+  line-height: 1.4;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 开放式 3 列指标带（去灰盒、细竖线分隔、清晰有层次） */
+.appCardMetricsGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding: 12px 0 4px;
+  border-top: 1px solid var(--rbd-border-subtle, #f1f3f5);
+}
+
+.appCardMetricCol {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+
+  & + & {
+    padding-left: 12px;
+    border-left: 1px solid var(--rbd-border-subtle, #eef0f3);
+  }
+}
+
+.appCardMetricLabel {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--rbd-label-color, #8590a0);
+  line-height: 1.2;
+}
+
+.appCardMetricVal {
+  font-family: var(--rbd-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--rbd-ink, #0f172a);
+  line-height: 1.3;
+  white-space: nowrap;
+
+  small {
+    font-family: var(--rbd-font-sans);
+    font-size: 11.5px;
+    font-weight: 500;
+    color: var(--rbd-label-color, #7c8594);
+  }
+}
+
+.appCardMetricDash {
+  font-family: var(--rbd-font-mono);
+  font-size: 14px;
+  color: #cbd5e1;
+  line-height: 1.3;
+}
+
+.appCardFooter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 2px;
+}
+
+.appCardTime {
+  font-size: 12px;
+  color: #9ca3af;
+  font-variant-numeric: tabular-nums;
+}
+
+.appCardActions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  opacity: 0.55;
+  transition: opacity var(--rbd-duration-fast) var(--rbd-ease-out);
+
+  .appActionButton,
+  .appVisitAction {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 28px;
+    padding: 0 9px;
+    border: 0 !important;
+    border-radius: 7px;
+    background: transparent !important;
+    box-shadow: none !important;
+    font-size: 12.5px;
+    font-weight: 500;
+    white-space: nowrap;
+    color: var(--rbd-text-color-secondary, #64748b);
+    transition: background var(--rbd-duration-fast) var(--rbd-ease-out),
+      color var(--rbd-duration-fast) var(--rbd-ease-out);
+
+    i {
+      margin-right: 4px;
+      font-size: 12.5px;
     }
 
-    .teamHotAppItem {
-      .appCardContent {
-        padding: 10px 12px;
-
-        .appCardHeader {
-          grid-template-columns: minmax(0, 1fr) 28px;
-          column-gap: 6px;
-
-          .appCardHeaderLeft {
-            .appIcon {
-              width: 36px;
-              height: 36px;
-              margin-right: 8px;
-              padding: 6px;
-            }
-          }
-
-          .appCardHeaderRight {
-            .appCardStatus {
-              height: 20px;
-              padding: 0 7px;
-              border-radius: 10px;
-
-              .statusDot {
-                width: 5px;
-                height: 5px;
-                margin-right: 4px;
-              }
-
-              .statusText {
-                font-size: 12px;
-              }
-            }
-          }
-        }
-
-        .appMetaRow {
-          gap: 3px 6px;
-          margin-top: 8px;
-        }
-
-        .appCardActions {
-          gap: 4px;
-          padding-top: 8px;
-
-          .appActionButton,
-          .appVisitAction {
-            height: 28px;
-            padding: 0 5px;
-            font-size: 12px;
-            line-height: 26px;
-
-            i {
-              margin-right: 2px;
-              font-size: 13px;
-            }
-          }
-        }
-      }
+    &:hover,
+    &:focus {
+      background: var(--rbd-surface-2, #eceef2) !important;
+      color: var(--rbd-ink, #171717);
     }
   }
 
-  .addNewAppCard {
-    .addNewAppContent {
-      padding: 10px 12px;
-      gap: 6px;
+  .appVisitAction {
+    color: var(--rbd-primary-color, #0071e3);
 
-      .addNewAppHeader {
-        .addNewAppIcon {
-          width: 34px;
-          height: 34px;
-          margin-right: 8px;
-
-          i {
-            font-size: 16px;
-          }
-        }
-
-        .addNewAppTitleWrapper {
-          .addNewAppTitle {
-            font-size: 13px;
-            line-height: 18px;
-          }
-
-          .addNewAppSubtitle {
-            display: none;
-          }
-        }
-      }
-
-      .addNewAppIcons {
-        display: grid;
-        grid-template-columns: repeat(3, 28px);
-        grid-auto-rows: 28px;
-        gap: 8px;
-
-        .iconItem {
-          width: 28px;
-          height: 28px;
-        }
-      }
-
-      .addNewAppFooterWrapper {
-        justify-content: flex-end;
-
-        .addNewAppFooter {
-          display: none;
-        }
-      }
+    &:hover,
+    &:focus {
+      background: var(--rbd-brand-soft, #eff6ff) !important;
+      color: var(--rbd-brand-hover, #005ec2);
     }
   }
+}
+
+/* 现代空状态悬浮白卡 */
+.emptyCardIsland {
+  background: var(--rbd-surface-0, #ffffff);
+  border-radius: var(--rbd-radius-xl, 16px);
+  box-shadow: var(--rbd-shadow-surface);
+  min-height: var(--rbd-table-empty-min-h, 280px);
+  padding: 40px 24px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+
+  h3 {
+    margin: 6px 0 0;
+    font-size: 18px;
+    font-weight: 600;
+    color: var(--rbd-ink, #0f172a);
+  }
+
+  p {
+    margin: 0;
+    max-width: 440px;
+    font-size: 14px;
+    color: var(--rbd-label-color, #7c8594);
+    line-height: 1.6;
+  }
+}
+
+.emptyCardIcon {
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  background: var(--rbd-surface-2, #f1f3f5);
+  color: var(--rbd-text-color-secondary, #4b5563);
+  display: grid;
+  place-items: center;
+  font-size: 22px;
+}
+
+.emptyCardActions {
+  margin-top: 12px;
 }
 
 .paginationContainer {
   display: flex;
   justify-content: flex-end;
-  margin-top: auto;
-  padding: 45px 16px 0 0;
+  margin-top: 22px;
 }
 
-// 应用列表加载状态
+.paginationInsideIsland {
+  margin-top: 0;
+  padding: 14px 22px;
+  border-top: 1px solid var(--rbd-border-subtle, #eef0f3);
+  background: var(--rbd-surface-0, #ffffff);
+}
+
 .appListLoadingWrapper {
   display: flex;
   justify-content: center;
   align-items: center;
   min-height: 300px;
   width: 100%;
-  background: var(--rbd-surface-1);
-  border-radius: 12px;
-  border: 1px dashed var(--rbd-border-subtle);
+  background: var(--rbd-surface-0, #ffffff);
+  border-radius: var(--rbd-radius-xl, 16px);
+  box-shadow: var(--rbd-shadow-surface);
 }
 
-// 图标抖动放大动画
-@keyframes iconShake {
-  0% { transform: scale(1); }
-  25% { transform: scale(1.15) rotate(-3deg); }
-  50% { transform: scale(1.2) rotate(3deg); }
-  75% { transform: scale(1.15) rotate(-2deg); }
-  100% { transform: scale(1.1) rotate(0deg); }
-}
-
-// 新建应用卡片
-.addNewAppCard {
-  .addNewAppContent {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    padding: 16px 20px;
-    justify-content: space-between;
-
-    // 头部：+ 图标 + 标题
-    .addNewAppHeader {
-      display: flex;
-      align-items: center;
-
-      .addNewAppIcon {
-        width: 48px;
-        height: 48px;
-        border-radius: 12px;
-        border: 2px dashed var(--rbd-border-strong);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        margin-right: 12px;
-        flex-shrink: 0;
-        transition: border-color var(--rbd-duration-fast) var(--rbd-ease-out);
-
-        i {
-          font-size: 24px;
-          color: var(--rbd-label-color);
-          transition: color var(--rbd-duration-fast) var(--rbd-ease-out);
-        }
-      }
-
-      .addNewAppTitleWrapper {
-        display: flex;
-        flex-direction: column;
-
-        .addNewAppTitle {
-          font-size: 16px;
-          font-weight: 600;
-          color: @text-color;
-          line-height: 1.4;
-        }
-
-        .addNewAppSubtitle {
-          font-size: 13px;
-          color: @rbd-auxiliary-color-secondary;
-          margin-top: 4px;
-        }
-      }
-    }
-
-    // 图标列表
-    .addNewAppIcons {
-      display: flex;
-      gap: 16px;
-      margin-top: 16px;
-
-      .iconItem {
-        width: 36px;
-        height: 36px;
-        border-radius: 8px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        transition: transform var(--rbd-duration-fast) var(--rbd-ease-out);
-        cursor: pointer;
-
-        svg {
-          width: 18px;
-          height: 18px;
-        }
-      }
-    }
-
-    // 底部区域
-    .addNewAppFooterWrapper {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-top: 12px;
-
-      .addNewAppFooter {
-        font-size: 12px;
-        color: @rbd-auxiliary-color-secondary;
-      }
-
-      .startCreateText {
-        font-size: 12px;
-        color: @primary-color;
-        opacity: 0;
-        transform: translateX(10px);
-        transition: opacity var(--rbd-duration-fast) var(--rbd-ease-out), transform var(--rbd-duration-fast) var(--rbd-ease-out);
-        display: flex;
-        align-items: center;
-
-        i {
-          margin-left: 4px;
-          font-size: 12px;
-        }
-      }
-    }
+@container page-shell (max-width: 859px) {
+  .toolbarSearch {
+    width: 210px;
   }
 
-  &:hover {
-    .addNewAppContent .addNewAppHeader .addNewAppIcon {
-      border-color: @primary-color !important;
+  .viewModeSwitch button span {
+    display: none;
+  }
 
-      i {
-        color: @primary-color !important;
-      }
-    }
+  .cleanListRow {
+    grid-template-columns: minmax(0, 1fr) 82px 96px;
+    padding: 10px 12px;
+  }
 
-    .addNewAppContent .addNewAppIcons .iconItem {
-      animation: iconShake 0.5s ease forwards;
-    }
-
-    .addNewAppContent .addNewAppIcons > span:nth-child(1) .iconItem { animation-delay: 0s; }
-    .addNewAppContent .addNewAppIcons > span:nth-child(2) .iconItem { animation-delay: 0.05s; }
-    .addNewAppContent .addNewAppIcons > span:nth-child(3) .iconItem { animation-delay: 0.1s; }
-    .addNewAppContent .addNewAppIcons > span:nth-child(4) .iconItem { animation-delay: 0.15s; }
-    .addNewAppContent .addNewAppIcons > span:nth-child(5) .iconItem { animation-delay: 0.2s; }
-
-    .addNewAppContent .addNewAppFooterWrapper .startCreateText {
-      opacity: 1 !important;
-      transform: translateX(0) !important;
-    }
+  .cleanRowTime {
+    display: none;
   }
 }
 
-.appListHeaderTop {
-  display: flex;
-  justify-content: end;
-  align-items: center;
-  margin-bottom: 16px;
-}
-
-.appListToolbar {
-  display: flex;
-  align-items: center;
-}
-
-.startCreateTextCompact {
-  opacity: 1 !important;
-  transform: translateX(0) !important;
+@container page-shell (max-width: 680px) {
+  .toolbarSearch {
+    width: 100%;
+  }
 }

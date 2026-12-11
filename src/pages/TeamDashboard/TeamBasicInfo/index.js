@@ -1,5 +1,5 @@
 import React, { Component } from 'react'
-import { Button, Dropdown, Input, Spin, Pagination, Tooltip, Icon, Menu, Select, Modal, notification } from 'antd';
+import { Button, Dropdown, Input, Spin, Pagination, Tooltip, Icon, Menu, Select, Modal, Table, notification } from 'antd';
 import { connect } from 'dva';
 import { FormattedMessage } from 'umi';
 import { formatMessage } from '@/utils/intl';
@@ -48,12 +48,13 @@ export default class index extends Component {
 
     this.state = {
       page: 1,
-      page_size: 11,
+      page_size: 12,
       query: '',
       sortValue: 1,
       appListLoading: true,
       teamHotAppList: [],
       appListTotal: 0,
+      viewMode: 'list',
       cardLayoutMode: CARD_LAYOUT_MODE.DEFAULT,
       teamAppCreatePermission: newRole.queryPermissionsInfo(this.props.currentTeamPermissionsInfo?.team, 'team_app_create'),
       language: cookie.get('language') === 'zh-CN',
@@ -423,12 +424,17 @@ export default class index extends Component {
 
     return (
       <Menu>
+        <Menu.Item key="manage" onClick={(e) => { this.stopAppActionEvent(e); this.jumpToAppOverview(item.group_id); }}>
+          <Icon type="appstore" />
+          <span>管理</span>
+        </Menu.Item>
         {!hideRuntimeAction && (
           <Menu.Item key={isRunning ? 'stop' : 'start'} onClick={(e) => this.handleAppRuntimeButtonClick(item, e)}>
             <Icon type={isRunning ? 'pause-circle' : 'play-circle'} />
             <span>{isRunning ? '关闭' : '启动'}</span>
           </Menu.Item>
         )}
+        <Menu.Divider />
         <Menu.Item key="delete" onClick={(e) => this.handleDeleteAppClick(item, e)}>
           <Icon type="delete" />
           <span>删除</span>
@@ -473,7 +479,7 @@ export default class index extends Component {
 
             <div className={styles.addNewAppIcons}>
               <Tooltip title="应用商店">
-                <div className={styles.iconItem} style={{ background: 'rgba(24, 144, 255, 0.1)', color: '#1890ff' }}>
+                <div className={styles.iconItem} style={{ background: 'rgba(24, 144, 255, 0.1)', color: '#0071e3' }}>
                   <StoreIcon />
                 </div>
               </Tooltip>
@@ -514,164 +520,211 @@ export default class index extends Component {
     );
   };
 
-  // 添加卡片视图渲染函数
+  formatAppResourceSummary = (item) => {
+    const compText = `${item.services_num || 0} 个组件`;
+    const usedCpu = item.used_cpu || 0;
+    const usedMem = item.used_mem || 0;
+    if (usedCpu <= 0 && usedMem <= 0) {
+      return compText;
+    }
+    const cpuValue = usedCpu >= 1000 ? `${(usedCpu / 1000).toFixed(2)} Core` : `${usedCpu}m`;
+    const memoryValue = usedMem >= 1024 ? `${(usedMem / 1024).toFixed(2)} GB` : `${usedMem} MB`;
+    return `${compText} · ${cpuValue} · ${memoryValue}`;
+  };
+
+  renderListView = () => {
+    const { teamHotAppList } = this.state;
+
+    return (
+      <div className={styles.appCleanListIsland} role="list">
+        {teamHotAppList.map((item) => {
+          const isRunning = item.status === 'RUNNING';
+          const statusColor = globalUtil.appStatusColor(item.status);
+          const updatedText = item.update_time ? moment(item.update_time).fromNow() : '';
+          const hasVisitAccess =
+            isRunning &&
+            item.accesses.length > 0 &&
+            item.accesses.some(
+              a =>
+                a.access_info &&
+                a.access_info.length > 0 &&
+                a.access_info[0].access_urls &&
+                a.access_info[0].access_urls.length > 0
+            );
+
+          return (
+            <div
+              key={item.group_id}
+              role="listitem"
+              className={`${styles.cleanListRow} ${isRunning ? styles.cleanListRowRunning : ''}`}
+              onClick={() => this.jumpToAppOverview(item.group_id)}
+            >
+              <div className={styles.cleanRowIdentity}>
+                <span className={`${styles.cleanRowAvatar} ${isRunning ? styles.cleanRowAvatarRunning : ''}`}>
+                  {this.getAppNameInitial(item.group_name)}
+                </span>
+                <div className={styles.cleanRowText}>
+                  <Tooltip placement="topLeft" title={item.group_name}>
+                    <span className={styles.cleanRowTitle}>{item.group_name}</span>
+                  </Tooltip>
+                  <span className={styles.cleanRowMeta}>
+                    {this.formatAppResourceSummary(item)}
+                  </span>
+                </div>
+              </div>
+
+              <div className={styles.cleanRowStatus}>
+                <span
+                  className={styles.cleanStatusDot}
+                  style={{ background: isRunning ? statusColor : '#cbd5e1' }}
+                />
+                <span
+                  className={styles.cleanStatusLabel}
+                  style={{ color: isRunning ? statusColor : undefined }}
+                >
+                  {globalUtil.appStatusText(item.status)}
+                </span>
+              </div>
+
+              <div className={styles.cleanRowTime}>
+                {updatedText}
+              </div>
+
+              <div className={styles.listRowActions} onClick={(e) => e.stopPropagation()}>
+                {hasVisitAccess ? this.renderAppVisitButton(item) : this.renderAppRuntimeButton(item)}
+                <Dropdown
+                  overlay={this.renderAppMoreMenu(item, !hasVisitAccess)}
+                  trigger={['click']}
+                  placement="bottomRight"
+                >
+                  <button type="button" className={styles.listIconAction} aria-label="更多操作">
+                    <Icon type="ellipsis" />
+                  </button>
+                </Dropdown>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    );
+  };
+
+  // 极简桌面卡片视图（去内部分隔线、去空横杠、轻盈留白）
   renderCardView = () => {
-    const { teamHotAppList, teamAppCreatePermission, cardLayoutMode } = this.state;
-    const isCompactCards = cardLayoutMode !== CARD_LAYOUT_MODE.DEFAULT;
-    const isMiniCards = cardLayoutMode === CARD_LAYOUT_MODE.MINI;
+    const { teamHotAppList, teamAppCreatePermission, query } = this.state;
     const isAppCreate = teamAppCreatePermission?.isAccess;
-    const teamHotAppListClassName = [
-      styles.teamHotAppList,
-      isCompactCards ? styles.teamHotAppListCompact : '',
-      isMiniCards ? styles.teamHotAppListMini : '',
-    ].filter(Boolean).join(' ');
 
     if (teamHotAppList.length > 0) {
       return (
-          <div className={teamHotAppListClassName} ref={this.setCardListNode}>
-            {/* 新增应用卡片 */}
-            {isAppCreate && (
-              this.renderCreateAppCard()
-            )}
-            {teamHotAppList.map((item) => {
-              const updatedTimeText = item.update_time && moment(item.update_time).fromNow();
-              const memoryValue = (item.used_mem || 0) >= 1024
-                ? ((item.used_mem || 0) / 1024).toFixed(2)
-                : (item.used_mem || 0);
-              const memoryUnit = (item.used_mem || 0) >= 1024 ? 'GB' : 'MB';
-              const cpuValue = (item.used_cpu || 0) >= 1000
-                ? ((item.used_cpu || 0) / 1000).toFixed(2)
-                : (item.used_cpu || 0);
-              const cpuUnit = (item.used_cpu || 0) >= 1000 ? 'Core' : 'm';
-              const hasVisitAccess =
-                item.status === 'RUNNING' &&
-                item.accesses.length > 0 &&
-                item.accesses.some(a => a.access_info && a.access_info.length > 0 && a.access_info[0].access_urls && a.access_info[0].access_urls.length > 0);
+        <div className={styles.teamHotAppList} ref={this.setCardListNode}>
+          {teamHotAppList.map((item) => {
+            const isRunning = item.status === 'RUNNING';
+            const statusColor = globalUtil.appStatusColor(item.status);
+            const updatedTimeText = item.update_time ? moment(item.update_time).fromNow() : '刚刚更新';
+            const hasVisitAccess =
+              isRunning &&
+              item.accesses.length > 0 &&
+              item.accesses.some(
+                a =>
+                  a.access_info &&
+                  a.access_info.length > 0 &&
+                  a.access_info[0].access_urls &&
+                  a.access_info[0].access_urls.length > 0
+              );
 
-              return (
-                <div key={item.group_id}>
-                  <div
-                    data-testid="rbd-app-card"
-                    data-name={item.group_name}
-                    className={styles.teamHotAppItem}
-                    onClick={() => this.jumpToAppOverview(item.group_id)}
-                  >
-                    <div className={styles.appStatusBar} style={{ background: globalUtil.appStatusColor(item.status) }}></div>
-                    <div className={styles.appCardContent}>
-                      {/* 第一行：图标 + 应用名 + 运行状态 */}
-                      <div className={styles.appCardHeader}>
-                        <div className={styles.appCardHeaderLeft}>
+            return (
+              <div key={item.group_id} className={styles.appCardSlot}>
+                <div
+                  data-testid="rbd-app-card"
+                  data-name={item.group_name}
+                  className={`${styles.teamHotAppItem} ${isRunning ? styles.teamHotAppItemRunning : ''}`}
+                  onClick={() => this.jumpToAppOverview(item.group_id)}
+                >
+                  <div className={styles.appCardContent}>
+                    <div className={styles.appCardTopMeta}>
+                      <span
+                        className={`${styles.appIcon} ${isRunning ? styles.appIconRunning : ''}`}
+                      >
+                        <span className={styles.appIconText}>
+                          {this.getAppNameInitial(item.group_name)}
+                        </span>
+                      </span>
+                      <div className={styles.appCardHeaderRight} onClick={(e) => e.stopPropagation()}>
+                        <div className={styles.appCardStatus}>
                           <span
-                            className={styles.appIcon}
-                            style={{
-                              background: globalUtil.appStatusColor(item.status, 0.1),
-                              color: globalUtil.appStatusColor(item.status),
-                            }}
+                            className={styles.statusDot}
+                            style={{ background: isRunning ? statusColor : '#cbd5e1' }}
+                          />
+                          <span
+                            className={styles.statusText}
+                            style={{ color: isRunning ? statusColor : undefined }}
                           >
-                            <span className={styles.appIconText}>
-                              {this.getAppNameInitial(item.group_name)}
-                            </span>
+                            {globalUtil.appStatusText(item.status)}
                           </span>
-                          <div className={styles.appNameWrapper}>
-                            <Tooltip placement="topLeft" title={item.group_name}>
-                              <span className={styles.appName}>{item.group_name}</span>
-                            </Tooltip>
-                            <span className={styles.appComponentSummary}>{item.services_num} 个组件</span>
-                          </div>
                         </div>
-                        <div className={styles.appCardHeaderRight}>
-                          <div
-                            className={styles.appCardStatus}
-                            style={{
-                              background: globalUtil.appStatusColor(item.status, 0.12),
-                            }}
-                          >
-                            <span className={styles.statusDot} style={{ background: globalUtil.appStatusColor(item.status) }}></span>
-                            <span className={styles.statusText} style={{ color: globalUtil.appStatusColor(item.status) }}>
-                              {globalUtil.appStatusText(item.status)}
-                            </span>
-                          </div>
-                        </div>
-                      </div>
-                      <div className={styles.appMetaRow}>
-                        <span className={styles.appMetaItem}>内存 {memoryValue} {memoryUnit}</span>
-                        <span className={styles.appMetaDivider}>·</span>
-                        <span className={styles.appMetaItem}>CPU {cpuValue} {cpuUnit}</span>
-                        <span className={styles.appMetaDivider}>·</span>
-                        <span className={styles.appMetaItem}>更新 {updatedTimeText}</span>
-                      </div>
-                      <div className={styles.appCardActions} onClick={(e) => e.stopPropagation()}>
-                        {hasVisitAccess ? this.renderAppVisitButton(item) : this.renderAppRuntimeButton(item)}
-                        <Button
-                          className={styles.appActionButton}
-                          onClick={(e) => this.jumpToAppOverview(item.group_id, e)}
-                        >
-                          <Icon type="appstore" />
-                          <span>管理</span>
-                        </Button>
                         <Dropdown overlay={this.renderAppMoreMenu(item, !hasVisitAccess)} trigger={['click']} placement="bottomRight">
-                          <Button className={`${styles.appActionButton} ${styles.moreActionButton}`}>
-                            <Icon type="ellipsis" className={styles.moreActionIcon} />
-                          </Button>
+                          <button type="button" className={styles.cardMoreBtn} aria-label="更多操作">
+                            <Icon type="ellipsis" />
+                          </button>
                         </Dropdown>
+                      </div>
+                    </div>
+
+                    <div className={styles.appNameWrapper}>
+                      <Tooltip placement="topLeft" title={item.group_name}>
+                        <span className={styles.appName}>{item.group_name}</span>
+                      </Tooltip>
+                      <span className={styles.appCardSubtitle}>
+                        {this.formatAppResourceSummary(item)}
+                      </span>
+                    </div>
+
+                    <div className={styles.appCardFooter} onClick={(e) => e.stopPropagation()}>
+                      <span className={styles.appCardTime}>{updatedTimeText}</span>
+                      <div className={styles.appCardActions}>
+                        {hasVisitAccess ? this.renderAppVisitButton(item) : this.renderAppRuntimeButton(item)}
                       </div>
                     </div>
                   </div>
                 </div>
-              );
-            })}
-            {/* 补全占位div - 当应用数量不足11个时 */}
-            {teamHotAppList.length < 11 && Array.from({ length: 11 - teamHotAppList.length }).map((_, index) => {
-              // 计算这个占位div的实际位置（新建卡片占位置0，应用列表占后续位置）
-              const actualPosition = (isAppCreate ? 1 : 0) + teamHotAppList.length + index;
-              // 根据位置计算所在行（每行4个）
-              const row = Math.floor(actualPosition / 4);
-              // 根据行数添加渐变类
-              let fadeClass = '';
-              if (row === 1) {
-                fadeClass = styles.fadeRow2;
-              } else if (row >= 2) {
-                fadeClass = styles.fadeRow3;
-              }
-              return (
-                <div key={`placeholder-${index}`}>
-                  <div className={`${styles.teamHotAppItemEmpty} ${fadeClass}`}></div>
-                </div>
-              );
-            })}
-          </div>
-      );
-    } else {
-      return (
-        <div className={teamHotAppListClassName} ref={this.setCardListNode}>
-          {/* 居中提示文字 */}
-          <div className={styles.emptyTip}>
-            {formatMessage({ id: 'teamOverview.noAppTip' })}
-          </div>
-          {/* 新增应用卡片 */}
-          {isAppCreate && (
-            this.renderCreateAppCard()
-          )}
-          {/* 11个白色占位方块 */}
-          {Array.from({ length: 11 }).map((_, index) => {
-            // 根据位置添加渐变蒙版类
-            // 0-2：原色，3-6：变浅，7-10：融入背景
-            let fadeClass = '';
-            if (index >= 3 && index <= 6) {
-              fadeClass = styles.fadeRow2;
-            } else if (index >= 7) {
-              fadeClass = styles.fadeRow3;
-            }
-            return (
-              <div key={`placeholder-${index}`}>
-                <div className={`${styles.teamHotAppItemEmpty} ${fadeClass}`}></div>
               </div>
             );
           })}
         </div>
-      )
+      );
     }
 
+    return (
+      <div className={styles.emptyCardIsland}>
+        <div className={styles.emptyCardIcon}>
+          <Icon type={query ? 'search' : 'appstore'} />
+        </div>
+        <h3>{query ? '没有匹配的应用' : '当前工作空间还没有应用'}</h3>
+        <p>
+          {query
+            ? `未找到包含「${query}」的应用，请尝试其他关键词或清除筛选条件。`
+            : formatMessage({ id: 'teamOverview.noAppTip' })}
+        </p>
+        <div className={styles.emptyCardActions}>
+          {query ? (
+            <Button onClick={() => this.setState({ query: '', page: 1 }, this.loadHotApp)}>
+              清除搜索
+            </Button>
+          ) : (
+            isAppCreate && (
+              <Button
+                type="primary"
+                icon="plus"
+                data-testid="rbd-app-create-btn"
+                onClick={() => this.onJumpToWizard()}
+              >
+                {formatMessage({ id: 'versionUpdata_6_1.createApp' })}
+              </Button>
+            )
+          )}
+        </div>
+      </div>
+    );
   };
   render() {
     const {
@@ -684,7 +737,8 @@ export default class index extends Component {
       teamAppCreatePermission: {
         isAccess: isAppCreate
       },
-      sortValue
+      sortValue,
+      viewMode
     } = this.state;
     const { loading } = this.props;
     const {
@@ -702,55 +756,111 @@ export default class index extends Component {
     };
     const buildShapeLoading = loadingEffects['global/buildShape'];
     const deleteLoading = loadingEffects['application/deleteGroupAllResource'];
-    // 应用列表权限
     const isAppList = newRole.queryPermissionsInfo(this.props.currentTeamPermissionsInfo?.team, 'team_overview')?.isAppList;
+    const runningInPage = teamHotAppList.filter(item => item.status === 'RUNNING').length;
+    const isListMode = viewMode === 'list' && teamHotAppList.length > 0;
 
     return (
       <>
-        <div>
-          <div className={styles.appListHeaderTop}>
-            <div className={styles.appListToolbar}>
-              <Search
-                data-testid="rbd-app-search"
-                placeholder={formatMessage({ id: 'teamOverview.searchTips' })}
-                onSearch={this.onSearch}
-                value={query}
-                allowClear
-                onChange={this.handleSearchChange}
-                style={{ width: 180, marginRight: 10 }}
-              />
-              <Select
-                style={{ width: this.state.language ? '140px' : '170px' }}
-                placeholder={formatMessage({ id: 'teamOverview.sortTips' })}
-                value={sortValue}
-                onChange={this.handleSortChange}
+        <div className={styles.appWorkspace}>
+          <div className={styles.appHeroRow}>
+            <div className={styles.appHeaderTitleGroup}>
+              <h2>应用管理</h2>
+              <p>
+                共 <strong>{appListTotal || 0}</strong> 个云原生应用
+                {runningInPage > 0 && (
+                  <>
+                    <span className={styles.heroSummaryDot}>·</span>
+                    <span className={styles.heroRunningSummary}>当前页 {runningInPage} 个运行中</span>
+                  </>
+                )}
+              </p>
+            </div>
+            {isAppCreate && (
+              <Button
+                type="primary"
+                icon="plus"
+                className={styles.primaryCreateBtn}
+                data-testid="rbd-app-create-btn"
+                onClick={() => this.onJumpToWizard()}
               >
-                <Option title={formatMessage({ id: 'teamOverview.runStatusSort' })} value={1}>
-                  <FormattedMessage id="teamOverview.runStatusSort" />
-                </Option>
-                <Option title={formatMessage({ id: 'teamOverview.updateTimeSort' })} value={2}>
-                  <FormattedMessage id="teamOverview.updateTimeSort" />
-                </Option>
-              </Select>
-            </div>
+                {formatMessage({ id: 'versionUpdata_6_1.createApp' })}
+              </Button>
+            )}
           </div>
-          {!appListLoading && isAppList && (
-            <div>
-              {this.renderCardView()}
-              {appListTotal > page_size && (
-                <div className={styles.paginationContainer}>
-                  <Pagination
-                    current={page}
-                    pageSize={page_size}
-                    total={appListTotal}
-                    onChange={this.handleChangePage}
-                    showQuickJumper
-                    showTotal={(total) => `共 ${total} 条`}
-                  />
-                </div>
-              )}
+
+          <div className={styles.appGridShell}>
+            <div className={styles.appToolbarRow}>
+              <div className={styles.appToolbarFilters}>
+                <Search
+                  data-testid="rbd-app-search"
+                  placeholder={formatMessage({ id: 'teamOverview.searchTips' })}
+                  onSearch={this.onSearch}
+                  value={query}
+                  allowClear
+                  onChange={this.handleSearchChange}
+                  className={styles.toolbarSearch}
+                />
+                <Select
+                  className={styles.toolbarSelect}
+                  placeholder={formatMessage({ id: 'teamOverview.sortTips' })}
+                  value={sortValue}
+                  onChange={this.handleSortChange}
+                >
+                  <Option title={formatMessage({ id: 'teamOverview.runStatusSort' })} value={1}>
+                    <FormattedMessage id="teamOverview.runStatusSort" />
+                  </Option>
+                  <Option title={formatMessage({ id: 'teamOverview.updateTimeSort' })} value={2}>
+                    <FormattedMessage id="teamOverview.updateTimeSort" />
+                  </Option>
+                </Select>
+              </div>
+              <div className={styles.viewModeSwitch} role="group" aria-label="视图切换">
+                <button
+                  type="button"
+                  className={viewMode === 'list' ? styles.viewModeActive : ''}
+                  onClick={() => this.setState({ viewMode: 'list' })}
+                  title="列表视图"
+                >
+                  <Icon type="bars" />
+                  <span>列表</span>
+                </button>
+                <button
+                  type="button"
+                  className={viewMode === 'grid' ? styles.viewModeActive : ''}
+                  onClick={() => this.setState({ viewMode: 'grid' })}
+                  title="卡片视图"
+                >
+                  <Icon type="appstore" />
+                  <span>卡片</span>
+                </button>
+              </div>
             </div>
-          )}
+
+            {appListLoading && (
+              <div className={styles.appListLoadingWrapper}>
+                <Spin />
+              </div>
+            )}
+
+            {!appListLoading && isAppList && (
+              <div>
+                {isListMode ? this.renderListView() : this.renderCardView()}
+                {appListTotal > page_size && (
+                  <div className={styles.paginationContainer}>
+                    <Pagination
+                      current={page}
+                      pageSize={page_size}
+                      total={appListTotal}
+                      onChange={this.handleChangePage}
+                      showQuickJumper
+                      showTotal={(total) => `共 ${total} 条`}
+                    />
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
         </div>
         {promptModal && (
           <Modal

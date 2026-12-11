@@ -7,30 +7,196 @@
   display: flex;
   align-items: center;
 }
-.infrastructureCard:hover{
+/* OpenShip 同款分组白卡体系（圆形图标卡头 + 上下结构标题说明 + 石墨黑开关与浅灰配置胶囊） */
+.settingGroupsStack {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  width: 100%;
+}
+
+.settingGroupCard {
+  background: var(--rbd-surface-0, #ffffff);
+  border-radius: 18px;
+  box-shadow: var(--rbd-shadow-surface, 0 1px 3px rgba(15, 23, 42, 0.04), 0 0 0 1px rgba(15, 23, 42, 0.055));
+  overflow: hidden;
+
+  :global {
+    .ant-switch {
+      min-width: 42px;
+      height: 24px;
+      line-height: 22px;
+      background-color: #d4d9e1;
+      border-color: transparent;
+
+      &::after {
+        width: 18px;
+        height: 18px;
+        top: 2px;
+      }
+    }
+
+    .ant-switch-checked {
+      background-color: var(--rbd-primary-color, #0071e3) !important;
+    }
+
+    .ant-switch-checked:focus {
+      box-shadow: var(--rbd-shadow-focus, 0 0 0 3px rgba(37, 87, 214, 0.16));
+    }
+  }
+}
+
+.settingGroupHeader {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 22px 28px;
+  border-bottom: 1px solid var(--rbd-border-subtle, #eef0f3);
+}
+
+.settingGroupIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--rbd-surface-2, #f1f3f5);
+  color: var(--rbd-ink, #0f172a);
+  font-size: 18px;
+  flex-shrink: 0;
+}
+
+.settingGroupHeading {
+  min-width: 0;
+  flex: 1;
+}
+
+.settingGroupTitle {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+  color: var(--rbd-ink, #0f172a);
+  line-height: 1.35;
+}
+
+.settingGroupDesc {
+  margin: 3px 0 0;
+  font-size: 13px;
+  color: var(--rbd-label-color, #7c8594);
+  line-height: 1.5;
+}
+
+.settingGroupBody {
+  display: flex;
+  flex-direction: column;
+}
+
+.settingRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 20px 28px;
+  border-bottom: 1px solid var(--rbd-border-subtle, #eef0f3);
+  transition: background 0.14s ease;
+
+  &:last-child {
+    border-bottom: 0;
+  }
+
+  &:hover {
+    background: var(--rbd-surface-1, #fafbfc);
+  }
+}
+
+.settingRowMeta {
+  min-width: 0;
+  flex: 1;
+}
+
+.settingRowTitle {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--rbd-ink, #0f172a);
+  line-height: 1.4;
+}
+
+.settingRowDesc {
+  margin-top: 4px;
+  font-size: 13.5px;
+  color: var(--rbd-label-color, #7c8594);
+  line-height: 1.55;
+  max-width: 620px;
+}
+
+.settingRowActions {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+.settingConfigBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 32px;
+  padding: 0 14px;
+  border-radius: 9px;
+  border: 1px solid var(--rbd-border-default, #dce0e6);
+  background: var(--rbd-surface-0, #ffffff);
+  color: var(--rbd-ink, #0f172a);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.14s ease, border-color 0.14s ease;
+
+  &:hover {
+    background: var(--rbd-surface-2, #f1f3f5);
+    border-color: var(--rbd-border-strong, #cbd5e1);
+  }
+
+  &:focus {
+    outline: none;
+  }
+}
+
+/* OpenShip 风格 16px 悬浮纯白配置块（兼容其余页面引用） */
+.infrastructureCard:hover {
   box-shadow: var(--rbd-shadow-sm);
 }
-.infrastructureCard{
-  transition: box-shadow var(--rbd-duration-fast) var(--rbd-ease-out);
-  border-radius: 12px;
-  overflow: hidden;
-  margin-bottom: 12px;
-  box-shadow: var(--rbd-shadow-xs);
-  border: 1px solid var(--rbd-border-default);
 
-  :global{
-    .ant-card-body{
-      padding: 16px;
+.infrastructureCard {
+  transition: box-shadow var(--rbd-duration-fast) var(--rbd-ease-out);
+  border-radius: var(--rbd-radius-xl, 16px);
+  background: var(--rbd-surface-0, #ffffff);
+  overflow: hidden;
+  margin-bottom: 16px;
+  box-shadow: var(--rbd-shadow-surface);
+  border: 0;
+
+  :global {
+    .ant-card-body {
+      padding: 24px 28px;
     }
-    .ant-col-3 span{
-      font-size: @rbd-content-size;
-      color: @rbd-content-color;
-      line-height: @rbd-content-line-height;
+
+    .ant-col-3 span,
+    .ant-col-4 span {
+      font-size: 15.5px;
+      font-weight: 650;
+      color: var(--rbd-ink, #0f172a);
+      line-height: 1.45;
     }
-    .ant-col-17 span{
-      font-size: @rbd-content-size;
-      color: @rbd-content-color-secondary;
-      line-height: @rbd-content-line-height;
+
+    .ant-col-17 span,
+    .ant-col-16 span {
+      font-size: 13.5px;
+      font-weight: 400;
+      color: var(--rbd-label-color, #7c8594);
+      line-height: 1.6;
     }
   }
 }
@@ -55,27 +221,29 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   padding: 0 0 14px;
   margin-bottom: 18px;
-  border-bottom: 1px solid rgba(15, 23, 42, 0.07);
+  border-bottom: 1px solid var(--rbd-border-subtle, #eef0f3);
 
   button {
     display: inline-flex;
     align-items: center;
-    min-height: 32px;
+    height: 34px;
     padding: 0 14px;
     border: 1px solid transparent;
     border-radius: 999px;
     background: transparent;
-    color: @text-color-secondary;
-    font-size: @rbd-content-size;
+    color: var(--rbd-text-color-secondary, #4b5563);
+    font-size: 13.5px;
+    font-weight: 500;
     cursor: pointer;
-    transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+    transition: background var(--rbd-duration-fast, 140ms) var(--rbd-ease-out),
+      color var(--rbd-duration-fast, 140ms) var(--rbd-ease-out);
 
     &:hover {
-      background: rgba(15, 23, 42, 0.04);
-      color: @heading-color;
+      background: var(--rbd-surface-hover, #f1f3f5);
+      color: var(--rbd-ink, #171717);
     }
 
     &:focus {
@@ -83,10 +251,10 @@
     }
 
     &[aria-pressed='true'] {
-      background: fade(@primary-color, 8%);
-      color: @primary-color;
-      border-color: fade(@primary-color, 25%);
-      font-weight: 500;
+      background: var(--rbd-surface-active, #eceef2);
+      color: var(--rbd-ink, #171717);
+      border-color: transparent;
+      font-weight: 600;
     }
   }
 }
@@ -105,8 +273,21 @@
   font-size: @rbd-auxiliary-size;
   line-height: @rbd-auxiliary-line-height;
   font-weight: 600;
-  color: @rbd-label-color;
+  color: var(--rbd-label-color, #7c8594);
   letter-spacing: 0.02em;
+}
+
+@container page-shell (max-width: 620px) {
+  .settingRow {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 16px 20px;
+  }
+
+  .settingGroupHeader {
+    padding: 18px 20px;
+  }
 }
 .plugin_container{
   width: 400px;
@@ -235,9 +416,10 @@
 }
 
 .adminContainer {
-  background: var(--rbd-surface-0);
-  border-radius: 12px;
-  box-shadow: var(--rbd-shadow-xs);
+  background: var(--rbd-surface-0, #ffffff);
+  border-radius: var(--rbd-radius-xl, 16px);
+  box-shadow: var(--rbd-shadow-surface);
+  padding: 24px 28px;
 }
 
 .adminHeader {

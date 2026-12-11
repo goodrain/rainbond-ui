@@ -82,48 +82,21 @@
   }
 }
 
-.logpassed {
-  background: linear-gradient(
-      to right,
-      #00D777 0,
-      #00D777 5px,
-      #fff 5px,
-      #fff 100%
-    )
-    no-repeat;
+/* Rainbond Design System 1.0 · 操作记录语义状态点（彻底移除旧版 5px 荧光绿竖条与嵌套行框） */
+.logpassed::before {
+  background: var(--rbd-success-text, #15803d);
 }
 
-.logfailed {
-  background: linear-gradient(
-      to right,
-      #CD0200 0,
-      #CD0200 5px,
-      #fff 5px,
-      #fff 100%
-    )
-    no-repeat;
+.logfailed::before {
+  background: var(--rbd-error-text, #dc2626);
 }
 
-.logfored {
-  background: linear-gradient(
-      to right,
-      #F69D4A 0,
-      #F69D4A 5px,
-      #fff 5px,
-      #fff 100%
-    )
-    no-repeat;
+.logfored::before {
+  background: var(--rbd-warning-text, #d97706);
 }
 
-.logcanceled {
-  background: linear-gradient(
-      to right,
-      #9d9d9d 0,
-      #9d9d9d 5px,
-      #fff 5px,
-      #fff 100%
-    )
-    no-repeat;
+.logcanceled::before {
+  background: #94a3b8;
 }
 
 .restoreProgress {
@@ -132,66 +105,130 @@
   padding: 0 8px;
   height: 20px;
   line-height: 20px;
-  border-radius: 3px;
-  color: #F69D4A;
-  background: #fff7ef;
-  border: 1px solid #ffd8b8;
+  border-radius: 999px;
+  color: var(--rbd-warning-text, #b45309);
+  background: var(--rbd-warning-bg, #fffbeb);
+  border: 1px solid var(--rbd-warning-border, #fde68a);
+  font-size: 12px;
 }
 
 .loginfo {
-  height: 40px;
-  line-height: 40px;
-  margin: 5px 0;
-  padding-left: 10px;
+  position: relative;
+  min-height: 48px;
+  line-height: 1.45;
+  margin: 0;
+  padding: 10px 10px 10px 24px;
   display: flex;
   align-items: center;
+  gap: 12px;
   width: 100%;
-  justify-content: space-evenly;
-  border-radius: 6px;
-  border: 1px solid #e3e3e3;
+  border-radius: 0;
+  border: 0;
+  border-bottom: 1px solid var(--rbd-border-subtle, #eef0f3);
+  background: transparent;
+  transition: background 0.14s ease;
+
+  &::before {
+    content: '';
+    position: absolute;
+    left: 6px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #cbd5e1;
+  }
+
+  &.logpassed::before {
+    background: var(--rbd-success-text, #15803d);
+  }
+
+  &.logfailed::before {
+    background: var(--rbd-error-text, #dc2626);
+  }
+
+  &.logfored::before {
+    background: var(--rbd-warning-text, #d97706);
+  }
+
+  &.logcanceled::before {
+    background: #94a3b8;
+  }
+
+  &:hover {
+    background: var(--rbd-surface-1, #f8f9fb);
+  }
+
+  &:last-of-type {
+    border-bottom: 0;
+  }
 
   & > div:nth-of-type(1) {
-    span {
-      display: inline-block;
-      width: 20px;
-      height: 20px;
-      line-height: 20px;
-      text-align: center;
-      color: #fff;
-      border-radius: 50%;
-      margin-right: 8px;
-    }
-    padding: 0 0 0 10px;
-    width: 12%;
+    width: 96px;
+    flex-shrink: 0;
+    padding: 0;
+    font-size: 12.5px;
+    color: var(--rbd-label-color, #7c8594);
+    white-space: nowrap;
   }
 
   & > div:nth-of-type(2) {
+    flex: 1 1 auto;
+    min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    width: 60%;
-    padding: 0 10px;
+    padding: 0 6px;
+    font-size: 13.5px;
+    font-weight: 500;
+    color: var(--rbd-ink, #0f172a);
   }
 
   & > div:nth-of-type(3) {
-    width: 10%;
-
-    span:nth-of-type(1) {
-      padding-right: 10px;
-    }
+    width: 96px;
+    flex-shrink: 0;
+    font-size: 12.5px;
+    color: var(--rbd-label-color, #64748b);
+    text-align: right;
   }
 
   & > div:nth-of-type(4) {
-    width: 13%;
+    width: 92px;
+    flex-shrink: 0;
+    font-family: var(--rbd-font-mono);
+    font-variant-numeric: tabular-nums;
+    font-size: 12.5px;
+    color: var(--rbd-label-color, #64748b);
+    display: flex;
+    justify-content: flex-end;
   }
 
   & > div:nth-of-type(5) {
-    width: 5%;
+    width: 32px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    & > div {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 28px !important;
+      height: 28px;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: background 0.14s ease;
+
+      &:hover {
+        background: var(--rbd-surface-2, #eef0f3);
+      }
+    }
+
     svg {
-      width: 16px;
-      height: 16px;
-      line-height: 16px;
-      text-align: center;
+      width: 15px;
+      height: 15px;
       margin: 0;
     }
   }
@@ -1062,13 +1099,451 @@ font {
     }
   }
 }
-.operationCard{
-  :global{
+.operationCard {
+  margin-top: 6px;
+
+  :global {
     .ant-card-body {
-      padding: 0 12px;
+      padding: 8px 0 12px !important;
     }
-    .ant-card-head-title{
-      padding: 12px 0 ;
+    .ant-card-head-title {
+      padding: 10px 0 !important;
     }
   }
+}
+
+/* Rainbond Design System 1.0 · 按日期分组卡片列表（三区饱满排布：事件与操作人 / 变更摘要 / 耗时与完整时间戳 + 日志） */
+.dateGroupStack {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding-top: 6px;
+}
+
+.dateGroupSection {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.dateGroupHeader {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 2px;
+}
+
+.dateGroupLabel {
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--rbd-ink, #0f172a);
+}
+
+.dateGroupSub {
+  font-size: 12px;
+  color: var(--rbd-label-color, #94a3b8);
+}
+
+.dateGroupCount {
+  margin-left: auto;
+  font-family: var(--rbd-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  color: var(--rbd-label-color, #94a3b8);
+}
+
+.dateGroupCard {
+  background: var(--rbd-surface-0, #ffffff);
+  border: 1px solid var(--rbd-border-subtle, #eef0f3);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.eventRowWrap {
+  border-bottom: 1px solid var(--rbd-border-subtle, #f1f3f5);
+  transition: background 0.14s ease;
+
+  &:last-child {
+    border-bottom: 0;
+  }
+
+  &:hover {
+    background: var(--rbd-surface-1, #f8f9fb);
+  }
+}
+
+/* 严格 6 列 CSS Grid：宽抽屉激光对齐，窄抽屉通过 @container 平滑降列永不溢出 */
+.eventGridRow {
+  display: grid;
+  grid-template-columns: minmax(170px, 1.8fr) 78px minmax(88px, 0.9fr) 88px 86px 64px;
+  align-items: center;
+  gap: 12px;
+  height: 48px;
+  padding: 0 18px;
+}
+
+@container slide-panel (max-width: 720px) {
+  .eventGridRow {
+    grid-template-columns: minmax(140px, 1.8fr) 72px 80px 78px 60px;
+    gap: 10px;
+    padding: 0 14px;
+  }
+
+  .eventColActor {
+    display: none;
+  }
+}
+
+@container slide-panel (max-width: 560px) {
+  .eventGridRow {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    height: auto;
+    min-height: 48px;
+    padding: 10px 14px;
+    gap: 6px 10px;
+  }
+
+  .eventColAction {
+    grid-column: ~"1 / 2";
+  }
+
+  .eventColStatus {
+    grid-column: ~"2 / 3";
+  }
+
+  .eventColLog {
+    grid-column: ~"3 / 4";
+  }
+
+  .eventColActor {
+    display: block;
+    grid-column: ~"1 / 2";
+    padding-left: 17px;
+    font-size: 12px;
+  }
+
+  .eventColDuration {
+    grid-column: ~"2 / 3";
+    text-align: left;
+    font-size: 12px;
+  }
+
+  .eventColTime {
+    grid-column: ~"3 / 4";
+    font-size: 12px;
+  }
+}
+
+.eventColAction {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.eventDot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.eventDot_success {
+  background: var(--rbd-success-text, #15803d);
+}
+
+.eventDot_failure {
+  background: var(--rbd-error-text, #dc2626);
+}
+
+.eventDot_running {
+  background: var(--rbd-info-text, #0071e3);
+}
+
+.eventDot_neutral {
+  background: #94a3b8;
+}
+
+.eventColStatus {
+  display: flex;
+  align-items: center;
+}
+
+.eventColActor {
+  font-size: 13px;
+  color: var(--rbd-text-color-secondary, #64748b);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.eventColDuration {
+  font-family: var(--rbd-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 12.5px;
+  color: var(--rbd-text-color-secondary, #4b5563);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.eventColTime {
+  font-family: var(--rbd-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 12.5px;
+  color: var(--rbd-label-color, #94a3b8);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.eventColLog {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.eventLogLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--rbd-text-color-secondary, #4b5563);
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.14s ease, color 0.14s ease;
+
+  &:hover {
+    background: var(--rbd-surface-2, #eef0f3);
+    color: var(--rbd-ink, #0f172a);
+  }
+
+  &:focus {
+    outline: none;
+  }
+}
+
+.eventLogLinkDanger {
+  background: var(--rbd-error-bg, #fef2f2);
+  color: var(--rbd-error-text, #dc2626);
+
+  &:hover {
+    background: #fee2e2;
+    color: #b91c1c;
+  }
+}
+
+.eventNoLog {
+  font-size: 12.5px;
+  color: var(--rbd-border-strong, #cbd5e1);
+  padding-right: 10px;
+}
+
+.eventDetailSub {
+  padding: 0 18px 10px 35px;
+  font-size: 12.5px;
+  color: var(--rbd-error-text, #dc2626);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.activityBadge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  font-size: 12px;
+  flex-shrink: 0;
+}
+
+.activityBadge_success {
+  background: var(--rbd-success-bg, #f0fdf4);
+  color: var(--rbd-success-text, #15803d);
+  box-shadow: inset 0 0 0 1px var(--rbd-success-border, #bbf7d0);
+}
+
+.activityBadge_failure {
+  background: var(--rbd-error-bg, #fef2f2);
+  color: var(--rbd-error-text, #dc2626);
+  box-shadow: inset 0 0 0 1px var(--rbd-error-border, #fecaca);
+}
+
+.activityBadge_running {
+  background: var(--rbd-info-bg, #eff6ff);
+  color: var(--rbd-info-text, #0071e3);
+  box-shadow: inset 0 0 0 1px var(--rbd-info-border, #cde3fe);
+}
+
+.activityBadge_neutral {
+  background: var(--rbd-surface-2, #f1f3f5);
+  color: var(--rbd-label-color, #64748b);
+  box-shadow: inset 0 0 0 1px var(--rbd-border-default, #dce0e6);
+}
+
+.activityMain {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  flex: 1;
+}
+
+.activityTitleLine {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.activityTitle {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--rbd-ink, #0f172a);
+  line-height: 1.4;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.activityPill {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.activityPill_success {
+  background: var(--rbd-success-bg, #f0fdf4);
+  color: var(--rbd-success-text, #15803d);
+}
+
+.activityPill_failure {
+  background: var(--rbd-error-bg, #fef2f2);
+  color: var(--rbd-error-text, #dc2626);
+}
+
+.activityPill_running {
+  background: var(--rbd-info-bg, #eff6ff);
+  color: var(--rbd-info-text, #0071e3);
+}
+
+.activityPill_neutral {
+  background: var(--rbd-surface-2, #f1f3f5);
+  color: var(--rbd-label-color, #64748b);
+}
+
+.activityMetaLine {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--rbd-label-color, #7c8594);
+  line-height: 1.45;
+}
+
+.activityMetaActor {
+  color: var(--rbd-text-color-secondary, #64748b);
+  font-weight: 500;
+}
+
+.activityMetaMono {
+  font-family: var(--rbd-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  color: var(--rbd-label-color, #7c8594);
+}
+
+.activityMetaTime {
+  color: var(--rbd-label-color, #94a3b8);
+}
+
+.activityMetaDot {
+  color: var(--rbd-border-strong, #cbd5e1);
+}
+
+.activityErrorSub {
+  font-size: 12.5px;
+  color: var(--rbd-error-text, #dc2626);
+  opacity: 0.85;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.4;
+}
+
+.activityActionSlot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding-top: 2px;
+  flex-shrink: 0;
+}
+
+.activityLogBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 9px;
+  border: 1px solid var(--rbd-border-subtle, #e6e9ef);
+  border-radius: 7px;
+  background: var(--rbd-surface-0, #ffffff);
+  color: var(--rbd-text-color-secondary, #4b5563);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+
+  &:hover {
+    background: var(--rbd-surface-2, #f1f3f5);
+    border-color: var(--rbd-border-strong, #cbd5e1);
+    color: var(--rbd-ink, #0f172a);
+  }
+
+  &:focus {
+    outline: none;
+  }
+}
+
+.activityLogBtnDanger {
+  border-color: var(--rbd-error-border, #fecaca);
+  background: var(--rbd-error-bg, #fef2f2);
+  color: var(--rbd-error-text, #dc2626);
+
+  &:hover {
+    background: #fee2e2;
+    border-color: #fca5a5;
+    color: #b91c1c;
+  }
+}
+
+.activityEmpty {
+  min-height: 160px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--rbd-label-color, #7c8594);
+  font-size: 13.5px;
+}
+
+.activityEndHint {
+  text-align: center;
+  padding: 14px 0 4px;
+  color: var(--rbd-label-color, #94a3b8);
+  font-size: 12px;
 }

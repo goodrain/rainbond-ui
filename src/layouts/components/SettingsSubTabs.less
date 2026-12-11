@@ -1,8 +1,8 @@
 @import "~antd/lib/style/themes/default.less";
 
-// 右侧竖向滑块导航（与 CreateStudio / AppAdvancedPanel 保持完全一致的视觉风格）
+/* Rainbond Design System 1.0 · 平台设置右侧悬浮导航卡 */
 .rightSide {
-  width: 224px;
+  width: 244px;
   flex-shrink: 0;
   height: 100%;
   padding: 24px 28px 24px 0;
@@ -26,46 +26,43 @@
 .sliderRail {
   position: relative;
   width: 100%;
-  padding: 6px 0 6px 12px;
-  border-left: 2px solid fade(@border-color-base, 75%);
+  padding: 10px;
+  border-left: 0;
+  border-radius: 18px;
+  background: var(--rbd-surface-0, #ffffff);
+  box-shadow: var(--rbd-shadow-surface, 0 1px 2px rgba(0, 0, 0, 0.04), 0 0 0 1px rgba(0, 0, 0, 0.055));
+  user-select: none;
 }
 
 .sliderIndicator {
-  position: absolute;
-  left: -2px;
-  top: 6px;
-  width: 2px;
-  height: 38px;
-  border-radius: 2px;
-  background: @primary-color;
-  transition: transform 0.22s cubic-bezier(0.4, 0, 0.2, 1);
-  pointer-events: none;
+  display: none;
 }
 
 .sliderItem {
   display: flex;
   align-items: center;
   width: 100%;
-  height: 38px;
+  height: 40px;
   margin-bottom: 4px;
-  padding: 0 12px;
+  padding: 0 14px;
   border: none;
-  border-radius: 8px;
+  border-radius: 10px;
   background: transparent;
-  color: @text-color-secondary;
-  font-size: @rbd-content-size;
+  color: var(--rbd-text-color-secondary, #4b5563);
+  font-size: 13.5px;
   font-weight: 500;
   text-align: left;
   cursor: pointer;
-  transition: background 0.16s ease, color 0.16s ease;
+  transition: background var(--rbd-duration-fast, 140ms) var(--rbd-ease-out),
+    color var(--rbd-duration-fast, 140ms) var(--rbd-ease-out);
 
   &:last-child {
     margin-bottom: 0;
   }
 
   &:hover {
-    background: rgba(15, 23, 42, 0.04);
-    color: @heading-color;
+    background: var(--rbd-surface-1, #f8f9fb);
+    color: var(--rbd-ink, #0f172a);
   }
 
   &:focus {
@@ -74,13 +71,13 @@
 }
 
 .sliderItemActive {
-  background: fade(@primary-color, 8%);
-  color: @primary-color;
+  background: var(--rbd-surface-active, #eceef2);
+  color: var(--rbd-ink, #171717);
   font-weight: 600;
 
   &:hover {
-    background: fade(@primary-color, 10%);
-    color: @primary-color;
+    background: #e5e7eb;
+    color: var(--rbd-ink, #171717);
   }
 }
 
@@ -90,29 +87,31 @@
   white-space: nowrap;
 }
 
+@media screen and (min-width: 1600px) {
+  .rightSide {
+    width: 268px;
+    padding: 24px 32px 24px 0;
+  }
+}
+
 @media (max-width: 960px) {
   .rightSide {
     width: 100%;
     height: auto;
-    padding: 12px 16px 0;
+    padding: 12px 18px 0;
     overflow: visible;
   }
 
   .sliderRail {
-    border-left: none;
-    border-bottom: 1px solid fade(@border-color-base, 75%);
-    padding: 0 0 10px;
+    padding: 8px;
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
   }
 
-  .sliderIndicator {
-    display: none;
-  }
-
   .sliderItem {
     width: auto;
+    height: 36px;
     margin-bottom: 0;
   }
 }

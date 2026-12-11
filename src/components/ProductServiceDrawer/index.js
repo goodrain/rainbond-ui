@@ -82,7 +82,7 @@ export default class ProductServiceDrawer extends PureComponent {
       >
         <div className={styles.categoryList}>
           {this.renderCategoryItem(
-            <Icon type="user" style={{ fontSize: 24, color: '#1890ff' }} />,
+            <Icon type="user" style={{ fontSize: 24, color: '#0071e3' }} />,
             '用户中心',
             '管理个人信息和账号设置',
             () => this.handlePortalNavigation('user-center')
