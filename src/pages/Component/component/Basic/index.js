@@ -1,5 +1,5 @@
 /* eslint-disable no-nested-ternary */
-import { Card, Col, Form, Row, Skeleton, Tooltip } from 'antd';
+import { Col, Form, Icon, Row, Skeleton, Spin, Tooltip } from 'antd';
 import moment from 'moment';
 import numeral from 'numeral';
 import React, { Fragment, PureComponent } from 'react';
@@ -48,73 +48,48 @@ class Index extends PureComponent {
       .join(' ');
   };
 
-  // 获取构建详情配置
-  getBuildDetailConfig = () => {
+  // 获取构建详情配置（区分主来源、次时间、校验摘要，避免 32 位哈希抢占视觉焦点）
+  getBuildMetaSummary = () => {
     const { beanData, buildSource } = this.props;
     const isSourceCode = buildSource === BUILD_SOURCE_TYPE.SOURCE_CODE;
     const isPackageBuild = buildSource === BUILD_SOURCE_TYPE.PACKAGE_BUILD;
     const isSourceBuild = beanData?.kind === BUILD_KIND.SOURCE;
     const isLocalFile = beanData?.kind === BUILD_KIND.LOCAL_FILE;
 
-    return [
-      {
-        icon: isSourceCode ? 'code' : isPackageBuild ? 'MD5' : 'dizhi',
-        labelId: isSourceCode
-          ? 'componentOverview.body.tab.overview.codeVersion'
-          : isPackageBuild
-          ? 'componentOverview.body.tab.overview.file'
-          : 'componentOverview.body.tab.overview.warehouse.address',
-        tooltip: isSourceBuild ? '' : isLocalFile ? beanData?.code_version : beanData?.image_domain,
-        value:
-          isSourceBuild && beanData?.code_version && isSourceCode
-            ? beanData.code_version.substr(0, 8)
-            : isLocalFile && beanData?.code_version && isPackageBuild
-            ? beanData.code_version
-            : beanData?.image_domain
-      },
-      {
-        icon: isSourceCode ? 'msg' : isPackageBuild ? 'fileName' : 'jingxiang',
-        labelId: isSourceCode
-          ? 'componentOverview.body.tab.overview.submit'
-          : isPackageBuild
-          ? 'componentOverview.body.tab.overview.fileName'
-          : 'componentOverview.body.tab.overview.imageName',
-        tooltip: isSourceBuild || isLocalFile ? beanData?.code_commit_msg : beanData?.image_repo,
-        value: isSourceBuild || isLocalFile ? beanData?.code_commit_msg : beanData?.image_repo
-      },
-      {
-        icon: isSourceCode ? 'fenzhi' : isPackageBuild ? 'upLoad' : 'jingxiangTga',
-        labelId: isSourceCode
-          ? 'componentOverview.body.tab.overview.codeBranch'
-          : isPackageBuild
-          ? 'componentOverview.body.tab.overview.uploadTime'
-          : 'componentOverview.body.tab.overview.image',
-        tooltip: isSourceBuild
-          ? beanData?.code_branch
-          : isLocalFile && beanData?.code_branch
-          ? moment(beanData.code_branch).format('YYYY-MM-DD HH:mm:ss')
-          : beanData?.image_tag,
-        value: isSourceBuild
-          ? beanData?.code_branch
-          : isLocalFile && beanData?.code_branch
-          ? moment(beanData.code_branch).format('YYYY-MM-DD HH:mm:ss')
-          : beanData?.image_tag
-      }
-    ];
-  };
+    const primarySource =
+      isSourceBuild || isLocalFile
+        ? beanData?.code_commit_msg || beanData?.image_repo
+        : beanData?.image_repo || beanData?.image_domain;
 
-  // 渲染构建详情项
-  renderBuildDetailItem = item => (
-    <div className={styles.basicInfoItem} key={item.labelId}>
-      {Svg.getSvg(item.icon, 16, 'text-color-secondary')}
-      <FormattedMessage id={item.labelId} />
-      <Tooltip title={item.tooltip}>
-        <span className={styles.basicInfoValue}>
-          {item.value || <FormattedMessage id="componentOverview.body.tab.overview.not" />}
-        </span>
-      </Tooltip>
-    </div>
-  );
+    const secondaryMeta = isSourceBuild
+      ? beanData?.code_branch
+      : isLocalFile && beanData?.code_branch
+      ? moment(beanData.code_branch).format('YYYY-MM-DD HH:mm')
+      : beanData?.image_tag;
+
+    const rawDigest =
+      isSourceBuild && beanData?.code_version && isSourceCode
+        ? beanData.code_version
+        : isLocalFile && beanData?.code_version && isPackageBuild
+        ? beanData.code_version
+        : isSourceCode
+        ? beanData?.code_version
+        : beanData?.image_domain;
+
+    const digestLabel = isSourceCode ? 'Commit' : isPackageBuild ? 'MD5' : '仓库';
+    const shortDigest =
+      rawDigest && rawDigest.length > 12 && (isPackageBuild || isSourceCode)
+        ? `${rawDigest.slice(0, 8)}…`
+        : rawDigest;
+
+    return {
+      primarySource,
+      secondaryMeta,
+      digestLabel,
+      rawDigest,
+      shortDigest
+    };
+  };
 
   render() {
     const { language } = this.state;
@@ -131,7 +106,11 @@ class Index extends PureComponent {
       vmProfile,
       vmDiskAllocation,
       showStorageUsed,
-      storageUsed
+      storageUsed,
+      instanceSlot,
+      instanceCount = 0,
+      runLoading = false,
+      isRollingUpdate = false
     } = this.props;
 
     // 第三方组件不渲染
@@ -159,6 +138,7 @@ class Index extends PureComponent {
       ? storageUsed?.value
       : numeral(disk).format('0,0');
     const diskUnit = isVM ? 'Gi' : showStorageUsed ? storageUsed?.unit : 'MB';
+    const isDiskZero = !isVM && !showStorageUsed && Number(disk || 0) === 0;
 
     // 状态相关
     const hasStatus = status && Object.keys(status).length > 0;
@@ -167,10 +147,14 @@ class Index extends PureComponent {
       status && language
         ? this.titleCase(status.status_cn || currentStatus)
         : this.titleCase(currentStatus);
-    const isRunning = currentStatus !== 'undeploy' && currentStatus !== 'closed';
+    const isRunning = currentStatus === 'running';
+    const isAbnormal = ['abnormal', 'some_abnormal', 'build_failure'].includes(currentStatus);
+    const isActive = currentStatus !== 'undeploy' && currentStatus !== 'closed';
+    const uptimeText =
+      isActive && status?.start_time
+        ? globalUtil.fetchTime(Date.now() - new Date(status.start_time).getTime())
+        : '';
 
-    // 样式
-    const statusBgColor = globalUtil.fetchStateBJColor(currentStatus);
     const statusTextColor = globalUtil.fetchStateColor(currentStatus);
 
     // 版本显示
@@ -181,115 +165,194 @@ class Index extends PureComponent {
         : 'componentOverview.body.tab.overview.version';
     const showMoreVersionEntry = method === 'vm' ? !more : dataList && dataList.length > 0 && !more;
 
-    // 构建详情配置
-    const buildDetailConfig = this.getBuildDetailConfig();
+    const buildMeta = this.getBuildMetaSummary();
 
     // 加载态
     if (!hasStatus) {
       return (
         <Row>
-          <Card style={{ margin: '0px 12px', height: 170 }} bodyStyle={{ padding: '5px 20px 5px' }}>
-            <Skeleton active />
-          </Card>
+          <div className={styles.overviewHeroCard}>
+            <div className={styles.overviewHeroTop}>
+              <Skeleton active paragraph={{ rows: 2 }} />
+            </div>
+          </div>
         </Row>
       );
     }
 
+    const heroToneClass = isRunning
+      ? styles.overviewHeroCardRunning
+      : isAbnormal
+      ? styles.overviewHeroCardDanger
+      : '';
+
     return (
       <Row>
         <Col xs={24} xm={24} md={24} lg={24} xl={24}>
-          <div className={styles.basicCard} style={{ background: statusBgColor, borderColor: statusTextColor }}>
-            {/* 第一行：运行状态 */}
-            <div className={styles.basicRow}>
-              <div className={styles.basicRowLeft}>
-                <span className={styles.basicStatus} style={{ color: statusTextColor }}>
-                  {statusDisplay}
-                </span>
-              </div>
-            </div>
-
-            {/* 第二行：左列（运行天数/分配/占用/版本号） + 右列（构建详情） */}
-            <div className={styles.basicColumns}>
-              {/* 左列：运行天数、资源分配、资源占用、版本号 */}
-              <div className={styles.basicColumnLeft}>
-                {/* 运行天数 */}
-                {isRunning && (
-                  <div className={styles.basicInfoItem}>
-                    {Svg.getSvg('runTime', 16, 'text-color-secondary')}
-                    <FormattedMessage id="componentOverview.body.tab.overview.run" />
-                    <Tooltip
-                      title={
-                        status?.start_time
-                          ? globalUtil.fetchTime(Date.now() - new Date(status.start_time).getTime())
-                          : ''
-                      }
-                    >
-                      <span className={styles.basicInfoValue}>
-                        {status?.start_time
-                          ? globalUtil.fetchTime(Date.now() - new Date(status.start_time).getTime())
-                          : ''}
+          <div className={styles.overviewStack}>
+            {/* 第一层（绝对主角）：运行健康状态 + 资源配额 + 实时实例一体化 Hero 卡片 */}
+            <div className={`${styles.overviewHeroCard} ${heroToneClass}`}>
+              <div className={styles.overviewHeroTop}>
+                <div className={styles.overviewHeroHealth}>
+                  <span className={styles.overviewHeroEyebrow}>当前运行态</span>
+                  <div className={styles.overviewHeroStatusRow}>
+                    <span
+                      className={`${styles.overviewHeroDot} ${isRunning ? styles.overviewHeroDotPulse : ''}`}
+                      style={{ backgroundColor: statusTextColor }}
+                    />
+                    <span className={styles.overviewHeroStatusText}>{statusDisplay}</span>
+                    {!more && (
+                      <span
+                        className={`${styles.overviewInstancePill} ${
+                          instanceCount > 0 ? styles.overviewInstancePillActive : ''
+                        }`}
+                      >
+                        {instanceCount > 0 ? `${instanceCount} 个运行实例` : '暂无运行实例'}
                       </span>
-                    </Tooltip>
+                    )}
+                    {isRollingUpdate && (
+                      <span role="status" className={styles.overviewRollingBadge}>
+                        <FormattedMessage id="componentOverview.body.tab.overview.instance.Updating" />
+                      </span>
+                    )}
                   </div>
-                )}
-                {/* 资源分配 */}
-                <div className={styles.basicInfoItem}>
-                  {Svg.getSvg('fenpei', 16, 'text-color-secondary')}
-                  <FormattedMessage id="componentOverview.body.tab.overview.allocation" />
-                  {!resourcesLoading && (
-                    <Fragment>
-                      <Tooltip title={memoryDisplay}>
-                        <span className={styles.basicInfoValue}>{memoryDisplay}</span>
-                      </Tooltip>
-                      {(memory !== 0 || showStorageUsed) && (
-                        <FormattedMessage id="componentOverview.body.tab.overview.memory" />
-                      )}
-                    </Fragment>
-                  )}
+                  <div className={styles.overviewHeroSubline}>
+                    {uptimeText ? (
+                      <>
+                        <span>
+                          <FormattedMessage id="componentOverview.body.tab.overview.run" /> {uptimeText}
+                        </span>
+                        {!more && instanceCount > 0 && (
+                          <>
+                            <span className={styles.overviewSubDot}>·</span>
+                            <span>点击下方实例查看 Pod 详情</span>
+                          </>
+                        )}
+                      </>
+                    ) : (
+                      <span>组件当前未运行，可在顶部执行构建或启动操作</span>
+                    )}
+                  </div>
                 </div>
-                <div className={styles.basicInfoItem}>
-                  {Svg.getSvg('zhanyong', 16, 'text-color-secondary')}
-                  <FormattedMessage id="componentOverview.body.tab.overview.occupy" />
-                  {!resourcesLoading && (
-                    <Fragment>
-                      <Tooltip title={diskDisplay}>
-                        <span className={styles.basicInfoValue}>{diskDisplay}</span>
-                      </Tooltip>
-                      {diskUnit}&nbsp;
-                      {formatMessage({ id: 'componentOverview.body.tab.overview.disk' })}
-                    </Fragment>
-                  )}
-                </div>
-                {/* 版本号 + 查看更多版本 */}
-                <div className={styles.basicInfoItem} style={{ minWidth: 'auto' }}>
-                  {method === 'vm'
-                    ? globalUtil.fetchSvg('basicInfo')
-                    : Svg.getSvg('banben', 16, 'text-color-secondary')}
-                  <FormattedMessage id={versionLabelId} />
-                  <Tooltip title={versionValue || ''}>
-                    <span className={styles.basicInfoValue}>
-                      {versionValue || <FormattedMessage id="componentOverview.body.tab.overview.not" />}
+
+                <div className={styles.overviewHeroSpecs}>
+                  <div className={styles.overviewSpecItem}>
+                    <span className={styles.overviewSpecLabel}>
+                      <FormattedMessage id="componentOverview.body.tab.overview.allocation" />
                     </span>
-                  </Tooltip>
-                  {showMoreVersionEntry && (
-                    <a onClick={() => this.handleMore(true)} style={{ marginLeft: 8 }}>
-                      <FormattedMessage id="componentOverview.body.tab.overview.moreVersion" />
-                    </a>
-                  )}
-                  {more && (
-                    <a onClick={() => this.handleMore(false)} style={{ marginLeft: 8 }}>
-                      <FormattedMessage id="componentOverview.body.tab.overview.return" />
-                    </a>
-                  )}
+                    {!resourcesLoading && (
+                      <div className={styles.overviewSpecValue}>
+                        <Tooltip title={memoryDisplay}>
+                          <span>{memoryDisplay}</span>
+                        </Tooltip>
+                        {(memory !== 0 || showStorageUsed) && (
+                          <small>
+                            <FormattedMessage id="componentOverview.body.tab.overview.memory" />
+                          </small>
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className={styles.overviewSpecDivider} />
+
+                  <div className={styles.overviewSpecItem}>
+                    <span className={styles.overviewSpecLabel}>
+                      <FormattedMessage id="componentOverview.body.tab.overview.occupy" />
+                    </span>
+                    {!resourcesLoading && (
+                      <div
+                        className={`${styles.overviewSpecValue} ${
+                          isDiskZero ? styles.overviewSpecValueMuted : ''
+                        }`}
+                      >
+                        <Tooltip title={`${diskDisplay} ${diskUnit}`}>
+                          <span>{isDiskZero ? '0' : diskDisplay}</span>
+                        </Tooltip>
+                        <small>
+                          {diskUnit} {formatMessage({ id: 'componentOverview.body.tab.overview.disk' })}
+                        </small>
+                      </div>
+                    )}
+                  </div>
                 </div>
               </div>
 
-              {/* 右列：构建详情 */}
-              {method !== 'vm' && (
-                <div className={styles.basicColumnRight}>
-                  {buildDetailConfig.map(item => this.renderBuildDetailItem(item))}
+              {/* 融合实例条：与运行状态自然衔接，消除原先孤立的大片空白区块 */}
+              {!more && instanceSlot && (
+                <div className={styles.overviewHeroInstances}>
+                  <span className={styles.overviewInstancesLabel}>
+                    <FormattedMessage id="componentOverview.body.tab.overview.instance.title" />
+                  </span>
+                  <div className={styles.overviewInstancesBody}>
+                    {runLoading ? <Spin size="small" /> : instanceSlot}
+                  </div>
                 </div>
               )}
+            </div>
+
+            {/* 第二层（次级参考）：极简单行部署版本条（隐藏冗长 32 位哈希，悬停查看） */}
+            <div className={styles.overviewVersionBar}>
+              <div className={styles.overviewVersionLeft}>
+                <span className={styles.overviewVersionTag}>
+                  <Icon type="tag" />
+                  <FormattedMessage id={versionLabelId} />
+                </span>
+                <Tooltip title={versionValue || ''}>
+                  <span className={styles.overviewVersionNum}>
+                    {versionValue || <FormattedMessage id="componentOverview.body.tab.overview.not" />}
+                  </span>
+                </Tooltip>
+
+                {method !== 'vm' && buildMeta.primarySource && (
+                  <>
+                    <span className={styles.overviewVersionSep}>·</span>
+                    <Tooltip title={buildMeta.primarySource}>
+                      <span className={styles.overviewVersionSource}>{buildMeta.primarySource}</span>
+                    </Tooltip>
+                  </>
+                )}
+
+                {method !== 'vm' && buildMeta.secondaryMeta && (
+                  <>
+                    <span className={styles.overviewVersionSep}>·</span>
+                    <Tooltip title={buildMeta.secondaryMeta}>
+                      <span className={styles.overviewVersionTime}>{buildMeta.secondaryMeta}</span>
+                    </Tooltip>
+                  </>
+                )}
+
+                {method !== 'vm' && buildMeta.shortDigest && (
+                  <Tooltip title={`${buildMeta.digestLabel}: ${buildMeta.rawDigest}`}>
+                    <span className={styles.overviewDigestPill}>
+                      {buildMeta.digestLabel} {buildMeta.shortDigest}
+                    </span>
+                  </Tooltip>
+                )}
+              </div>
+
+              <div className={styles.overviewVersionRight}>
+                {showMoreVersionEntry && (
+                  <button
+                    type="button"
+                    className={styles.overviewVersionAction}
+                    onClick={() => this.handleMore(true)}
+                  >
+                    <FormattedMessage id="componentOverview.body.tab.overview.moreVersion" />
+                    <Icon type="right" />
+                  </button>
+                )}
+                {more && (
+                  <button
+                    type="button"
+                    className={styles.overviewVersionAction}
+                    onClick={() => this.handleMore(false)}
+                  >
+                    <Icon type="left" />
+                    <FormattedMessage id="componentOverview.body.tab.overview.return" />
+                  </button>
+                )}
+              </div>
             </div>
           </div>
         </Col>

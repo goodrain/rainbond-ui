@@ -1054,7 +1054,7 @@ export default class Index extends PureComponent {
               type="link"
               size="small"
               icon="reload"
-              style={{ color: '#1890ff', marginRight: 8 }}
+              style={{ color: '#0071e3', marginRight: 8 }}
               onClick={() => this.handleShowRestoreConfirm(record.name)}
               disabled={record.status !== 'Completed' || isBackupUnSupported}
             >
@@ -1575,7 +1575,7 @@ export default class Index extends PureComponent {
           cancelText={formatMessage({ id: 'kubeblocks.database.backup.restore.cancel' })}
         >
           <div style={{ marginBottom: 16 }}>
-            <Icon type="info-circle" style={{ color: '#1890ff', marginRight: 8 }} />
+            <Icon type="info-circle" style={{ color: '#0071e3', marginRight: 8 }} />
             <strong>{formatMessage({ id: 'kubeblocks.database.backup.restore.backup_name' })}: </strong>{selectedBackupName}
           </div>
           <Alert

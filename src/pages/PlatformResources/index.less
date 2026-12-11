@@ -78,35 +78,43 @@
   overflow: visible !important;
 
   :global {
+    .ant-tabs-bar {
+      margin: 0 0 20px;
+      border-bottom: 1px solid var(--rbd-border-subtle, #e6e9ef) !important;
+    }
+
     .ant-tabs-nav-container {
       overflow: visible !important;
-      height: 38px !important;
+      height: 44px !important;
     }
 
     .ant-tabs-tab {
-      height: 38px !important;
-      margin-right: 0 !important;
-      background-color: @component-background !important;
-      border: 1px solid @border-color-base !important;
-      border-left: none !important;
+      height: 44px !important;
+      line-height: 42px !important;
+      padding: 0 4px !important;
+      margin: 0 24px 0 0 !important;
+      background-color: transparent !important;
+      border: 0 !important;
+      border-bottom: 2px solid transparent !important;
       border-radius: 0 !important;
+      color: var(--rbd-label-color, #64748b) !important;
+      font-size: 14px;
+      font-weight: 500;
       box-sizing: border-box;
     }
 
     .ant-tabs-tab:first-child {
-      border-left: 1px solid @border-color-base !important;
-    }
-
-    .ant-tabs-bar {
-      margin: 0;
+      border-left: 0 !important;
     }
 
     .ant-tabs-tab:hover {
-      color: @primary-color;
+      color: var(--rbd-ink, #0f172a) !important;
     }
 
     .ant-tabs-tab-active {
-      color: @primary-color !important;
+      color: var(--rbd-ink, #0f172a) !important;
+      font-weight: 600 !important;
+      border-bottom: 2px solid var(--rbd-ink, #171717) !important;
     }
 
     .ant-tabs-ink-bar {

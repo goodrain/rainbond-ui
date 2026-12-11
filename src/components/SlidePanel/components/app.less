@@ -77,11 +77,10 @@
 
       :global {
         .ant-btn {
-          border: none;
-          font-weight: 900;
-          border-radius: 8px;
-          border: 1px solid rgba(16, 24, 40, 0.14);
-          box-shadow: @rbd-card-shadow;
+          font-weight: 500;
+          border-radius: var(--rbd-radius-sm, 8px);
+          border: 1px solid var(--rbd-border-default, #dce0e6);
+          box-shadow: var(--rbd-shadow-xs);
 
           &>i {
             margin-right: 6px;
@@ -108,16 +107,16 @@
   top: 60px;
   left: 0;
   width: 100%;
-  height: calc(100vh - var(--rbd-header-height, 48px) - 92px);
+  height: calc(100vh - var(--rbd-header-height, 52px) - 92px);
   overflow: hidden;
-  background-color: #ffffff;
+  background-color: var(--rbd-canvas-bg, #f5f6f8);
   z-index: 200;
 }
 
 .animatedContainer {
-  border-radius: 12px;
-  box-shadow: @rbd-card-shadow;
-  animation: slideDown 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+  border-radius: var(--rbd-radius-xl, 16px);
+  box-shadow: var(--rbd-shadow-lg);
+  animation: slideDown 0.28s cubic-bezier(0.16, 1, 0.3, 1);
   will-change: transform, opacity;
 }
 

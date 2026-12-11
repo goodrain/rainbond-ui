@@ -1,15 +1,16 @@
 @import "~antd/lib/style/themes/default.less";
 
+/* Rainbond Design System 1.0 · 应用/组件高级右侧面板（冷灰画布 + 悬浮右侧圆角导航卡） */
 .panel {
   position: relative;
   width: 100%;
   height: 100%;
   display: flex;
   align-items: stretch;
-  gap: 24px;
+  gap: 20px;
   padding: 20px 24px;
   overflow: hidden;
-  background: #ffffff;
+  background: var(--rbd-canvas-bg, #f5f6f8);
 }
 
 .main {
@@ -22,7 +23,7 @@
 }
 
 .rightSide {
-  width: 196px;
+  width: 216px;
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
@@ -32,16 +33,17 @@
 .closeRow {
   display: flex;
   justify-content: flex-end;
-  margin-bottom: 12px;
+  margin-bottom: 10px;
 }
 
 .closeBtn {
-  width: 28px;
-  height: 28px;
+  width: 32px;
+  height: 32px;
   border: none;
-  border-radius: 6px;
-  background: transparent;
-  color: @text-color-secondary;
+  border-radius: 50%;
+  background: var(--rbd-surface-0, #ffffff);
+  box-shadow: var(--rbd-shadow-surface);
+  color: var(--rbd-text-color-secondary, #4b5563);
   cursor: pointer;
   display: inline-flex;
   align-items: center;
@@ -49,8 +51,8 @@
   transition: background 0.16s ease, color 0.16s ease;
 
   &:hover {
-    background: rgba(15, 23, 42, 0.05);
-    color: @heading-color;
+    background: var(--rbd-surface-hover, #f1f3f5);
+    color: var(--rbd-ink, #0f172a);
   }
 
   &:focus {
@@ -58,23 +60,19 @@
   }
 }
 
+/* OpenShip 同款右侧悬浮圆角纯白导航卡 */
 .sliderRail {
   position: relative;
   width: 100%;
-  padding: 6px 0 6px 12px;
-  border-left: 2px solid fade(@border-color-base, 75%);
+  padding: 10px;
+  border-left: 0;
+  border-radius: var(--rbd-radius-xl, 16px);
+  background: var(--rbd-surface-0, #ffffff);
+  box-shadow: var(--rbd-shadow-surface);
 }
 
 .sliderIndicator {
-  position: absolute;
-  left: -2px;
-  top: 6px;
-  width: 2px;
-  height: 38px;
-  border-radius: 2px;
-  background: @primary-color;
-  transition: transform 0.22s cubic-bezier(0.4, 0, 0.2, 1);
-  pointer-events: none;
+  display: none;
 }
 
 .sliderItem {
@@ -82,25 +80,25 @@
   align-items: center;
   width: 100%;
   height: 38px;
-  margin-bottom: 4px;
+  margin-bottom: 2px;
   padding: 0 12px;
   border: none;
-  border-radius: 8px;
+  border-radius: 10px;
   background: transparent;
-  color: @text-color-secondary;
-  font-size: @rbd-content-size;
+  color: var(--rbd-text-color-secondary, #4b5563);
+  font-size: 13.5px;
   font-weight: 500;
   text-align: left;
   cursor: pointer;
-  transition: background 0.16s ease, color 0.16s ease;
+  transition: background 0.14s ease, color 0.14s ease;
 
   &:last-child {
     margin-bottom: 0;
   }
 
   &:hover {
-    background: rgba(15, 23, 42, 0.04);
-    color: @heading-color;
+    background: var(--rbd-surface-1, #f8f9fb);
+    color: var(--rbd-ink, #0f172a);
   }
 
   &:focus {
@@ -109,13 +107,13 @@
 }
 
 .sliderItemActive {
-  background: fade(@primary-color, 8%);
-  color: @primary-color;
+  background: var(--rbd-surface-hover, #f1f3f5);
+  color: var(--rbd-ink, #0f172a);
   font-weight: 600;
 
   &:hover {
-    background: fade(@primary-color, 10%);
-    color: @primary-color;
+    background: #e9ecef;
+    color: var(--rbd-ink, #0f172a);
   }
 }
 
@@ -129,6 +127,7 @@
   .panel {
     flex-direction: column-reverse;
     gap: 12px;
+    padding: 16px;
   }
 
   .rightSide {
@@ -136,16 +135,10 @@
   }
 
   .sliderRail {
-    border-left: none;
-    border-bottom: 1px solid fade(@border-color-base, 75%);
-    padding: 0 0 10px;
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
-  }
-
-  .sliderIndicator {
-    display: none;
+    padding: 8px;
   }
 
   .sliderItem {

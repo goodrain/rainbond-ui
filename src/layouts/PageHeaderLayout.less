@@ -1,7 +1,7 @@
 @import '~antd/lib/style/themes/default.less';
 
 .content {
-  padding: 16px 0 0 0;
+  padding: 24px 0 0 0;
 }
 
 .mkContent {
@@ -9,7 +9,7 @@
 }
 
 .contents {
-  padding: 0;
+  padding: 20px 0 0 0;
 }
 
 .footer {
@@ -31,26 +31,54 @@
 
 .pageHeaderWrapper {
   width: 100%;
-  max-width: 1360px;
+  max-width: 1380px;
   margin: 0 auto;
-  padding: 24px 36px;
+  padding: 24px ~"clamp(18px, 2.4vw, 32px)" 40px;
   box-sizing: border-box;
   background-color: transparent;
   border: none;
   box-shadow: none;
   border-radius: 0;
+  container-type: inline-size;
+  container-name: page-shell;
 }
 
-@media screen and (max-width: @screen-sm) {
+/* 解除外层旧 ScrollerX 对现代响应式 PageHeaderLayout 页面的 1200px 强锁宽度 */
+:global(div):has(> .pageHeaderWrapper) {
+  min-width: 0 !important;
+}
+
+/* XL 宽屏桌面（>= 1600px）：更舒展的阅读宽度与留白 */
+@media screen and (min-width: 1600px) {
   .pageHeaderWrapper {
-    padding: 16px;
+    max-width: 1440px;
+    padding: 28px 40px 48px;
+  }
+}
+
+/* M 紧凑分屏（1024px–1279px） */
+@media screen and (max-width: 1279px) {
+  .pageHeaderWrapper {
+    padding: 20px 24px 34px;
+  }
+}
+
+/* S 最小安全窗口（960px–1023px） */
+@media screen and (max-width: 1023px) {
+  .pageHeaderWrapper {
+    padding: 16px 18px 28px;
   }
 
-  .content {
-    margin: 16px 0 0;
-  }
-
+  .content,
   .contents {
-    margin: 16px 0 0;
+    padding-top: 16px;
+  }
+}
+
+/* 矮屏桌面窗口（高度 <= 760px）：收紧上下留白，释放首屏内容区 */
+@media screen and (max-height: 760px) {
+  .pageHeaderWrapper {
+    padding-top: 16px;
+    padding-bottom: 28px;
   }
 }

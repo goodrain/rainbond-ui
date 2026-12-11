@@ -15,36 +15,39 @@
   }
 }
 
-// ==================== 变量定义（Railway 极致克制纯白外壳风格） ====================
-@menu-width: 228px;
-@menu-collapsed-width: 58px;
-@menu-item-height: 40px;
+// ==================== 变量定义（Rainbond Design System 1.0 · OpenShip 舒展大气悬浮左栏岛） ====================
+@menu-width: 260px;
+@menu-collapsed-width: 68px;
+@menu-item-height: 42px;
 @menu-bg: #ffffff;
 
-@menu-text-color: #525c6e;
+@menu-text-color: #4b5563;
 @menu-text-active: #111827;
-@menu-text-secondary: #7a8499;
-@menu-text-muted: @rbd-label-color;
-@menu-hover-bg: #f6f7f9;
-@menu-active-bg: #f1f3f6;
-@menu-border-color: #f0f2f5;
-@transition-duration: 0.18s;
-@transition-timing: cubic-bezier(0.4, 0, 0.2, 1);
+@menu-text-secondary: #6b7280;
+@menu-text-muted: #9ca3af;
+@menu-hover-bg: #f3f4f6;
+@menu-active-bg: #eceef2;
+@menu-border-color: #eef0f3;
+@transition-duration: 0.16s;
+@transition-timing: cubic-bezier(0.16, 1, 0.3, 1);
 
-// ==================== 菜单容器 ====================
+// ==================== 菜单容器（悬浮 18px 圆角白岛） ====================
 .menuWrapper {
   display: flex;
   flex-direction: column;
   flex-shrink: 0;
   width: @menu-width;
-  height: 100vh;
+  height: ~"calc(max(100vh, var(--rbd-viewport-min-h, 640px)) - 24px)";
+  margin: 12px 0 12px 12px;
   background: @menu-bg;
+  border-radius: 18px;
+  box-shadow: var(--rbd-shadow-surface, 0 1px 3px rgba(15, 23, 42, 0.04), 0 0 0 1px rgba(15, 23, 42, 0.055));
   transition: width @transition-duration @transition-timing;
-  border-right: 1px solid var(--rbd-hairline-border, #e9ecf0);
+  border-right: 0;
   position: relative;
   z-index: 30;
   user-select: none;
-  overflow: visible;
+  overflow: hidden;
 
   &:hover {
     .edgeCollapseHandle {
@@ -59,6 +62,17 @@
   &.appRail {
     width: @menu-collapsed-width;
     background: #ffffff;
+  }
+}
+
+@media screen and (max-height: 760px) {
+  .menuNav {
+    padding-top: 10px;
+    padding-bottom: 8px;
+  }
+
+  .menuHeader {
+    padding-top: 8px;
   }
 }
 
@@ -80,15 +94,15 @@
   color: @rbd-label-color;
   box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
   cursor: pointer;
-  opacity: 0.78;
+  opacity: 0;
   transition: opacity 0.16s ease, color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease, background 0.16s ease;
 
   &:hover {
     opacity: 1;
-    color: @primary-color;
-    border-color: fade(@primary-color, 45%);
+    color: @menu-text-active;
+    border-color: var(--rbd-border-default, #dce0e6);
     background: #ffffff;
-    box-shadow: 0 3px 10px fade(@primary-color, 18%);
+    box-shadow: 0 3px 10px rgba(15, 23, 42, 0.1);
   }
 
   &:focus {
@@ -127,11 +141,11 @@
 }
 
 .menuNav {
-  padding: 10px 10px;
+  padding: 16px 16px 12px;
   transition: padding @transition-duration @transition-timing;
 
   .menuWrapper.collapsed & {
-    padding: 10px 0;
+    padding: 12px 0;
   }
 }
 
@@ -329,33 +343,35 @@
   transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-// ==================== 菜单分组（Railway 淡线轻分隔） ====================
+// ==================== 菜单分组（OpenShip 无分割线纯留白节奏） ====================
 .menuGroup {
   margin-bottom: 0;
 }
 
 .menuGroupSeparated {
-  margin-top: 14px;
-  padding-top: 14px;
-  border-top: 1px solid @menu-border-color;
+  margin-top: 24px;
+  padding-top: 0;
+  border-top: 0;
 
   .menuWrapper.collapsed & {
-    margin: 12px 10px 0;
+    margin: 14px 12px 0;
+    padding-top: 12px;
+    border-top: 1px solid @menu-border-color;
   }
 }
 
 .groupTitle {
-  padding: 4px 12px 10px;
+  padding: 0 14px 8px;
   font-size: 12px;
   color: @menu-text-muted;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  line-height: 1;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  text-transform: none;
+  line-height: 1.2;
   opacity: 1;
   transform: translateX(0);
   height: auto;
-  max-height: 36px;
+  max-height: 32px;
   transition: opacity @transition-duration @transition-timing,
               transform @transition-duration @transition-timing,
               padding @transition-duration @transition-timing,
@@ -368,23 +384,25 @@
   // 分组内的菜单项容器
 }
 
-// ==================== 菜单项 ====================
+// ==================== 菜单项（严格垂直对齐 + OpenShip 浅灰圆角选中态） ====================
 .menuItem {
   display: flex;
   align-items: center;
   height: @menu-item-height;
-  padding: 0 12px;
-  border-radius: 8px;
+  padding: 0 14px;
+  border-radius: 11px;
   color: @menu-text-color;
   text-decoration: none;
   cursor: pointer;
+  font-size: 14.5px;
   font-weight: 500;
   transition: background @transition-duration @transition-timing,
+              color @transition-duration @transition-timing,
               width @transition-duration @transition-timing,
               padding @transition-duration @transition-timing,
               margin @transition-duration @transition-timing;
   position: relative;
-  margin-bottom: 6px;
+  margin-bottom: 4px;
 
   &:hover {
     background: @menu-hover-bg;
@@ -392,41 +410,37 @@
 
     .menuIcon {
       color: @menu-text-active;
+      .svgColorChange(@menu-text-active);
     }
   }
 
   &.active {
-    background: fade(@primary-color, 8%);
-    color: @primary-color;
+    background: @menu-active-bg;
+    color: @menu-text-active;
     font-weight: 600;
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.04);
 
     &::before {
-      content: '';
-      position: absolute;
-      left: -10px;
-      top: 8px;
-      bottom: 8px;
-      width: 3px;
-      border-radius: 0 3px 3px 0;
-      background: @primary-color;
+      display: none;
     }
 
     .menuIcon {
-      color: @primary-color;
-      .svgColorChange(@primary-color);
+      color: @menu-text-active;
+      .svgColorChange(@menu-text-active);
     }
 
     .menuText {
-      color: @primary-color;
+      color: @menu-text-active;
       font-weight: 600;
     }
 
     &:hover {
-      background: fade(@primary-color, 11%);
-      color: @primary-color;
+      background: #e5e7eb;
+      color: @menu-text-active;
 
       .menuIcon {
-        color: @primary-color;
+        color: @menu-text-active;
+        .svgColorChange(@menu-text-active);
       }
     }
   }
@@ -462,10 +476,11 @@
   flex-shrink: 0;
   width: 20px;
   height: 20px;
-  margin-right: 10px;
+  margin-right: 12px;
   font-size: 18px;
   color: @menu-text-secondary;
-  transition: margin @transition-duration ease;
+  .svgColorChange(@menu-text-secondary);
+  transition: margin @transition-duration ease, color @transition-duration ease;
 
   img {
     width: 100%;
@@ -475,8 +490,8 @@
 
   // SVG 图标样式
   svg {
-    width: 18px;
-    height: 18px;
+    width: 19px;
+    height: 19px;
   }
 
   svg[data-rbd-icon] { width: 20px; height: 20px; }
@@ -489,8 +504,9 @@
 
 .menuText {
   flex: 1;
-  font-size: 14px;
+  font-size: 14.5px;
   font-weight: 500;
+  letter-spacing: -0.005em;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -546,37 +562,30 @@
   }
 
   &.active {
-    background: fade(@primary-color, 8%);
-    color: @primary-color;
+    background: @menu-active-bg;
+    color: @menu-text-active;
     font-weight: 600;
 
     &::before {
-      content: '';
-      position: absolute;
-      left: -10px;
-      top: 8px;
-      bottom: 8px;
-      width: 3px;
-      border-radius: 0 3px 3px 0;
-      background: @primary-color;
+      display: none;
     }
 
     .menuIcon {
-      color: @primary-color;
-      .svgColorChange(@primary-color);
+      color: @menu-text-active;
+      .svgColorChange(@menu-text-active);
     }
 
     .menuText {
-      color: @primary-color;
+      color: @menu-text-active;
       font-weight: 600;
     }
 
     &:hover {
-      background: fade(@primary-color, 11%);
-      color: @primary-color;
+      background: #e9ecef;
+      color: @menu-text-active;
 
       .menuIcon {
-        color: @primary-color;
+        color: @menu-text-active;
       }
     }
   }
@@ -859,17 +868,17 @@
   }
 
   &.active {
-    background: fade(@primary-color, 8%);
-    color: @primary-color;
+    background: @menu-active-bg;
+    color: @menu-text-active;
     font-weight: 600;
 
     .menuIcon {
-      color: @primary-color;
-      .svgColorChange(@primary-color);
+      color: @menu-text-active;
+      .svgColorChange(@menu-text-active);
     }
 
     &:hover {
-      background: fade(@primary-color, 11%);
+      background: #e9ecef;
     }
   }
 }
@@ -882,28 +891,28 @@
   }
 }
 
-// ==================== 通顶独立侧栏品牌 Logo 头部 ====================
+// ==================== OpenShip 极简品牌头（紧凑图标 + 深墨字标 + 右上角收起） ====================
 .sidebarBrandHeader {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  height: 52px;
+  height: 62px;
   flex-shrink: 0;
-  padding: 6px 10px 4px 14px;
+  padding: 12px 16px 4px 20px;
 }
 
 .sidebarBrandHeaderCollapsed {
   justify-content: center;
-  padding: 0;
+  padding: 12px 0 4px;
 }
 
 .sidebarBrandBtn {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  height: 36px;
-  padding: 0 4px;
+  gap: 11px;
+  height: 38px;
+  padding: 0 2px;
   border: none;
   border-radius: 8px;
   background: transparent;
@@ -912,7 +921,49 @@
   transition: opacity 0.15s ease;
 
   &:hover {
-    opacity: 0.88;
+    opacity: 0.84;
+  }
+
+  &:focus {
+    outline: none;
+  }
+}
+
+.sidebarBrandMark {
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
+  display: block;
+  flex-shrink: 0;
+}
+
+.sidebarBrandWordmark {
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  color: var(--rbd-ink, #0f172a);
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.headerCollapseBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: @menu-text-muted;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.14s ease, color 0.14s ease;
+
+  &:hover {
+    background: @menu-hover-bg;
+    color: @menu-text-active;
   }
 
   &:focus {
@@ -938,25 +989,26 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 30px;
-  height: 30px;
+  width: 28px;
+  height: 28px;
   border: none;
   border-radius: 7px;
   background: transparent;
-  color: @rbd-label-color;
-  font-size: 16px;
+  color: @menu-text-secondary;
+  font-size: 15px;
   cursor: pointer;
   flex-shrink: 0;
   transition: background 0.15s ease, color 0.15s ease;
 
   &:hover {
-    background: @menu-hover-bg;
-    color: @primary-color;
+    background: rgba(15, 23, 42, 0.06);
+    color: @menu-text-active;
   }
 
   &.teamSettingsBtnActive {
-    background: fade(@primary-color, 10%);
-    color: @primary-color;
+    background: #ffffff;
+    color: @menu-text-active;
+    box-shadow: var(--rbd-shadow-xs);
   }
 
   &:focus {
@@ -964,15 +1016,18 @@
   }
 }
 
-// ==================== 统一侧栏顶部 / 底部样式（Railway 美学） ====================
+// ==================== 嵌入式工作空间胶囊切换卡（舒展比例） ====================
 .workspaceTeamTop {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 4px;
+  gap: 6px;
   flex-shrink: 0;
-  padding: 8px 10px 14px;
-  border-bottom: 1px solid @menu-border-color;
+  margin: 6px 16px 6px;
+  padding: 6px 8px 6px 6px;
+  border-radius: 13px;
+  background: #f5f6f8;
+  border: 1px solid #eceff3;
 }
 
 .workspaceTeamSwitcher {
@@ -1098,16 +1153,16 @@
   position: relative;
   display: flex;
   align-items: center;
-  gap: 10px;
-  width: calc(100% - 16px);
-  height: 40px;
-  margin: 4px 8px;
-  padding: 0 12px;
+  gap: 12px;
+  width: calc(100% - 32px);
+  height: 42px;
+  margin: 0 16px;
+  padding: 0 14px;
   border: none;
-  border-radius: 8px;
+  border-radius: 11px;
   background: transparent;
   color: @menu-text-color;
-  font-size: 14px;
+  font-size: 14.5px;
   font-weight: 500;
   cursor: pointer;
   transition: background 0.15s ease, color 0.15s ease;
@@ -1127,13 +1182,13 @@
   }
 }
 
-// 左下角「设置」与收起按钮行
+// 左下角「设置」行（轻盈无硬边框）
 .workspaceFooterActions {
   display: flex;
   align-items: center;
   gap: 4px;
-  padding: 6px 8px 4px;
-  border-top: 1px solid @menu-border-color;
+  padding: 6px 16px 4px;
+  border-top: 0;
 }
 
 .workspaceFooterSpacer {
@@ -1147,32 +1202,69 @@
   min-width: 0;
 }
 
+// OpenShip 底部全宽深石墨主行动按钮（+ 新建应用）
+.sidebarCtaWrap {
+  padding: 10px 16px 12px;
+}
+
+.sidebarPrimaryCta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  height: 42px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 11px;
+  background: var(--rbd-ink-btn-bg, linear-gradient(180deg, #262626 0%, #141414 100%));
+  color: #ffffff;
+  font-size: 14.5px;
+  font-weight: 500;
+  cursor: pointer;
+  box-shadow: var(--rbd-shadow-btn-primary, inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 1px 2px rgba(0, 0, 0, 0.18));
+  transition: background 0.15s ease, transform 0.15s ease;
+
+  &:hover {
+    background: var(--rbd-ink-btn-hover, linear-gradient(180deg, #333333 0%, #1f1f1f 100%));
+  }
+
+  &:active {
+    transform: scale(0.985);
+  }
+
+  &:focus {
+    outline: none;
+  }
+}
+
+.sidebarPrimaryCtaCollapsed {
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  margin: 8px auto 10px;
+  display: flex;
+}
+
 .platformSettingsBtnActive {
-  background: fade(@primary-color, 8%);
-  color: @primary-color;
+  background: @menu-active-bg;
+  color: @menu-text-active;
   font-weight: 600;
 
   &::before {
-    content: '';
-    position: absolute;
-    left: -8px;
-    top: 8px;
-    bottom: 8px;
-    width: 3px;
-    border-radius: 0 3px 3px 0;
-    background: @primary-color;
+    display: none;
   }
 
   .platformSettingsIcon {
-    color: @primary-color;
+    color: @menu-text-active;
   }
 
   &:hover {
-    background: fade(@primary-color, 11%);
-    color: @primary-color;
+    background: #e9ecef;
+    color: @menu-text-active;
 
     .platformSettingsIcon {
-      color: @primary-color;
+      color: @menu-text-active;
     }
   }
 }
@@ -1204,19 +1296,27 @@
   color: @rbd-label-color;
 }
 
-// 左下角「个人中心」账号区（对齐 Railway 图 1 & 图 2）
+// 左下角「账户」区块（OpenShip 双行账户展示）
 .userFooterSlot {
-  padding: 10px 10px 12px;
-  border-top: 1px solid @menu-border-color;
-  margin-top: 4px;
+  padding: 6px 16px 16px;
+  border-top: 0;
+  margin-top: 0;
+}
+
+.userSectionLabel {
+  font-size: 12px;
+  font-weight: 500;
+  color: @menu-text-muted;
+  padding: 0 10px 8px;
+  line-height: 1.2;
 }
 
 .userTrigger {
   display: flex;
   align-items: center;
-  gap: 9px;
-  padding: 5px 8px;
-  border-radius: 7px;
+  gap: 12px;
+  padding: 8px 10px;
+  border-radius: 11px;
   cursor: pointer;
   transition: background 0.15s ease;
 
@@ -1236,21 +1336,24 @@
 
 .userTriggerAvatar {
   flex-shrink: 0;
-  background: @primary-color;
+  background: var(--rbd-ink, #0f172a);
   color: #fff;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
 }
 
 .userTriggerMeta {
   flex: 1;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
 
 .userTriggerName {
   font-size: 14px;
-  font-weight: 500;
-  color: @menu-text-active;
+  font-weight: 600;
+  color: var(--rbd-ink, #0f172a);
   line-height: 1.3;
   white-space: nowrap;
   overflow: hidden;
@@ -1258,7 +1361,18 @@
 }
 
 .userTriggerSub {
-  display: none;
+  display: block;
+  font-size: 12px;
+  color: @menu-text-muted;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.userTriggerChevron {
+  color: @menu-text-muted;
+  flex-shrink: 0;
 }
 
 .userTriggerMore {

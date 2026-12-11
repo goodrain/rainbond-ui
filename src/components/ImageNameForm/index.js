@@ -949,95 +949,104 @@ export default class Index extends PureComponent {
                 </div>
               </Form.Item>
             )}
-            <Form.Item
-              {...is_language}
-              label={
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%' }}>
-                  <span>{formatMessage({ id: 'teamAdd.create.form.service_cname' })}</span>
-                  {isPublic && !autoUseDemo && (
-                    <Button
-                      type="link"
-                      size="small"
-                      style={{ padding: 0, height: 'auto', fontSize: 14, display: 'flex', alignItems: 'center' }}
-                      onClick={this.handleToggleImageDemo}
-                    >
-                      <svg
-                        xmlns="http://www.w3.org/2000/svg"
-                        width="16"
-                        height="16"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        style={{ marginRight: 4 }}
-                      >
-                        <path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z" />
-                        <path d="M20 3v4" />
-                        <path d="M22 5h-4" />
-                        <path d="M4 17v2" />
-                        <path d="M5 18H3" />
-                      </svg>
-                      {showImageDemo ? formatMessage({ id: 'teamAdd.create.image.demo.cancel' }) : formatMessage({ id: 'teamAdd.create.image.demo.use' })}
-                    </Button>
-                  )}
+            <div className="rbd-form-section">
+              <div className="rbd-form-section-head">
+                <div className="rbd-form-section-title-group">
+                  <h3 className="rbd-form-section-title">基本信息</h3>
+                  <p className="rbd-form-section-desc">设置组件显示名称及集群内英文标识</p>
                 </div>
-              }
-            >
-              {getFieldDecorator('service_cname', {
-                initialValue: data.service_cname || (selectedImage && selectedImage.name) || '',
-                rules: getServiceNameRules()
-              })(
-                <Input
-                  data-testid="rbd-comp-name-input"
-                  disabled={isDemoLocked || disableds.indexOf('service_cname') > -1}
-                  placeholder="nginx"
-                />
-              )}
-            </Form.Item>
-            <Form.Item {...is_language} label={formatMessage({ id: 'teamAdd.create.form.k8s_component_name' })}>
-              {getFieldDecorator('k8s_component_name', {
-                initialValue: this.generateEnglishName(form.getFieldValue('service_cname') || ''),
-                rules: getK8sComponentNameRules()
-              })(<Input placeholder="nginx" disabled={isDemoLocked} />)}
-            </Form.Item>
-            <Form.Item {...is_language} label={formatMessage({ id: 'Vm.createVm.from' })}>
-              {getFieldDecorator('imagefrom', {
-                initialValue: radioKey,
-                rules: getImageSourceRules()
-              })(
-                isPublic ? (
-                  <Radio.Group disabled={isDemoLocked} onChange={this.handleChangeImageSource}>
-                    <Radio value='address'>
-                      {formatMessage({ id: 'teamAdd.create.image.address' })}
-                    </Radio>
-                    <Radio value='cmd'>
-                      {formatMessage({ id: 'teamAdd.create.image.docker_cmd' })}
-                    </Radio>
+                {isPublic && !autoUseDemo && (
+                  <button
+                    type="button"
+                    className="rbd-form-demo-btn"
+                    onClick={this.handleToggleImageDemo}
+                  >
+                    <svg
+                      xmlns="http://www.w3.org/2000/svg"
+                      width="14"
+                      height="14"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z" />
+                      <path d="M20 3v4" />
+                      <path d="M22 5h-4" />
+                      <path d="M4 17v2" />
+                      <path d="M5 18H3" />
+                    </svg>
+                    {showImageDemo ? formatMessage({ id: 'teamAdd.create.image.demo.cancel' }) : formatMessage({ id: 'teamAdd.create.image.demo.use' })}
+                  </button>
+                )}
+              </div>
+              <div className="rbd-form-grid-2">
+                <Form.Item {...is_language} label={formatMessage({ id: 'teamAdd.create.form.service_cname' })}>
+                  {getFieldDecorator('service_cname', {
+                    initialValue: data.service_cname || (selectedImage && selectedImage.name) || '',
+                    rules: getServiceNameRules()
+                  })(
+                    <Input
+                      data-testid="rbd-comp-name-input"
+                      disabled={isDemoLocked || disableds.indexOf('service_cname') > -1}
+                      placeholder="nginx"
+                    />
+                  )}
+                </Form.Item>
+                <Form.Item {...is_language} label={formatMessage({ id: 'teamAdd.create.form.k8s_component_name' })}>
+                  {getFieldDecorator('k8s_component_name', {
+                    initialValue: this.generateEnglishName(form.getFieldValue('service_cname') || ''),
+                    rules: getK8sComponentNameRules()
+                  })(<Input placeholder="nginx" disabled={isDemoLocked} />)}
+                </Form.Item>
+              </div>
+            </div>
 
-                    {!isImageProxy &&
-                      <>
-                        <Radio value='upload'>
-                          {formatMessage({ id: 'teamAdd.create.image.upload' })}
-                        </Radio>
-                        {
-                          existFileList.length > 0 &&
-                          <Radio value='local'>
-                            {formatMessage({ id: 'teamAdd.create.image.local' })}
-                          </Radio>
-                        }
-                      </>}
-                  </Radio.Group>
-                ) : (
-                  <Radio.Group disabled={isDemoLocked} onChange={this.handleChangeImageSource}>
-                    <Radio value='address'>
-                      {formatMessage({ id: 'teamAdd.create.image.private' })}
-                    </Radio>
-                  </Radio.Group>
-                )
-              )}
-            </Form.Item>
+            <div className="rbd-form-section">
+              <div className="rbd-form-section-head">
+                <div className="rbd-form-section-title-group">
+                  <h3 className="rbd-form-section-title">镜像来源与配置</h3>
+                  <p className="rbd-form-section-desc">支持公共或私有镜像地址、Docker Run 命令及本地镜像包上传</p>
+                </div>
+              </div>
+              <Form.Item {...is_language} label={formatMessage({ id: 'Vm.createVm.from' })}>
+                {getFieldDecorator('imagefrom', {
+                  initialValue: radioKey,
+                  rules: getImageSourceRules()
+                })(
+                  isPublic ? (
+                    <Radio.Group disabled={isDemoLocked} onChange={this.handleChangeImageSource}>
+                      <Radio.Button value='address'>
+                        {formatMessage({ id: 'teamAdd.create.image.address' })}
+                      </Radio.Button>
+                      <Radio.Button value='cmd'>
+                        {formatMessage({ id: 'teamAdd.create.image.docker_cmd' })}
+                      </Radio.Button>
+
+                      {!isImageProxy &&
+                        <>
+                          <Radio.Button value='upload'>
+                            {formatMessage({ id: 'teamAdd.create.image.upload' })}
+                          </Radio.Button>
+                          {
+                            existFileList.length > 0 &&
+                            <Radio.Button value='local'>
+                              {formatMessage({ id: 'teamAdd.create.image.local' })}
+                            </Radio.Button>
+                          }
+                        </>}
+                    </Radio.Group>
+                  ) : (
+                    <Radio.Group disabled={isDemoLocked} onChange={this.handleChangeImageSource}>
+                      <Radio.Button value='address'>
+                        {formatMessage({ id: 'teamAdd.create.image.private' })}
+                      </Radio.Button>
+                    </Radio.Group>
+                  )
+                )}
+              </Form.Item>
             {radioKey === 'address' &&
               <Form.Item
                 {...is_language}
@@ -1217,42 +1226,30 @@ export default class Index extends PureComponent {
                   {...is_language}
                   label={formatMessage({ id: 'teamAdd.create.fileList' })}
                 >
-                  <div
-                    style={{
-                      display: 'flex'
-                    }}
-                  >
-                    <div>
-                      {existFileList.length > 0 ?
-                        (existFileList.map((item) => {
-                          return (
-                            <div className={styles.file}>
-                              <Icon style={{ marginRight: '6px' }} type="inbox" />
-                              <span className={styles.fileName}>
-                                {item}
-                              </span>
-                            </div>
-                          )
-                        })) : (
-                          <div className={styles.empty}>
-                            {formatMessage({ id: 'teamAdd.create.null_data' })}
+                  {existFileList.length > 0 ? (
+                    <div className="rbd-upload-file-list">
+                      {existFileList.map((item, idx) => (
+                        <div key={`${item}-${idx}`} className="rbd-upload-file-row">
+                          <div className="rbd-upload-file-name">
+                            <Icon type="file-zip" />
+                            <span title={item}>{item}</span>
                           </div>
-                        )}
+                          <button
+                            type="button"
+                            className="rbd-upload-file-del"
+                            onClick={this.handleJarWarUploadDelete}
+                            aria-label="delete"
+                          >
+                            <Icon type="delete" />
+                          </button>
+                        </div>
+                      ))}
                     </div>
-                    {existFileList.length > 0 &&
-                      <div
-                        style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          background: '#ff7b7b',
-                          padding: '0px 12px',
-                          justifyContent: 'center',
-                        }}
-                      >
-                        <Icon onClick={this.handleJarWarUploadDelete} style={{ color: '#fff', cursor: 'pointer' }} type="delete" />
-                      </div>
-                    }
-                  </div>
+                  ) : (
+                    <div className="rbd-upload-empty">
+                      {formatMessage({ id: 'teamAdd.create.null_data' })}
+                    </div>
+                  )}
                 </Form.Item>
               </>
             }
@@ -1277,6 +1274,7 @@ export default class Index extends PureComponent {
               form={this.props.form}
               layout={is_language}
             >
+              <div className="rbd-form-grid-2">
                 <Form.Item
                   {...is_language}
                   label={formatMessage({ id: 'teamAdd.create.form.user' })}
@@ -1301,6 +1299,7 @@ export default class Index extends PureComponent {
                     />
                   )}
                 </Form.Item>
+              </div>
             </TeamRegistryFields>}
 
             {archLength === 2 &&
@@ -1315,69 +1314,53 @@ export default class Index extends PureComponent {
                   </Radio.Group>
                 )}
               </Form.Item>}
-            {!group_id && !isDemoLocked && <>
-              <div className="advanced-btn">
-                <Button
-                  type="link"
-                  style={{
-                    fontWeight: 500,
-                    fontSize: 14,
-                    padding: '0px 0',
-                    display: 'flex',
-                    alignItems: 'center',
-                  }}
+            </div>
+
+            {!group_id && !isDemoLocked && (
+              <div className="rbd-form-accordion">
+                <button
+                  type="button"
+                  className="rbd-form-accordion-trigger"
                   onClick={() => this.setState({ showAdvanced: !this.state.showAdvanced })}
                 >
-                  <Icon type={this.state.showAdvanced ? "up" : "down"} />
-                  {formatMessage({ id: 'kubeblocks.database.create.form.advanced.title' })}
-                </Button>
+                  <span>
+                    <span className="rbd-form-accordion-title">
+                      {formatMessage({ id: 'kubeblocks.database.create.form.advanced.title' })}
+                    </span>
+                    <span className="rbd-form-accordion-sub">自定义所属应用名称与集群标识</span>
+                  </span>
+                  <Icon className="rbd-form-accordion-icon" type={this.state.showAdvanced ? "up" : "down"} />
+                </button>
+                {this.state.showAdvanced && (
+                  <div className="rbd-form-accordion-body">
+                    <div className="rbd-form-grid-2">
+                      <Form.Item
+                        label={formatMessage({ id: 'popover.newApp.appName' })}
+                        colon={false}
+                        {...formItemLayout}
+                      >
+                        {getFieldDecorator('group_name', {
+                          initialValue: this.props.form.getFieldValue('service_cname') || '',
+                          rules: getAppNameRules()
+                        })(<Input
+                          placeholder={formatMessage({ id: 'popover.newApp.appName.placeholder' })}
+                        />
+                        )}
+                      </Form.Item>
+                      <Form.Item {...formItemLayout} label={formatMessage({ id: 'teamAdd.create.form.k8s_app_name' })}>
+                        {getFieldDecorator('k8s_app', {
+                          initialValue: this.generateEnglishName(this.props.form.getFieldValue('group_name') || ''),
+                          rules: getK8sComponentNameRules()
+                        })(<Input
+                          placeholder={formatMessage({ id: 'placeholder.appEngName' })}
+                        />
+                        )}
+                      </Form.Item>
+                    </div>
+                  </div>
+                )}
               </div>
-              {this.state.showAdvanced && (
-                <div
-                  className="userpass-card">
-                  <div className="advanced-divider" style={{ margin: '0 0 10px 0' }} />
-                  <Form.Item
-                    label={formatMessage({ id: 'popover.newApp.appName' })}
-                    colon={false}
-                    {...formItemLayout}
-                    style={{ marginBottom: 18 }}
-                  >
-                    {getFieldDecorator('group_name', {
-                      initialValue: this.props.form.getFieldValue('service_cname') || '',
-                      rules: getAppNameRules()
-                    })(<Input
-                      placeholder={formatMessage({ id: 'popover.newApp.appName.placeholder' })}
-                      style={{
-                        borderRadius: 6,
-                        height: 40,
-                        fontSize: 15,
-                        boxShadow: '0 1px 3px #f0f1f2',
-                        border: '1px solid #e6e6e6',
-                        transition: 'border 0.2s, box-shadow 0.2s'
-                      }}
-                    />
-                    )}
-                  </Form.Item>
-                  <Form.Item {...formItemLayout} label={formatMessage({ id: 'teamAdd.create.form.k8s_app_name' })}>
-                    {getFieldDecorator('k8s_app', {
-                      initialValue: this.generateEnglishName(this.props.form.getFieldValue('group_name') || ''),
-                      rules: getK8sComponentNameRules()
-                    })(<Input
-                      placeholder={formatMessage({ id: 'placeholder.appEngName' })}
-                      style={{
-                        borderRadius: 6,
-                        height: 40,
-                        fontSize: 15,
-                        boxShadow: '0 1px 3px #f0f1f2',
-                        border: '1px solid #e6e6e6',
-                        transition: 'border 0.2s, box-shadow 0.2s'
-                      }}
-                    />
-                    )}
-                  </Form.Item>
-                </div>
-              )}
-            </>}
+            )}
             {showSubmitBtn ? (
               <Form.Item
                 wrapperCol={{

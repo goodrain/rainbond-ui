@@ -79,10 +79,10 @@ const AppMarketContent = forwardRef(({
       return null;
     }
     if (app.scope === 'enterprise') {
-      return <Tag color="blue">企业</Tag>;
+      return <span className={styles.scopeTagEnterprise}>企业</span>;
     }
     if (app.scope === 'team') {
-      return <Tag color="orange">团队</Tag>;
+      return <span className={styles.scopeTagTeam}>团队</span>;
     }
     return null;
   };
@@ -107,7 +107,7 @@ const AppMarketContent = forwardRef(({
           <span className={styles.totalInfo}>共 {total || 0} 个应用</span>
         </div>
 
-        {grid && tabs && <Tabs activeKey={activeTab} onChange={onTabChange}>
+        {grid && tabs && <Tabs activeKey={activeTab} onChange={onTabChange} className={styles.tabs}>
           {tabs.map(item => <TabPane key={item.key} tab={item.tab} />)}
         </Tabs>}
         {loading ? (
@@ -119,40 +119,50 @@ const AppMarketContent = forwardRef(({
             <div className={styles.appList}>
               {apps.length > 0 ? (
                 <>
-                  {apps.map((app) => (
-                    <div key={app.app_id} className={styles.appCard}>
-                      <div className={styles.appIcon}>
-                        <Avatar
-                          src={app.pic || app.logo || appIcon || app_Icon}
-                          shape="square"
-                          size={48}
-                        />
-                      </div>
-                      <div className={styles.appInfo}>
-                        <div className={styles.appHeader}>
-                          <span className={styles.appName}>{app.app_name || app.name}</span>
-                          {renderScopeTag(app)}
-                          {app.arch && app.arch.length > 0 && (
-                            <span className={styles.archTag}>{app.arch[0]}</span>
-                          )}
-                          {app.versions_info && app.versions_info[0] && (
-                            <span className={styles.versionTag}>
-                              {app.versions_info[0].version}
-                            </span>
-                          )}
+                  {apps.map((app, index) => {
+                    const versionLabel = app.versions_info && app.versions_info[0] && app.versions_info[0].version;
+                    const archLabel = app.arch && app.arch.length > 0 && app.arch[0];
+                    const descText = app.describe || app.description || '暂无应用简介';
+                    const cardKey = app.app_id || app.ID || `${app.app_name || app.name || 'app'}-${index}`;
+                    return (
+                      <div key={cardKey} className={styles.appCard}>
+                        <div className={styles.appCardMain}>
+                          <div className={styles.appIcon}>
+                            <Avatar
+                              src={app.pic || app.logo || appIcon || app_Icon}
+                              shape="square"
+                              size={42}
+                            />
+                          </div>
+                          <div className={styles.appInfo}>
+                            <div className={styles.appHeader}>
+                              <span className={styles.appName} title={app.app_name || app.name}>
+                                {app.app_name || app.name}
+                              </span>
+                              {renderScopeTag(app)}
+                            </div>
+                            <div className={styles.appMetaRow}>
+                              {versionLabel && <span className={styles.versionTag}>v{String(versionLabel).replace(/^v/i, '')}</span>}
+                              {archLabel && <span className={styles.archTag}>{archLabel}</span>}
+                            </div>
+                          </div>
                         </div>
-                        <div className={styles.appDescription}>{app.describe || app.description}</div>
+                        <div className={styles.appDescription} title={descText}>{descText}</div>
+                        <div className={styles.appActions}>
+                          <Button size="small" onClick={() => onInstall(app)}>
+                            安装
+                          </Button>
+                        </div>
                       </div>
-                      <div className={styles.appActions}>
-                        <Button onClick={() => onInstall(app)}>
-                          安装
-                        </Button>
-                      </div>
+                    );
+                  })}
+                  {grid && onLoadMore && !loadingMore && (
+                    <div className={styles.loadMore}>
+                      <Button onClick={onLoadMore}>
+                        {formatMessage({ id: 'studio.more' })}
+                      </Button>
                     </div>
-                  ))}
-                  {grid && onLoadMore && !loadingMore && <Button className={styles.loadMore} onClick={onLoadMore}>
-                    {formatMessage({ id: 'studio.more' })}
-                  </Button>}
+                  )}
                   {loadingMore && (
                     <div className={styles.loadingMoreState}>
                       <Spin size="small" />
@@ -162,7 +172,7 @@ const AppMarketContent = forwardRef(({
                 </>
               ) : (
                 <div className={styles.emptyState}>
-                  <Icon type="inbox" style={{ fontSize: 48, color: '#d9d9d9' }} />
+                  <Icon type="inbox" style={{ fontSize: 40, color: '#cbd5e1' }} />
                   <div className={styles.emptyText}>暂无应用</div>
                 </div>
               )}

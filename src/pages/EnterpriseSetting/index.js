@@ -1,4 +1,4 @@
-import { Tabs } from 'antd';
+import { Icon, Tabs } from 'antd';
 import { connect } from 'dva';
 import { routerRedux } from 'dva/router';
 import React, { PureComponent } from 'react';
@@ -184,69 +184,50 @@ export default class EnterpriseSetting extends PureComponent {
     const settingTabs = [
       {
         key: 'infrastructure',
+        icon: 'setting',
         label: <FormattedMessage id='enterpriseSetting.TabPane.basicsSetting' />
       },
       adminer && {
         key: 'management',
+        icon: 'team',
         label: <FormattedMessage id='enterpriseSetting.TabPane.enterpriseAdmin' />
       },
       showEnterprisePlugin && {
         key: 'individuation',
+        icon: 'skin',
         label: <FormattedMessage id='enterpriseSetting.TabPane.individuation' />
       },
       showEnterprisePlugin && {
         key: 'upload',
+        icon: 'cloud-upload',
         label: <FormattedMessage id='enterpriseSetting.TabPane.upload' />
       },
       showEnterprisePlugin && {
         key: 'OverMark',
+        icon: 'dashboard',
         label: '超分比例'
       },
       {
         key: 'updateversion',
+        icon: 'sync',
         label: <FormattedMessage id='enterpriseSetting.TabPane.updateVersion' />
       }
     ].filter(Boolean);
-
-    const activeIndex = Math.max(
-      0,
-      settingTabs.findIndex(item => item.key === activeKey)
-    );
 
     return (
       <PageHeaderLayout
         title={<FormattedMessage id='enterpriseSetting.PageHeaderLayout.title' />}
         content={<FormattedMessage id='enterpriseSetting.PageHeaderLayout.content' />}
-        titleSvg={pageheaderSvg.getPageHeaderSvg("setting", 18)}
         isContent={true}
       >
         <div className={styles.settingsSplitLayout}>
           <div className={styles.settingsMainPanel}>
-            <TransitionGroup
-              style={{
-                position: 'relative',
-                overflow: 'hidden',
-                minHeight: 400
-              }}
-            >
-              <CSSTransition
-                key={activeKey}
-                timeout={700}
-                classNames="page-zoom"
-                unmountOnExit
-              >
-                <div style={{ width: '100%' }}>
-                  {renderContent()}
-                </div>
-              </CSSTransition>
-            </TransitionGroup>
+            <div className={styles.settingsContentStage}>
+              {renderContent()}
+            </div>
           </div>
 
-          <div className={styles.settingsSliderRail} role="tablist" aria-orientation="vertical">
-            <div
-              className={styles.settingsSliderIndicator}
-              style={{ transform: `translateY(${activeIndex * 42}px)` }}
-            />
+          <aside className={styles.settingsSliderRail} role="tablist" aria-orientation="vertical">
             {settingTabs.map(tab => {
               const isActive = tab.key === activeKey;
               return (
@@ -258,11 +239,12 @@ export default class EnterpriseSetting extends PureComponent {
                   className={`${styles.settingsSliderItem} ${isActive ? styles.settingsSliderItemActive : ''}`}
                   onClick={() => this.onChange(tab.key)}
                 >
-                  {tab.label}
+                  <Icon type={tab.icon} className={styles.settingsSliderIcon} />
+                  <span>{tab.label}</span>
                 </button>
               );
             })}
-          </div>
+          </aside>
         </div>
       </PageHeaderLayout>
     );

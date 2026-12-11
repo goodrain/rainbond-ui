@@ -119,87 +119,77 @@ export default class Index extends PureComponent {
         const group_id = this.props.groupId || globalUtil.getGroupID();        
         return (
             <Form onSubmit={this.handleSubmit} layout="vertical" hideRequiredMark>
-                <Form.Item {...formItemLayout} label={formatMessage({ id: 'teamAdd.create.form.service_cname' })}>
-                    {getFieldDecorator('service_cname', {
-                        initialValue: '',
-                        rules: getServiceNameRules()
-                    })(
-                        <Input
-                            placeholder={formatMessage({ id: 'placeholder.service_cname' })}
-                        />
-                    )}
-                </Form.Item>
+                <div className="rbd-form-section">
+                    <div className="rbd-form-section-head">
+                        <div className="rbd-form-section-title-group">
+                            <h3 className="rbd-form-section-title">基本信息</h3>
+                            <p className="rbd-form-section-desc">设置数据库组件显示名称与集群英文标识</p>
+                        </div>
+                    </div>
+                    <div className="rbd-form-grid-2">
+                        <Form.Item {...formItemLayout} label={formatMessage({ id: 'teamAdd.create.form.service_cname' })}>
+                            {getFieldDecorator('service_cname', {
+                                initialValue: '',
+                                rules: getServiceNameRules()
+                            })(
+                                <Input
+                                    placeholder={formatMessage({ id: 'placeholder.service_cname' })}
+                                />
+                            )}
+                        </Form.Item>
 
-                <Form.Item {...formItemLayout} label={formatMessage({ id: 'teamAdd.create.form.k8s_component_name' })}>
-                    {getFieldDecorator('k8s_component_name', {
-                        initialValue: this.generateEnglishName(getFieldValue('service_cname') || ''),
-                        rules: getK8sComponentNameRules()
-                    })(<Input placeholder={formatMessage({ id: 'placeholder.k8s_component_name' })} />)}
-                </Form.Item>
+                        <Form.Item {...formItemLayout} label={formatMessage({ id: 'teamAdd.create.form.k8s_component_name' })}>
+                            {getFieldDecorator('k8s_component_name', {
+                                initialValue: this.generateEnglishName(getFieldValue('service_cname') || ''),
+                                rules: getK8sComponentNameRules()
+                            })(<Input placeholder={formatMessage({ id: 'placeholder.k8s_component_name' })} />)}
+                        </Form.Item>
+                    </div>
+                </div>
 
-
-                {!group_id && <>
-                    <div className="advanced-btn">
-                        <Button
-                            type="link"
-                            style={{
-                                fontWeight: 500,
-                                fontSize: 14,
-                                padding: '0px 0',
-                                display: 'flex',
-                                alignItems: 'center',
-                                color: '#1890ff'
-                            }}
+                {!group_id && (
+                    <div className="rbd-form-accordion">
+                        <button
+                            type="button"
+                            className="rbd-form-accordion-trigger"
                             onClick={() => this.setState({ showAdvanced: !this.state.showAdvanced })}
                         >
-                            <Icon type={this.state.showAdvanced ? "up" : "down"}  />
-                            {formatMessage({ id: 'kubeblocks.database.create.form.advanced.title' })}
-                        </Button>
+                            <span>
+                                <span className="rbd-form-accordion-title">
+                                    {formatMessage({ id: 'kubeblocks.database.create.form.advanced.title' })}
+                                </span>
+                                <span className="rbd-form-accordion-sub">自定义所属应用名称与集群标识</span>
+                            </span>
+                            <Icon className="rbd-form-accordion-icon" type={this.state.showAdvanced ? "up" : "down"} />
+                        </button>
+                        {this.state.showAdvanced && (
+                            <div className="rbd-form-accordion-body">
+                                <div className="rbd-form-grid-2">
+                                    <Form.Item
+                                        label={formatMessage({ id: 'popover.newApp.appName' })}
+                                        colon={false}
+                                        {...formItemLayout}
+                                    >
+                                        {getFieldDecorator('group_name', {
+                                            initialValue: getFieldValue('service_cname') || '',
+                                            rules: getGroupNameRules()
+                                        })(<Input
+                                            placeholder={formatMessage({ id: 'popover.newApp.appName.placeholder' })}
+                                        />)}
+                                    </Form.Item>
+                                    <Form.Item {...formItemLayout} label={formatMessage({ id: 'teamAdd.create.form.k8s_app_name' })}>
+                                        {getFieldDecorator('k8s_app', {
+                                            initialValue: this.generateEnglishName(getFieldValue('group_name') || ''),
+                                            rules: getK8sAppRules()
+                                        })(<Input
+                                            placeholder={formatMessage({ id: 'placeholder.appEngName' })}
+                                        />)}
+                                    </Form.Item>
+                                </div>
+                            </div>
+                        )}
                     </div>
-                    {this.state.showAdvanced && (
-                        <div
-                            className="userpass-card">
-                            <div className="advanced-divider" style={{ margin: '0 0 10px 0' }} />
-                            <Form.Item
-                                label={formatMessage({ id: 'popover.newApp.appName' })}
-                                colon={false}
-                                {...formItemLayout}
-                                style={{ marginBottom: 18 }}
-                            >
-                                {getFieldDecorator('group_name', {
-                                    initialValue: getFieldValue('service_cname') || '',
-                                    rules: getGroupNameRules()
-                                })(<Input
-                                    placeholder={formatMessage({ id: 'popover.newApp.appName.placeholder' })}
-                                    style={{
-                                        borderRadius: 6,
-                                        height: 40,
-                                        fontSize: 15,
-                                        boxShadow: '0 1px 3px #f0f1f2',
-                                        border: '1px solid #e6e6e6',
-                                        transition: 'border 0.2s, box-shadow 0.2s'
-                                    }}
-                                />)}
-                            </Form.Item>
-                            <Form.Item {...formItemLayout} label={formatMessage({ id: 'teamAdd.create.form.k8s_app_name' })}>
-                                {getFieldDecorator('k8s_app', {
-                                    initialValue: this.generateEnglishName(getFieldValue('group_name') || ''),
-                                    rules: getK8sAppRules()
-                                })(<Input
-                                    placeholder={formatMessage({ id: 'placeholder.appEngName' })}
-                                    style={{
-                                        borderRadius: 6,
-                                        height: 40,
-                                        fontSize: 15,
-                                        boxShadow: '0 1px 3px #f0f1f2',
-                                        border: '1px solid #e6e6e6',
-                                        transition: 'border 0.2s, box-shadow 0.2s'
-                                    }}
-                                />)}
-                            </Form.Item>
-                        </div>
-                    )}
-                </>}
+                )}
 
             </Form>
         );

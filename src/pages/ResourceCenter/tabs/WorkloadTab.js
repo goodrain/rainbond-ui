@@ -9,7 +9,7 @@ import { getTablePagination, getTableScroll } from '../helpers';
 import { getWorkloadKindOptions, getWorkloadKindLabel, formatBrowserLocalTime } from '../utils';
 
 const { Option } = Select;
-const WORKLOAD_TABLE_SCROLL_X = 940;
+const WORKLOAD_TABLE_SCROLL_X = 800;
 
 class WorkloadTab extends PureComponent {
   render() {
@@ -44,7 +44,7 @@ class WorkloadTab extends PureComponent {
         title: formatMessage({ id: 'resourceCenter.common.type' }),
         dataIndex: 'kind',
         key: 'kind',
-        width: 140,
+        width: 116,
         render: value => (
           <code className={styles.inlineCodePill}>
             {getWorkloadKindLabel(value || workloadKind)}
@@ -55,14 +55,14 @@ class WorkloadTab extends PureComponent {
         title: formatMessage({ id: 'resourceCenter.common.status' }),
         dataIndex: 'status',
         key: 'status',
-        width: 120,
+        width: 100,
         render: value => <StatusDot status={value} />,
       },
       {
         title: formatMessage({ id: 'resourceCenter.common.replicas' }),
         dataIndex: 'replicas',
         key: 'replicas',
-        width: 120,
+        width: 88,
         render: (value, record) => {
           const ready = record.ready_replicas !== undefined ? record.ready_replicas : value;
           const total = value;
@@ -74,13 +74,13 @@ class WorkloadTab extends PureComponent {
         title: formatMessage({ id: 'resourceCenter.common.createdAt' }),
         dataIndex: 'created_at',
         key: 'created_at',
-        width: 180,
+        width: 168,
         render: value => <span className={styles.tableAuxText}>{formatBrowserLocalTime(value)}</span>,
       },
       {
         title: formatMessage({ id: 'resourceCenter.common.operation' }),
         key: 'action',
-        width: 140,
+        width: 116,
         render: (_, record) => (
           <span>
             <a className={styles.resourceLink} onClick={() => onDetail(record)}>{formatMessage({ id: 'resourceCenter.common.detail' })}</a>

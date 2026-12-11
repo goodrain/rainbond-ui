@@ -20,17 +20,20 @@
 body {
   // Actions. Keep group seams, circle/round shapes and ghost buttons native.
   .ant-btn {
-    border-radius: var(--rbd-radius-md);
+    border-radius: var(--rbd-radius-sm);
+    font-size: var(--rbd-text-sm);
+    font-weight: 500;
     transition: all var(--rbd-duration-fast) var(--rbd-ease-out);
     text-shadow: none;
     &:where(:not(.ant-btn-background-ghost, .ant-btn-ghost)) {
       background-color: var(--rbd-surface-0);
       border-color: var(--rbd-border-default);
+      color: var(--rbd-ink);
       box-shadow: var(--rbd-shadow-xs);
     }
 
     &:where(:not(.ant-btn-background-ghost, .ant-btn-ghost)):hover {
-      color: var(--rbd-neutral-text);
+      color: var(--rbd-ink);
       background-color: var(--rbd-surface-hover);
       border-color: var(--rbd-border-strong);
     }
@@ -44,19 +47,26 @@ body {
     }
   }
 
-  .ant-btn-sm { border-radius: var(--rbd-radius-sm); }
+  .ant-btn-sm { border-radius: var(--rbd-radius-xs); font-size: var(--rbd-text-xs); }
   .ant-btn-circle, .ant-btn-circle-outline, .ant-btn-round { border-radius: var(--rbd-radius-pill); }
 
   .ant-btn-primary {
-    color: var(--rbd-surface-0);
-    background-color: var(--rbd-primary-color);
-    border-color: var(--rbd-primary-color);
-    box-shadow: var(--rbd-shadow-sm);
+    color: #ffffff;
+    background: var(--rbd-ink-btn-bg, linear-gradient(180deg, #262626 0%, #141414 100%));
+    background-color: var(--rbd-ink);
+    border-color: var(--rbd-ink);
+    box-shadow: var(--rbd-shadow-btn-primary);
 
     &:hover, &:focus {
-      color: var(--rbd-surface-0);
-      background-color: var(--rbd-brand-hover);
-      border-color: var(--rbd-brand-hover);
+      color: #ffffff;
+      background: var(--rbd-ink-btn-hover, linear-gradient(180deg, #333333 0%, #1f1f1f 100%));
+      background-color: var(--rbd-ink-hover);
+      border-color: var(--rbd-ink-hover);
+    }
+
+    &:active {
+      background: var(--rbd-ink);
+      border-color: var(--rbd-ink);
     }
   }
 
@@ -102,10 +112,215 @@ body {
     }
   }
 
+  // Form typography & control geometry (Rainbond Design System 1.0 Unified Form Contract)
+  // 水平表单、垂直表单、弹窗/抽屉/创建向导表单统一采用 13.5px/550 Label + 36px 控件 + 8px 圆角 + 18–20px 字段节奏
+  .ant-form-item {
+    margin-bottom: 18px;
+  }
+
+  .ant-form-item-label {
+    line-height: 22px;
+  }
+
+  .ant-form-item-label > label {
+    font-size: var(--rbd-text-sm, 13.5px);
+    font-weight: 550;
+    color: var(--rbd-heading-color, #111827);
+
+    &.ant-form-item-required::before {
+      color: var(--rbd-error-text, #dc2626);
+    }
+  }
+
+  .ant-form-explain, .ant-form-extra {
+    margin-top: 5px;
+    font-size: var(--rbd-text-xs, 12px);
+    line-height: 1.5;
+    color: var(--rbd-label-color, #6b7280);
+  }
+
+  .has-error {
+    .ant-form-explain,
+    .ant-form-split {
+      color: var(--rbd-error-text, #dc2626);
+    }
+
+    .ant-input,
+    .ant-input:hover,
+    .ant-input-number,
+    .ant-select-selection {
+      border-color: var(--rbd-error-text, #dc2626);
+    }
+
+    .ant-input:focus,
+    .ant-input-number-focused,
+    .ant-select-focused .ant-select-selection {
+      border-color: var(--rbd-error-text, #dc2626);
+      box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.12);
+    }
+  }
+
   .ant-input, .ant-input-number, .ant-select-selection {
     border-color: var(--rbd-border-default);
-    border-radius: var(--rbd-radius-md);
+    border-radius: var(--rbd-radius-sm);
+    font-size: var(--rbd-text-sm);
+    color: var(--rbd-ink);
     .field-transition();
+  }
+
+  .ant-input:not(textarea):not(.ant-input-sm):not(.ant-input-lg) {
+    height: var(--rbd-control-h-md, 36px);
+    padding: 6px 12px;
+  }
+
+  textarea.ant-input {
+    padding: 8px 12px;
+    line-height: 1.6;
+  }
+
+  .ant-input-number:not(.ant-input-number-sm):not(.ant-input-number-lg) {
+    height: var(--rbd-control-h-md, 36px);
+
+    .ant-input-number-input {
+      height: 34px;
+    }
+  }
+
+  .ant-input-group-addon {
+    background-color: var(--rbd-surface-1, #f9fafb);
+    border-color: var(--rbd-border-default, #e2e5ea);
+    border-radius: var(--rbd-radius-sm, 8px);
+    color: var(--rbd-text-color-secondary, #4b5563);
+    font-size: var(--rbd-text-sm, 13.5px);
+
+    .ant-select {
+      margin: -6px -11px;
+    }
+
+    .ant-select-selection--single {
+      height: 34px !important;
+      min-height: 34px !important;
+      background: transparent;
+      border-color: transparent !important;
+      box-shadow: none !important;
+
+      .ant-select-selection__rendered {
+        line-height: 34px !important;
+      }
+    }
+  }
+
+  .ant-input-group > .ant-input-group-addon:first-child {
+    border-top-right-radius: 0;
+    border-bottom-right-radius: 0;
+  }
+
+  .ant-input-group > .ant-input-group-addon:first-child + .ant-input {
+    border-top-left-radius: 0;
+    border-bottom-left-radius: 0;
+  }
+
+  .ant-input-group > .ant-input:first-child:not(:last-child) {
+    border-top-right-radius: 0;
+    border-bottom-right-radius: 0;
+  }
+
+  .ant-input-group > .ant-input-group-addon:last-child:not(:first-child) {
+    border-top-left-radius: 0;
+    border-bottom-left-radius: 0;
+  }
+
+  // Radio & Checkbox 统一使用克制 macOS 系统蓝 #0071E3
+  .ant-radio-checked .ant-radio-inner,
+  .ant-radio-wrapper:hover .ant-radio,
+  .ant-radio:hover .ant-radio-inner,
+  .ant-radio-input:focus + .ant-radio-inner {
+    border-color: var(--rbd-primary-color, #0071e3);
+  }
+
+  .ant-radio-inner::after {
+    background-color: var(--rbd-primary-color, #0071e3);
+  }
+
+  .ant-checkbox-checked .ant-checkbox-inner,
+  .ant-checkbox-indeterminate .ant-checkbox-inner {
+    background-color: var(--rbd-primary-color, #0071e3);
+    border-color: var(--rbd-primary-color, #0071e3);
+  }
+
+  .ant-checkbox-wrapper:hover .ant-checkbox-inner,
+  .ant-checkbox:hover .ant-checkbox-inner,
+  .ant-checkbox-input:focus + .ant-checkbox-inner {
+    border-color: var(--rbd-primary-color, #0071e3);
+  }
+
+  .ant-input-sm {
+    height: var(--rbd-control-h-sm, 30px);
+    font-size: var(--rbd-text-xs);
+  }
+
+  .ant-select-selection--single:not(.ant-select-sm *) {
+    height: var(--rbd-control-h-md, 36px);
+    min-height: var(--rbd-control-h-md, 36px);
+
+    .ant-select-selection__rendered {
+      line-height: 34px;
+    }
+  }
+
+  .ant-select-selection--multiple:not(.ant-select-sm *) {
+    min-height: var(--rbd-control-h-md, 36px);
+    padding-bottom: 2px;
+  }
+
+  .ant-btn:not(.ant-btn-sm):not(.ant-btn-lg):not(.ant-btn-circle):not(.ant-btn-circle-outline):not(.ant-btn-link) {
+    height: var(--rbd-control-h-md, 36px);
+    padding: 0 15px;
+  }
+
+  .ant-btn-sm:not(.ant-btn-circle):not(.ant-btn-circle-outline):not(.ant-btn-link) {
+    height: var(--rbd-control-h-sm, 30px);
+    padding: 0 10px;
+  }
+
+  // L2 Segmented Radio Button Group (Modern gray pill track + white active pill)
+  .ant-radio-group:has(> .ant-radio-button-wrapper) {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px;
+    border-radius: var(--rbd-radius-md);
+    background: var(--rbd-surface-2);
+    gap: 2px;
+
+    .ant-radio-button-wrapper {
+      height: 30px;
+      line-height: 30px;
+      padding: 0 12px;
+      border: 0 !important;
+      border-radius: 7px !important;
+      background: transparent;
+      color: var(--rbd-label-color);
+      font-size: var(--rbd-text-sm);
+      font-weight: 500;
+      box-shadow: none !important;
+      transition: background var(--rbd-duration-fast) var(--rbd-ease-out),
+        color var(--rbd-duration-fast) var(--rbd-ease-out);
+
+      &::before {
+        display: none !important;
+      }
+
+      &:hover {
+        color: var(--rbd-ink);
+      }
+    }
+
+    .ant-radio-button-wrapper-checked:not(.ant-radio-button-wrapper-disabled) {
+      background: var(--rbd-surface-0) !important;
+      color: var(--rbd-ink) !important;
+      font-weight: 600;
+      box-shadow: var(--rbd-shadow-xs) !important;
+    }
   }
 
   // Antd owns warning/error field borders and rings.
@@ -135,38 +350,310 @@ body {
   }
 
   .ant-form-vertical {
-    .ant-form-item { margin-bottom: 8px; }
+    .ant-form-item {
+      margin-bottom: 20px;
+    }
+
+    .ant-form-item:last-child {
+      margin-bottom: 0;
+    }
+
+    .ant-form-item-label {
+      padding: 0 0 6px;
+      line-height: 20px;
+    }
 
     .ant-form-item-label > label {
-      font-size: 15px;
+      font-size: var(--rbd-text-sm, 13.5px);
       font-weight: 600;
-      line-height: 24px;
-      color: var(--rbd-heading-color);
+      line-height: 20px;
+      color: var(--rbd-heading-color, #111827);
 
       &::after { display: none; }
-      &.ant-form-item-required::before { color: var(--rbd-error-text); }
+      &.ant-form-item-required::before { color: var(--rbd-error-text, #dc2626); }
     }
 
-    .ant-input, .ant-btn, .ant-select-selection--single {
-      height: 40px;
-      font-size: var(--rbd-content-size);
+    .ant-input:not(textarea):not(.ant-input-sm):not(.ant-input-lg),
+    .ant-select-selection--single:not(.ant-select-sm *) {
+      height: var(--rbd-control-h-md, 36px);
+      font-size: var(--rbd-text-sm, 13.5px);
     }
 
-    .ant-input { padding: 8px 12px; }
+    .ant-input:not(textarea) { padding: 6px 12px; }
     .ant-input-affix-wrapper .ant-input:not(:first-child) { padding-left: 30px; }
     .ant-input-affix-wrapper .ant-input:not(:last-child) { padding-right: 30px; }
-    textarea.ant-input { height: auto; min-height: 40px; }
-    .ant-select-selection--multiple { min-height: 40px; }
-    .ant-select-selection--single .ant-select-selection__rendered { line-height: 38px; }
-    .ant-radio-wrapper, .ant-checkbox-wrapper { font-size: var(--rbd-content-size); }
-    .ant-btn { padding: 0 20px; }
+    textarea.ant-input { height: auto; min-height: 84px; padding: 8px 12px; }
+    .ant-select-selection--multiple { min-height: var(--rbd-control-h-md, 36px); }
+    .ant-select-selection--single:not(.ant-select-sm *) .ant-select-selection__rendered { line-height: 34px; }
+    .ant-radio-wrapper, .ant-checkbox-wrapper { font-size: var(--rbd-text-sm, 13.5px); color: var(--rbd-text-color); }
+    .ant-btn:not(.ant-btn-sm):not(.ant-btn-lg):not(.ant-btn-link) { height: var(--rbd-control-h-md, 36px); padding: 0 16px; }
     .ant-btn-primary { font-weight: 500; }
 
     .ant-form-explain, .ant-form-extra {
-      margin-top: 6px;
-      font-size: var(--rbd-auxiliary-size);
+      margin-top: 5px;
+      font-size: var(--rbd-text-xs, 12px);
       line-height: 1.5;
     }
+  }
+
+  /* ── 结构化创建表单标准件（分区 + 2 列成对栅格 + OpenShip 折叠高级区 + 现代上传区） ── */
+  .rbd-form-section {
+    & + .rbd-form-section {
+      margin-top: 22px;
+      padding-top: 22px;
+      border-top: 1px solid var(--rbd-border-subtle, #eef0f3);
+    }
+
+    > .ant-form-item:last-child {
+      margin-bottom: 0;
+    }
+  }
+
+  .rbd-form-section-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+
+  .rbd-form-section-title-group {
+    min-width: 0;
+  }
+
+  .rbd-form-section-title {
+    margin: 0;
+    font-size: 14.5px;
+    font-weight: 650;
+    line-height: 1.4;
+    letter-spacing: -0.01em;
+    color: var(--rbd-heading-color, #111827);
+  }
+
+  .rbd-form-section-desc {
+    margin: 3px 0 0;
+    font-size: 12.5px;
+    line-height: 1.45;
+    color: var(--rbd-label-color, #6b7280);
+  }
+
+  .rbd-form-demo-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 28px;
+    padding: 0 11px;
+    border-radius: 999px;
+    border: 1px solid var(--rbd-brand-border, #cde3fe);
+    background: var(--rbd-brand-soft, #eff6ff);
+    color: var(--rbd-primary-color, #0071e3);
+    font-size: 12.5px;
+    font-weight: 500;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background var(--rbd-duration-fast, 140ms) var(--rbd-ease-out),
+      border-color var(--rbd-duration-fast, 140ms) var(--rbd-ease-out);
+
+    &:hover {
+      background: #e0edff;
+      border-color: #a8cdfe;
+    }
+
+    &:focus {
+      outline: none;
+    }
+  }
+
+  .rbd-form-grid-2 {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 20px;
+    align-items: start;
+
+    > .ant-form-item {
+      min-width: 0;
+    }
+  }
+
+  @media screen and (max-width: 720px) {
+    .rbd-form-grid-2 {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  @container page-shell (max-width: 640px) {
+    .rbd-form-grid-2 {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  .rbd-form-accordion {
+    margin-top: 22px;
+    border: 1px solid var(--rbd-border-subtle, #eef0f3);
+    border-radius: var(--rbd-radius-lg, 14px);
+    background: var(--rbd-surface-1, #f9fafb);
+    overflow: hidden;
+  }
+
+  .rbd-form-accordion-trigger {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    width: 100%;
+    padding: 13px 18px;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+    text-align: left;
+    transition: background var(--rbd-duration-fast, 140ms) var(--rbd-ease-out);
+
+    &:hover {
+      background: var(--rbd-surface-hover, #f1f3f5);
+    }
+
+    &:focus {
+      outline: none;
+    }
+  }
+
+  .rbd-form-accordion-title {
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--rbd-heading-color, #111827);
+    line-height: 1.4;
+  }
+
+  .rbd-form-accordion-sub {
+    margin-left: 8px;
+    font-size: 12px;
+    font-weight: 400;
+    color: var(--rbd-label-color, #6b7280);
+  }
+
+  .rbd-form-accordion-icon {
+    font-size: 12px;
+    color: var(--rbd-label-color, #6b7280);
+    flex-shrink: 0;
+  }
+
+  .rbd-form-accordion-body {
+    padding: 18px 18px 2px;
+    background: var(--rbd-surface-0, #ffffff);
+    border-top: 1px solid var(--rbd-border-subtle, #eef0f3);
+  }
+
+  /* 现代全宽拖拽上传区与已上传文件条 */
+  .ant-upload.ant-upload-drag {
+    width: 100%;
+    border: 1.5px dashed var(--rbd-border-strong, #cbd2db);
+    border-radius: var(--rbd-radius-lg, 14px);
+    background: var(--rbd-surface-1, #f9fafb);
+    transition: border-color var(--rbd-duration-fast, 140ms) var(--rbd-ease-out),
+      background var(--rbd-duration-fast, 140ms) var(--rbd-ease-out);
+
+    &:not(.ant-upload-disabled):hover {
+      border-color: var(--rbd-primary-color, #0071e3);
+      background: var(--rbd-info-bg, #f5f9ff);
+    }
+
+    .ant-upload-btn {
+      padding: 20px 16px;
+    }
+
+    p.ant-upload-drag-icon {
+      margin-bottom: 10px;
+
+      .anticon {
+        font-size: 32px;
+        color: var(--rbd-text-color-secondary, #4b5563);
+      }
+    }
+
+    p.ant-upload-text {
+      margin: 0 0 4px;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--rbd-heading-color, #111827);
+    }
+
+    p.ant-upload-hint {
+      margin: 0;
+      font-size: 12.5px;
+      color: var(--rbd-label-color, #6b7280);
+    }
+  }
+
+  .rbd-upload-file-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: 100%;
+  }
+
+  .rbd-upload-file-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    width: 100%;
+    min-height: 44px;
+    padding: 8px 14px;
+    border-radius: var(--rbd-radius-md, 10px);
+    border: 1px solid var(--rbd-border-default, #e2e5ea);
+    background: var(--rbd-surface-1, #f9fafb);
+  }
+
+  .rbd-upload-file-name {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    flex: 1;
+    font-size: 13.5px;
+    font-weight: 500;
+    color: var(--rbd-heading-color, #111827);
+
+    span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  }
+
+  .rbd-upload-file-del {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border: 0;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--rbd-label-color, #6b7280);
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background var(--rbd-duration-fast, 140ms) var(--rbd-ease-out),
+      color var(--rbd-duration-fast, 140ms) var(--rbd-ease-out);
+
+    &:hover {
+      background: var(--rbd-error-bg, #fef2f2);
+      color: var(--rbd-error-text, #dc2626);
+    }
+  }
+
+  .rbd-upload-empty {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    min-height: 46px;
+    padding: 10px 16px;
+    border-radius: var(--rbd-radius-md, 10px);
+    border: 1px dashed var(--rbd-border-default, #e2e5ea);
+    background: var(--rbd-surface-1, #f9fafb);
+    font-size: 13px;
+    color: var(--rbd-label-color, #6b7280);
   }
 
   .ant-select-dropdown, .ant-dropdown-menu, .ant-popover-inner,
@@ -200,15 +687,29 @@ body {
     color: var(--rbd-primary-color);
   }
 
-  // Tables and pagination. Keep rc-table's inner scroll containers intact.
+  // Tables and pagination. Unified ResourceSurface contract:
+  // Fixed header (44px), fixed row heights (56px / 48px compact), steady min-height (320px) so 1-2 rows don't collapse, unified empty state (280px).
   .ant-table {
     overflow: hidden;
+    background: var(--rbd-surface-0);
     border: 1px solid var(--rbd-border-subtle);
     border-radius: var(--rbd-radius-lg);
+    font-size: var(--rbd-text-sm);
     font-variant-numeric: tabular-nums;
   }
 
-  .ant-table.ant-table-small.ant-table-bordered { border-right: 1px solid var(--rbd-border-subtle); }
+  .ant-table-content {
+    min-height: var(--rbd-table-body-min-h, 320px);
+    background: var(--rbd-surface-0);
+  }
+
+  .ant-table.ant-table-small .ant-table-content,
+  .ant-modal-body .ant-table-content,
+  .ant-drawer-body .ant-table-content {
+    min-height: 0;
+  }
+
+  .ant-table.ant-table-small.ant-table-bordered { border-right: 1px solid var(--rbd-border-default); }
   .ant-table-small.ant-table-bordered > .ant-table-content { border-right: 0; }
 
   .ant-table-bordered .ant-table-body > table,
@@ -218,32 +719,84 @@ body {
   }
 
   .ant-table .ant-table-thead > tr {
+    height: var(--rbd-table-head-h, 44px);
+
     > th, > td {
-      padding: 8px 10px;
-      color: var(--rbd-text-color-secondary);
-      background-color: var(--rbd-surface-1);
+      height: var(--rbd-table-head-h, 44px);
+      padding: 0 16px;
+      vertical-align: middle;
+      white-space: nowrap;
+      color: var(--rbd-label-color, #64748b);
+      background-color: var(--rbd-surface-1, #f8f9fb);
       border-bottom: 1px solid var(--rbd-border-subtle);
       border-right: 0;
-      font-size: var(--rbd-auxiliary-size);
+      font-size: var(--rbd-text-xs);
       font-weight: 600;
       letter-spacing: 0.01em;
     }
   }
 
   .ant-table .ant-table-tbody > tr {
+    height: var(--rbd-table-row-h, 56px);
+
     > td {
-      padding: 10px;
-      line-height: 1.55;
+      padding: 10px 16px;
+      vertical-align: middle;
+      color: var(--rbd-ink);
+      line-height: 1.45;
       border-bottom: 1px solid var(--rbd-border-subtle);
       border-right: 0;
       transition: background-color var(--rbd-duration-fast) var(--rbd-ease-out);
     }
 
     &:hover:not(.ant-table-expanded-row) > td, &.ant-table-row-hover:not(.ant-table-expanded-row) > td {
-      background-color: var(--rbd-surface-hover);
+      background-color: var(--rbd-surface-1);
     }
 
     &.ant-table-row-selected > td { background-color: var(--rbd-surface-active); }
+  }
+
+  .ant-table.ant-table-small .ant-table-tbody > tr {
+    height: var(--rbd-table-row-h-sm, 48px);
+
+    > td {
+      padding: 8px 14px;
+    }
+  }
+
+  /* 全站统一表格空状态高度（280px 居中；弹窗/抽屉内 200px） */
+  .ant-table-placeholder {
+    min-height: var(--rbd-table-empty-min-h, 280px);
+    padding: 40px 24px !important;
+    border-top: 0;
+    border-bottom: 0 !important;
+    background: var(--rbd-surface-0);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+
+    .ant-empty {
+      margin: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .ant-empty-description {
+      font-size: 13.5px;
+      color: var(--rbd-label-color, #7c8594);
+    }
+  }
+
+  .ant-table.ant-table-small .ant-table-placeholder,
+  .ant-modal-body .ant-table-placeholder,
+  .ant-drawer-body .ant-table-placeholder {
+    min-height: var(--rbd-table-empty-min-h-compact, 200px);
+    padding: 28px 20px !important;
   }
 
   .ant-pagination-item,
@@ -275,13 +828,66 @@ body {
   }
 
   .ant-modal-content, .ant-drawer-content {
-    border: 1px solid var(--rbd-border-subtle);
+    border: 0;
+    background: var(--rbd-surface-0);
     box-shadow: var(--rbd-shadow-lg);
   }
 
-  .ant-modal-content { border-radius: var(--rbd-radius-xl); }
+  .ant-modal-content {
+    border-radius: var(--rbd-radius-xl);
+    overflow: hidden;
+  }
   .ant-modal-header {
+    padding: 18px 24px;
     border-radius: var(--rbd-radius-xl) var(--rbd-radius-xl) 0 0;
+  }
+  .ant-modal-body {
+    padding: var(--rbd-modal-p-y, 20px) var(--rbd-modal-p-x, 24px);
+    font-size: var(--rbd-text-base);
+    line-height: 1.55;
+    color: var(--rbd-text-color);
+  }
+  .ant-modal-footer {
+    padding: 14px 24px;
+
+    .ant-btn + .ant-btn {
+      margin-left: 10px;
+    }
+  }
+
+  .ant-modal-confirm {
+    .ant-modal-body {
+      padding: 24px;
+    }
+
+    .ant-modal-confirm-title {
+      font-size: var(--rbd-text-md);
+      font-weight: 650;
+      letter-spacing: -0.015em;
+      color: var(--rbd-ink);
+      line-height: 1.4;
+    }
+
+    .ant-modal-confirm-content {
+      margin-top: 8px;
+      font-size: var(--rbd-text-base);
+      line-height: 1.55;
+      color: var(--rbd-text-color-secondary);
+    }
+
+    .ant-modal-confirm-btns {
+      margin-top: 22px;
+    }
+  }
+
+  .ant-drawer-header {
+    padding: 16px 24px;
+  }
+
+  .ant-drawer-body {
+    padding: var(--rbd-modal-p-y, 20px) var(--rbd-modal-p-x, 24px);
+    font-size: var(--rbd-text-base);
+    color: var(--rbd-text-color);
   }
 
   .ant-modal-header, .ant-modal-footer, .ant-drawer-header {
@@ -289,14 +895,50 @@ body {
   }
 
   .ant-modal-title, .ant-drawer-title {
-    font-size: var(--rbd-sub-title-size);
-    font-weight: 600;
+    font-size: var(--rbd-text-md);
+    font-weight: 650;
+    letter-spacing: -0.015em;
+    color: var(--rbd-ink);
+    line-height: 1.4;
   }
 
-  .ant-modal-close, .ant-drawer-close {
-    border-radius: var(--rbd-radius-md);
-    transition: background-color var(--rbd-duration-fast) var(--rbd-ease-out);
-    &:hover { background-color: var(--rbd-surface-hover); }
+  .ant-modal-close {
+    top: 12px;
+    right: 16px;
+    width: 32px;
+    height: 32px;
+    border-radius: var(--rbd-radius-sm);
+    color: var(--rbd-label-color);
+    transition: background-color var(--rbd-duration-fast) var(--rbd-ease-out),
+      color var(--rbd-duration-fast) var(--rbd-ease-out);
+
+    .ant-modal-close-x {
+      width: 32px;
+      height: 32px;
+      line-height: 32px;
+      font-size: 14px;
+    }
+
+    &:hover {
+      background-color: var(--rbd-surface-hover);
+      color: var(--rbd-ink);
+    }
+  }
+
+  .ant-drawer-close {
+    width: 32px;
+    height: 32px;
+    line-height: 32px;
+    margin: 12px 16px 0 0;
+    border-radius: var(--rbd-radius-sm);
+    color: var(--rbd-label-color);
+    transition: background-color var(--rbd-duration-fast) var(--rbd-ease-out),
+      color var(--rbd-duration-fast) var(--rbd-ease-out);
+
+    &:hover {
+      background-color: var(--rbd-surface-hover);
+      color: var(--rbd-ink);
+    }
   }
 
   .ant-modal {
@@ -328,16 +970,32 @@ body {
 
   .ant-popover-message-title { color: var(--rbd-heading-color); }
 
-  // Navigation and surfaces
-  .ant-tabs-bar { border-color: var(--rbd-border-subtle); }
-  .ant-tabs-nav .ant-tabs-tab { color: var(--rbd-text-color-secondary); }
+  // Navigation and surfaces (Design System 1.0 L1 Underline Tabs & 16px Floating Cards)
+  .ant-tabs-bar {
+    border-color: var(--rbd-border-subtle);
+    margin-bottom: var(--rbd-section-gap, 20px);
+  }
+  .ant-tabs-nav .ant-tabs-tab {
+    padding: 11px 4px;
+    margin: 0 24px 0 0;
+    color: var(--rbd-label-color);
+    font-size: var(--rbd-text-base);
+    font-weight: 500;
+    transition: color var(--rbd-duration-fast) var(--rbd-ease-out);
+  }
   .ant-tabs-nav .ant-tabs-tab-active,
-  .ant-tabs-nav .ant-tabs-tab:not(.ant-tabs-tab-disabled):hover { color: var(--rbd-primary-color); }
+  .ant-tabs-nav .ant-tabs-tab:not(.ant-tabs-tab-disabled):hover {
+    color: var(--rbd-ink);
+  }
+  .ant-tabs-nav .ant-tabs-tab-active {
+    font-weight: 600;
+  }
   .ant-tabs-nav .ant-tabs-tab-disabled { color: var(--rbd-label-color); }
 
   .ant-tabs-ink-bar {
-    background-color: var(--rbd-primary-color);
-    border-radius: var(--rbd-radius-xs);
+    height: 2px;
+    background-color: var(--rbd-ink);
+    border-radius: 2px 2px 0 0;
   }
   .ant-tabs .ant-tabs-ink-bar-animated {
     transition-duration: var(--rbd-duration-base);
@@ -349,10 +1007,10 @@ body {
       margin-right: 4px;
       background: var(--rbd-surface-1);
       border-color: var(--rbd-border-subtle);
-      border-radius: var(--rbd-radius-md);
+      border-radius: var(--rbd-radius-sm);
     }
     .ant-tabs-tab-active {
-      color: var(--rbd-primary-color);
+      color: var(--rbd-ink);
       background: var(--rbd-surface-0);
       border-color: var(--rbd-border-default);
       box-shadow: var(--rbd-shadow-xs);
@@ -360,25 +1018,110 @@ body {
   }
 
   .ant-card {
-    border: 1px solid var(--rbd-border-subtle);
-    border-radius: var(--rbd-radius-lg);
-    box-shadow: var(--rbd-shadow-xs);
-    > .ant-card-body { padding: 14px 16px; }
+    background: var(--rbd-surface-0);
+    border: 0;
+    border-radius: var(--rbd-radius-xl);
+    box-shadow: var(--rbd-shadow-surface);
+    > .ant-card-body { padding: var(--rbd-card-p-y, 20px) var(--rbd-card-p-x, 24px); }
+
+    .ant-table {
+      border-radius: var(--rbd-radius-md);
+    }
   }
 
   .ant-card-head {
-    min-height: 44px;
-    padding: 0 16px;
+    min-height: 52px;
+    padding: 0 var(--rbd-card-p-x, 24px);
     border-bottom-color: var(--rbd-border-subtle);
 
     .ant-card-head-title {
-      padding: 12px 0;
-      font-size: var(--rbd-content-size);
-      font-weight: 600;
-      color: var(--rbd-heading-color);
+      padding: 15px 0;
+      font-size: var(--rbd-text-md);
+      font-weight: 650;
+      letter-spacing: -0.01em;
+      color: var(--rbd-ink);
     }
 
-    .ant-card-extra { padding: 10px 0; }
+    .ant-card-extra { padding: 12px 0; }
+  }
+
+  // Unified Lists & Descriptions (16px Floating Island, 56px min row, #EEF0F3 dividers)
+  .ant-list-bordered {
+    border: 0;
+    border-radius: var(--rbd-radius-xl);
+    background: var(--rbd-surface-0);
+    box-shadow: var(--rbd-shadow-surface);
+    overflow: hidden;
+  }
+
+  .ant-list-split .ant-list-item {
+    border-bottom-color: var(--rbd-border-subtle);
+  }
+
+  .ant-list-item {
+    min-height: var(--rbd-table-row-h, 56px);
+    padding: 14px 20px;
+    transition: background-color var(--rbd-duration-fast) var(--rbd-ease-out);
+
+    &:hover {
+      background-color: var(--rbd-surface-1);
+    }
+  }
+
+  .ant-list-item-meta-title {
+    font-size: 14.5px;
+    font-weight: 600;
+    color: var(--rbd-ink);
+    margin-bottom: 3px;
+    line-height: 1.4;
+
+    > a {
+      color: var(--rbd-ink);
+      &:hover { color: var(--rbd-primary-color); }
+    }
+  }
+
+  .ant-list-item-meta-description {
+    font-size: 13px;
+    color: var(--rbd-label-color);
+    line-height: 1.5;
+  }
+
+  .ant-descriptions-title {
+    font-size: var(--rbd-text-md);
+    font-weight: 650;
+    color: var(--rbd-ink);
+    margin-bottom: 14px;
+  }
+
+  .ant-descriptions-bordered {
+    .ant-descriptions-view {
+      border-radius: var(--rbd-radius-md);
+      border-color: var(--rbd-border-subtle);
+      overflow: hidden;
+    }
+
+    .ant-descriptions-row {
+      border-bottom-color: var(--rbd-border-subtle);
+    }
+
+    .ant-descriptions-item-label {
+      background-color: var(--rbd-surface-1);
+      color: var(--rbd-label-color);
+      font-size: 13px;
+      font-weight: 500;
+      border-right-color: var(--rbd-border-subtle);
+    }
+
+    .ant-descriptions-item-content {
+      color: var(--rbd-ink);
+      font-size: var(--rbd-text-sm);
+      border-right-color: var(--rbd-border-subtle);
+    }
+  }
+
+  .ant-table-pagination.ant-pagination {
+    margin: 16px 0 0;
   }
 
   .ant-card-hoverable {
@@ -411,7 +1154,26 @@ body {
   .ant-tag-green, .ant-tag-lime, .ant-alert-success { .semantic-surface(success); }
   .ant-tag-orange, .ant-tag-yellow, .ant-tag-gold, .ant-alert-warning { .semantic-surface(warning); }
   .ant-tag-red, .ant-tag-volcano, .ant-alert-error { .semantic-surface(error); }
-  .ant-tag-blue, .ant-tag-geekblue, .ant-alert-info { .semantic-surface(info); }
+  .ant-alert {
+    border-radius: var(--rbd-radius-md);
+    font-size: var(--rbd-text-sm);
+    line-height: 1.5;
+  }
+
+  .ant-alert-info {
+    background-color: var(--rbd-surface-1);
+    border-color: var(--rbd-border-default);
+
+    .ant-alert-message {
+      color: var(--rbd-text-color-secondary);
+    }
+
+    .ant-alert-icon {
+      color: var(--rbd-primary-color);
+    }
+  }
+
+  .ant-tag-blue, .ant-tag-geekblue { .semantic-surface(info); }
   .ant-tag-cyan { .semantic-surface(running); }
   .ant-tag-purple { .semantic-surface(purple); }
   .ant-tag-magenta { .semantic-surface(magenta); }
@@ -478,10 +1240,62 @@ body {
     border-radius: var(--rbd-radius-lg);
     > .ant-collapse-item, .ant-collapse-content { border-color: var(--rbd-border-subtle); }
   }
-  .ant-empty-description, .ant-breadcrumb, .ant-breadcrumb-separator {
+  .ant-empty-description {
     color: var(--rbd-text-color-secondary);
   }
-  .ant-breadcrumb-link > a:hover { color: var(--rbd-primary-color); }
+
+  // Unified Desktop Breadcrumb Contract (13.5px / 30px hover pill / #CBD5E1 slash / #0F172A current)
+  .ant-breadcrumb {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: nowrap;
+    font-size: var(--rbd-text-sm);
+    color: var(--rbd-label-color);
+    line-height: 1.4;
+
+    > span {
+      display: inline-flex;
+      align-items: center;
+      min-width: 0;
+    }
+
+    > span:last-child {
+      color: var(--rbd-ink);
+      font-weight: 600;
+    }
+  }
+
+  .ant-breadcrumb-separator {
+    margin: 0 6px;
+    color: var(--rbd-border-strong);
+    user-select: none;
+  }
+
+  .ant-breadcrumb-link {
+    display: inline-flex;
+    align-items: center;
+    max-width: 200px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+
+    > a {
+      display: inline-flex;
+      align-items: center;
+      height: 30px;
+      padding: 0 8px;
+      border-radius: var(--rbd-radius-sm);
+      color: var(--rbd-label-color);
+      font-weight: 500;
+      transition: background var(--rbd-duration-fast) var(--rbd-ease-out),
+        color var(--rbd-duration-fast) var(--rbd-ease-out);
+
+      &:hover {
+        background: var(--rbd-surface-hover);
+        color: var(--rbd-ink);
+      }
+    }
+  }
 
   .ant-skeleton.ant-skeleton-active {
     .ant-skeleton-content .ant-skeleton-title,

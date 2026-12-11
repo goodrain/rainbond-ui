@@ -409,7 +409,7 @@ class ClusterComponentsInfo extends PureComponent {
           ref={(ref) => { this.logContainerRef = ref; }}
           className={styles.logContainer}
         >
-          {logLoading && <div style={{ color: '#1890ff' }}>{formatMessage({ id: 'enterpriseColony.ClusterComponents.loadingLog' })}</div>}
+          {logLoading && <div style={{ color: '#0071e3' }}>{formatMessage({ id: 'enterpriseColony.ClusterComponents.loadingLog' })}</div>}
           {!logStarted && !logLoading && containerLog.length === 0 && (
             <div style={{ color: '#666' }}>
               {formatMessage({ id: 'enterpriseColony.ClusterComponents.autoConnecting' })}

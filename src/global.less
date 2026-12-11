@@ -16,15 +16,15 @@
   --rbd-background-color: @rbd-background-color;
   --rbd-label-color-secondary: @rbd-label-color;
 
-  // 现代化布局壳层变量（Railway 风格 L 型纯白外壳 + 圆角内嵌画布）
-  --rbd-header-height: 48px;
-  --rbd-sidebar-width: 216px;
-  --rbd-rail-width: 52px;
-  --rbd-shell-bg: #ffffff;
-  --rbd-canvas-bg: #ffffff;
+  // 现代化布局壳层变量（与 design-tokens.less 严格保持单一数据源）
+  --rbd-header-height: 52px;
+  --rbd-sidebar-width: 260px;
+  --rbd-rail-width: 68px;
+  --rbd-shell-bg: #f7f8fa;
+  --rbd-canvas-bg: #f7f8fa;
   --rbd-surface-bg: #ffffff;
-  --rbd-hairline-border: #e9ecf0;
-  --rbd-canvas-radius: 12px;
+  --rbd-hairline-border: #eef0f3;
+  --rbd-canvas-radius: 16px;
 
   // 阴影
   --rbd-card-shadow: @rbd-card-shadow;
@@ -51,11 +51,35 @@
 }
 
 html,
-body,
-#root {
-  height  : 100%;
+body {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  background: var(--rbd-shell-bg, #f7f8fa);
   position: relative;
-  z-index : 2;
+  z-index: 2;
+}
+
+/* 桌面端硬性最小安全窗口锁定（960 × 640）：低于此宽高不再继续压缩变形，转为外层平滑滚动 */
+#root {
+  min-width: var(--rbd-viewport-min-w, 960px);
+  min-height: var(--rbd-viewport-min-h, 640px);
+  width: 100%;
+  height: 100%;
+  height: ~"max(100vh, var(--rbd-viewport-min-h, 640px))";
+  position: relative;
+  z-index: 2;
+}
+
+// 矮屏桌面窗口（高度 640px–760px）自动切入紧凑垂直密度，避免首屏被压扁
+@media screen and (max-height: 760px) {
+  :root {
+    --rbd-header-height: 48px;
+    --rbd-table-body-min-h: 240px;
+    --rbd-table-empty-min-h: 210px;
+    --rbd-table-empty-min-h-compact: 168px;
+  }
 }
 
 // 打开 AI 助手（push 布局）时预留滚动条 gutter，避免纵向滚动条
@@ -67,18 +91,20 @@ html.agent-panel-open {
 
 .ant-layout {
   min-height: 100%;
-  background: var(--rbd-shell-bg, #ffffff);
+  background: var(--rbd-shell-bg, #f7f8fa);
 }
 
 .rbd-inset-canvas {
   flex: 1;
   min-width: 0;
-  height: calc(100vh - var(--rbd-header-height, 48px));
-  background: var(--rbd-canvas-bg, #ffffff);
-  border-top: 1px solid var(--rbd-hairline-border, #e9ecf0);
+  min-height: 0;
+  height: ~"calc(max(100vh, var(--rbd-viewport-min-h, 640px)) - var(--rbd-header-height, 52px))";
+  background: var(--rbd-canvas-bg, #f7f8fa);
+  border-top: none;
   border-left: none;
   border-top-left-radius: 0;
   overflow: auto;
+  scrollbar-gutter: stable;
   position: relative;
 }
 
@@ -103,11 +129,23 @@ canvas {
 
 body {
   font-family: var(--rbd-font-sans);
+  font-size: var(--rbd-text-base);
+  color: var(--rbd-text-color);
   letter-spacing: -0.01em;
   line-height: 1.55;
   text-rendering         : optimizeLegibility;
   -webkit-font-smoothing : antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+h1, h2, h3, h4, h5, h6 {
+  font-family: var(--rbd-font-sans);
+  color: var(--rbd-heading-color);
+  letter-spacing: -0.015em;
+}
+
+code, pre, kbd, samp {
+  font-family: var(--rbd-font-mono);
 }
 
 .rbd-tabular-nums {
@@ -131,7 +169,7 @@ body {
 
 ::-webkit-scrollbar-track {
   border-radius: var(--rbd-radius-pill);
-  background: var(--rbd-border-subtle);
+  background: transparent;
 }
 
 ::-webkit-scrollbar-thumb {

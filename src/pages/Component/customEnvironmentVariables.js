@@ -597,7 +597,7 @@ export default class Index extends React.Component {
     return (
       <Fragment>
         <Row>
-          <Col span={15}>
+          <Col span={24}>
             <Alert
               showIcon
               message={<FormattedMessage id='componentOverview.body.tab.env.environmentVariable.message' />}
@@ -612,7 +612,7 @@ export default class Index extends React.Component {
             type="Inner"
             appAlias={this.props.appAlias}
           />
-          <Col span={16}>
+          <Col span={24}>
             <Alert
               showIcon
               message={
@@ -905,7 +905,7 @@ export default class Index extends React.Component {
         </div>
           <p style={{ fontWeight: 600 }}>{formatMessage({id:'componentOther.customEnvironmentVariables.name'})}</p>
           {this.state.errorList?.map((item, index) => {
-            return <p style={{ color: '#4d73b1', cursor: 'pointer' }} onClick={()=> this.onLinkComponent(item)} key={index}>{item.service_cname}</p>;
+            return <p style={{ color: '#0071e3', cursor: 'pointer' }} onClick={()=> this.onLinkComponent(item)} key={index}>{item.service_cname}</p>;
           })}
         </Modal>
       </Fragment>

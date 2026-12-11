@@ -1,79 +1,140 @@
 :root {
+  /* ── 1. 字体与可读字阶 (Rainbond Design System 1.0 · 最低 12px) ── */
   --rbd-font-sans: Inter, -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
   --rbd-font-mono: "JetBrains Mono", "SFMono-Regular", Menlo, Monaco, Consolas, monospace;
 
-  --rbd-ink: #18181b;
+  --rbd-text-xs: 12px;
+  --rbd-text-sm: 13.5px;
+  --rbd-text-base: 14px;
+  --rbd-text-md: 16px;
+  --rbd-text-lg: 18px;
+  --rbd-text-xl: 22px;
+  --rbd-text-2xl: 26px;
+
+  /* ── 2. 表面与画布层级 (Vercel × Linear × macOS 极净冷白中性体系) ── */
+  --rbd-ink: #171717;
+  --rbd-ink-hover: #2e2e2e;
+  --rbd-ink-btn-bg: linear-gradient(180deg, #262626 0%, #141414 100%);
+  --rbd-ink-btn-hover: linear-gradient(180deg, #333333 0%, #1f1f1f 100%);
+  --rbd-canvas-bg: #f7f8fa;
+  --rbd-shell-bg: #f7f8fa;
   --rbd-surface-0: #ffffff;
-  --rbd-surface-1: #fafbfc;
-  --rbd-surface-2: #f4f6f9;
-  --rbd-surface-hover: #f1f5f9;
-  --rbd-surface-active: rgba(21, 90, 239, 0.08);
+  --rbd-surface-1: #f9fafb;
+  --rbd-surface-2: #f1f3f5;
+  --rbd-surface-hover: #f1f3f5;
+  --rbd-surface-active: #eceef2;
 
-  --rbd-border-subtle: rgba(15, 23, 42, 0.06);
-  --rbd-border-default: rgba(15, 23, 42, 0.10);
-  --rbd-border-strong: rgba(15, 23, 42, 0.16);
+  /* ── 3. 边框与分隔线 (极轻通透 1px 细线) ───────────────────────── */
+  --rbd-border-subtle: #eef0f3;
+  --rbd-border-default: #e2e5ea;
+  --rbd-border-strong: #cbd2db;
 
-  --rbd-primary-color: @primary-color;
-  --rbd-heading-color: @heading-color;
-  --rbd-text-color-secondary: @text-color-secondary;
-  --rbd-label-color: @label-color;
-  --rbd-sub-title-size: @rbd-sub-title-size;
-  --rbd-content-size: @rbd-content-size;
-  --rbd-auxiliary-size: @rbd-auxiliary-size;
+  /* ── 3.2 克制系统交互蓝 (macOS #0071E3 · 仅作微交互与链接点睛) ───── */
+  --rbd-primary-color: #0071e3;
+  --rbd-brand-hover: #005ec2;
+  --rbd-brand-active: #004ea3;
+  --rbd-brand-soft: #eff6ff;
+  --rbd-brand-border: #cde3fe;
+  --rbd-heading-color: #111827;
+  --rbd-text-color: #374151;
+  --rbd-text-color-secondary: #4b5563;
+  --rbd-label-color: #6b7280;
+  --rbd-sub-title-size: 16px;
+  --rbd-content-size: 14px;
+  --rbd-auxiliary-size: 12px;
+
+  /* ── 3.5 统一组件尺寸与页面留白契约 ─────────────────────────────── */
+  --rbd-control-h-sm: 30px;
+  --rbd-control-h-md: 36px;
+  --rbd-control-h-lg: 40px;
+  --rbd-card-p-y: 20px;
+  --rbd-card-p-x: 24px;
+  --rbd-section-gap: 20px;
+  --rbd-modal-p-y: 20px;
+  --rbd-modal-p-x: 24px;
+
+  /* ── 3.6 桌面端多分辨率档位与最小安全窗口锁定（960 × 640） ───────── */
+  --rbd-viewport-min-w: 960px;
+  --rbd-viewport-min-h: 640px;
+  --rbd-breakpoint-xl: 1600px;
+  --rbd-breakpoint-lg: 1280px;
+  --rbd-breakpoint-md: 1180px;
+  --rbd-breakpoint-sm: 1024px;
+
+  /* ── 4. 间距标尺 (4px 基准网格) ────────────────────────────────── */
+  --rbd-space-1: 4px;
+  --rbd-space-2: 8px;
+  --rbd-space-3: 12px;
+  --rbd-space-4: 16px;
+  --rbd-space-5: 20px;
+  --rbd-space-6: 24px;
+  --rbd-space-8: 32px;
+
+  /* ── 4.5 表格与空状态尺寸契约（固定行高 + 稳定容器高度 + 统一空态） ─ */
+  --rbd-table-head-h: 44px;
+  --rbd-table-row-h: 56px;
+  --rbd-table-row-h-sm: 48px;
+  --rbd-table-row-h-double: 68px;
+  --rbd-table-body-min-h: 320px;
+  --rbd-table-empty-min-h: 280px;
+  --rbd-table-empty-min-h-compact: 200px;
 
   --rbd-badge-ring: 0 0 0 1px var(--rbd-border-subtle);
-  --rbd-brand-hover: #104ed3;
-  --rbd-palette-bg: rgba(255, 255, 255, 0.94);
-  --rbd-mask-bg: rgba(15, 23, 42, 0.32);
-  --rbd-tooltip-bg: #1e293b;
+  --rbd-palette-bg: rgba(255, 255, 255, 0.96);
+  --rbd-mask-bg: rgba(17, 24, 39, 0.28);
+  --rbd-tooltip-bg: #171717;
   --rbd-transparent: transparent;
-  --rbd-radius-xs: 2px;
 
-  --rbd-radius-sm: 6px;
-  --rbd-radius-md: 8px;
-  --rbd-radius-lg: 10px;
-  --rbd-radius-xl: 12px;
+  /* ── 5. 圆角映射纪律 (外大内小) ────────────────────────────────── */
+  --rbd-radius-xs: 6px;
+  --rbd-radius-sm: 8px;
+  --rbd-radius-md: 10px;
+  --rbd-radius-lg: 14px;
+  --rbd-radius-xl: 16px;
   --rbd-radius-pill: 999px;
 
-  --rbd-shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.05);
-  --rbd-shadow-sm: 0 2px 6px rgba(15, 23, 42, 0.08);
-  --rbd-shadow-md: 0 6px 16px rgba(15, 23, 42, 0.10);
-  --rbd-shadow-lg: 0 12px 32px rgba(15, 23, 42, 0.14);
-  --rbd-shadow-focus: 0 0 0 3px rgba(21, 90, 239, 0.14);
+  /* ── 6. 阴影与表面深度（Vercel / macOS 极细通透质感） ────────────── */
+  --rbd-shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.035);
+  --rbd-shadow-surface: 0 1px 2px rgba(0, 0, 0, 0.04), 0 0 0 1px rgba(0, 0, 0, 0.055);
+  --rbd-shadow-btn-primary: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 1px 2px rgba(0, 0, 0, 0.18);
+  --rbd-shadow-sm: 0 4px 12px rgba(0, 0, 0, 0.055);
+  --rbd-shadow-md: 0 10px 26px -6px rgba(0, 0, 0, 0.09), 0 0 0 1px rgba(0, 0, 0, 0.06);
+  --rbd-shadow-lg: 0 20px 48px -10px rgba(0, 0, 0, 0.15), 0 0 0 1px rgba(0, 0, 0, 0.06);
+  --rbd-shadow-focus: 0 0 0 3px rgba(0, 113, 227, 0.15);
 
   --rbd-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --rbd-duration-fast: 140ms;
   --rbd-duration-base: 200ms;
   --rbd-duration-slow: 260ms;
 
-  // Status Pill 与 Alert 共用的背景、边框和前景色
+  /* ── 7. 语义状态色 (清透鲜明、仅表达状态) ───────────────────────── */
   --rbd-success-bg: #f0fdf4;
   --rbd-success-border: #bbf7d0;
-  --rbd-success-text: #166534;
+  --rbd-success-text: #16a34a;
   --rbd-warning-bg: #fffbeb;
   --rbd-warning-border: #fde68a;
-  --rbd-warning-text: #92400e;
+  --rbd-warning-text: #d97706;
   --rbd-error-bg: #fef2f2;
   --rbd-error-border: #fecaca;
-  --rbd-error-text: #991b1b;
-  --rbd-info-bg: #eff6ff;
-  --rbd-info-border: #bfdbfe;
-  --rbd-info-text: #1e40af;
-  --rbd-running-bg: #f0fdfa;
-  --rbd-running-border: #99f6e4;
-  --rbd-running-text: #115e59;
-  --rbd-neutral-bg: #f1f5f9;
-  --rbd-neutral-border: #cbd5e1;
-  --rbd-neutral-text: #475569;
+  --rbd-error-text: #dc2626;
+  --rbd-info-bg: #f5f9ff;
+  --rbd-info-border: #dbeafe;
+  --rbd-info-text: #0071e3;
+  --rbd-running-bg: #f0fdf4;
+  --rbd-running-border: #bbf7d0;
+  --rbd-running-text: #16a34a;
+  --rbd-neutral-bg: #f3f4f6;
+  --rbd-neutral-border: #e5e7eb;
+  --rbd-neutral-text: #4b5563;
 
   --rbd-purple-bg: #f5f3ff;
   --rbd-purple-border: #ddd6fe;
-  --rbd-purple-text: #5b21b6;
+  --rbd-purple-text: #7c3aed;
   --rbd-magenta-bg: #fdf2f8;
   --rbd-magenta-border: #fbcfe8;
-  --rbd-magenta-text: #9d174d;
+  --rbd-magenta-text: #be185d;
 
-  --rbd-selection-bg: rgba(21, 90, 239, 0.18);
-  --rbd-scrollbar-thumb: rgba(15, 23, 42, 0.24);
-  --rbd-scrollbar-thumb-hover: rgba(15, 23, 42, 0.40);
+  --rbd-selection-bg: rgba(0, 113, 227, 0.14);
+  --rbd-scrollbar-thumb: rgba(0, 0, 0, 0.14);
+  --rbd-scrollbar-thumb-hover: rgba(0, 0, 0, 0.28);
 }

@@ -324,7 +324,7 @@ export default class PersonalView extends Component {
                       suffix={
                         <Icon
                           type="edit"
-                          style={{ cursor: 'pointer', color: '#1890ff' }}
+                          style={{ cursor: 'pointer', color: '#0071e3' }}
                           onClick={() => this.handleEditField('email')}
                         />
                       }
@@ -351,7 +351,7 @@ export default class PersonalView extends Component {
                       suffix={
                         <Icon
                           type="edit"
-                          style={{ cursor: 'pointer', color: '#1890ff' }}
+                          style={{ cursor: 'pointer', color: '#0071e3' }}
                           onClick={() => this.handleEditField('phone')}
                         />
                       }

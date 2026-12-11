@@ -7,30 +7,196 @@
   display: flex;
   align-items: center;
 }
-.infrastructureCard:hover{
+/* OpenShip 同款分组白卡体系（圆形图标卡头 + 上下结构标题说明 + 石墨黑开关与浅灰配置胶囊） */
+.settingGroupsStack {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  width: 100%;
+}
+
+.settingGroupCard {
+  background: var(--rbd-surface-0, #ffffff);
+  border-radius: 18px;
+  box-shadow: var(--rbd-shadow-surface, 0 1px 3px rgba(15, 23, 42, 0.04), 0 0 0 1px rgba(15, 23, 42, 0.055));
+  overflow: hidden;
+
+  :global {
+    .ant-switch {
+      min-width: 42px;
+      height: 24px;
+      line-height: 22px;
+      background-color: #d4d9e1;
+      border-color: transparent;
+
+      &::after {
+        width: 18px;
+        height: 18px;
+        top: 2px;
+      }
+    }
+
+    .ant-switch-checked {
+      background-color: var(--rbd-primary-color, #0071e3) !important;
+    }
+
+    .ant-switch-checked:focus {
+      box-shadow: var(--rbd-shadow-focus, 0 0 0 3px rgba(37, 87, 214, 0.16));
+    }
+  }
+}
+
+.settingGroupHeader {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 22px 28px;
+  border-bottom: 1px solid var(--rbd-border-subtle, #eef0f3);
+}
+
+.settingGroupIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--rbd-surface-2, #f1f3f5);
+  color: var(--rbd-ink, #0f172a);
+  font-size: 18px;
+  flex-shrink: 0;
+}
+
+.settingGroupHeading {
+  min-width: 0;
+  flex: 1;
+}
+
+.settingGroupTitle {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+  color: var(--rbd-ink, #0f172a);
+  line-height: 1.35;
+}
+
+.settingGroupDesc {
+  margin: 3px 0 0;
+  font-size: 13px;
+  color: var(--rbd-label-color, #7c8594);
+  line-height: 1.5;
+}
+
+.settingGroupBody {
+  display: flex;
+  flex-direction: column;
+}
+
+.settingRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 20px 28px;
+  border-bottom: 1px solid var(--rbd-border-subtle, #eef0f3);
+  transition: background 0.14s ease;
+
+  &:last-child {
+    border-bottom: 0;
+  }
+
+  &:hover {
+    background: var(--rbd-surface-1, #fafbfc);
+  }
+}
+
+.settingRowMeta {
+  min-width: 0;
+  flex: 1;
+}
+
+.settingRowTitle {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--rbd-ink, #0f172a);
+  line-height: 1.4;
+}
+
+.settingRowDesc {
+  margin-top: 4px;
+  font-size: 13.5px;
+  color: var(--rbd-label-color, #7c8594);
+  line-height: 1.55;
+  max-width: 620px;
+}
+
+.settingRowActions {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+.settingConfigBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 32px;
+  padding: 0 14px;
+  border-radius: 9px;
+  border: 1px solid var(--rbd-border-default, #dce0e6);
+  background: var(--rbd-surface-0, #ffffff);
+  color: var(--rbd-ink, #0f172a);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.14s ease, border-color 0.14s ease;
+
+  &:hover {
+    background: var(--rbd-surface-2, #f1f3f5);
+    border-color: var(--rbd-border-strong, #cbd5e1);
+  }
+
+  &:focus {
+    outline: none;
+  }
+}
+
+/* OpenShip 风格 16px 悬浮纯白配置块（兼容其余页面引用） */
+.infrastructureCard:hover {
   box-shadow: var(--rbd-shadow-sm);
 }
-.infrastructureCard{
-  transition: box-shadow var(--rbd-duration-fast) var(--rbd-ease-out);
-  border-radius: 12px;
-  overflow: hidden;
-  margin-bottom: 12px;
-  box-shadow: var(--rbd-shadow-xs);
-  border: 1px solid var(--rbd-border-default);
 
-  :global{
-    .ant-card-body{
-      padding: 16px;
+.infrastructureCard {
+  transition: box-shadow var(--rbd-duration-fast) var(--rbd-ease-out);
+  border-radius: var(--rbd-radius-xl, 16px);
+  background: var(--rbd-surface-0, #ffffff);
+  overflow: hidden;
+  margin-bottom: 16px;
+  box-shadow: var(--rbd-shadow-surface);
+  border: 0;
+
+  :global {
+    .ant-card-body {
+      padding: 24px 28px;
     }
-    .ant-col-3 span{
-      font-size: @rbd-content-size;
-      color: @rbd-content-color;
-      line-height: @rbd-content-line-height;
+
+    .ant-col-3 span,
+    .ant-col-4 span {
+      font-size: 15.5px;
+      font-weight: 650;
+      color: var(--rbd-ink, #0f172a);
+      line-height: 1.45;
     }
-    .ant-col-17 span{
-      font-size: @rbd-content-size;
-      color: @rbd-content-color-secondary;
-      line-height: @rbd-content-line-height;
+
+    .ant-col-17 span,
+    .ant-col-16 span {
+      font-size: 13.5px;
+      font-weight: 400;
+      color: var(--rbd-label-color, #7c8594);
+      line-height: 1.6;
     }
   }
 }
@@ -42,7 +208,7 @@
   }
 }
 
-// 右侧竖向滑块式设置导航布局
+// OpenShip 风格：主配置模块流 + 右侧悬浮圆角纯白导航卡
 .settingsSplitLayout {
   display: flex;
   align-items: flex-start;
@@ -55,51 +221,65 @@
   min-width: 0;
 }
 
+.settingsContentStage {
+  width: 100%;
+  min-height: 400px;
+}
+
 .settingsSliderRail {
   position: sticky;
-  top: 16px;
-  width: 196px;
+  top: 20px;
+  width: 216px;
   flex-shrink: 0;
-  padding: 6px 0 6px 12px;
-  border-left: 2px solid fade(@border-color-base, 75%);
+  padding: 12px;
+  border-left: 0;
+  border-radius: 18px;
+  background: var(--rbd-surface-0, #ffffff);
+  box-shadow: var(--rbd-shadow-surface);
+  user-select: none;
+}
+
+/* XL 宽屏桌面：主副栏更舒展 */
+@media screen and (min-width: 1600px) {
+  .settingsSplitLayout {
+    gap: 32px;
+  }
+
+  .settingsSliderRail {
+    width: 240px;
+    padding: 14px;
+  }
 }
 
 .settingsSliderIndicator {
-  position: absolute;
-  left: -2px;
-  top: 6px;
-  width: 2px;
-  height: 38px;
-  border-radius: 2px;
-  background: @primary-color;
-  transition: transform 0.22s cubic-bezier(0.4, 0, 0.2, 1);
-  pointer-events: none;
+  display: none;
 }
 
 .settingsSliderItem {
   display: flex;
   align-items: center;
+  gap: 12px;
   width: 100%;
-  height: 38px;
+  height: 42px;
   margin-bottom: 4px;
-  padding: 0 12px;
+  padding: 0 14px;
   border: none;
-  border-radius: 8px;
+  border-radius: 11px;
   background: transparent;
-  color: @text-color-secondary;
-  font-size: @rbd-content-size;
+  color: var(--rbd-text-color-secondary, #4b5563);
+  font-size: 14px;
   font-weight: 500;
   text-align: left;
   cursor: pointer;
-  transition: background 0.16s ease, color 0.16s ease;
+  transition: background 0.14s ease, color 0.14s ease;
 
   &:last-child {
     margin-bottom: 0;
   }
 
   &:hover {
-    background: rgba(15, 23, 42, 0.04);
-    color: @heading-color;
+    background: var(--rbd-surface-1, #f8f9fb);
+    color: var(--rbd-ink, #0f172a);
   }
 
   &:focus {
@@ -107,39 +287,80 @@
   }
 }
 
+.settingsSliderIcon {
+  font-size: 16px;
+  color: var(--rbd-label-color, #7c8594);
+  flex-shrink: 0;
+}
+
 .settingsSliderItemActive {
-  background: fade(@primary-color, 8%);
-  color: @primary-color;
+  background: var(--rbd-surface-active, #eceef2);
+  color: var(--rbd-ink, #171717);
   font-weight: 600;
 
+  .settingsSliderIcon {
+    color: var(--rbd-ink, #171717);
+  }
+
   &:hover {
-    background: fade(@primary-color, 10%);
-    color: @primary-color;
+    background: #e5e7eb;
+    color: var(--rbd-ink, #171717);
   }
 }
 
-@media (max-width: 960px) {
+@container page-shell (max-width: 920px) {
   .settingsSplitLayout {
     flex-direction: column-reverse;
+    gap: 16px;
   }
 
   .settingsSliderRail {
     position: static;
     width: 100%;
-    border-left: none;
-    border-bottom: 1px solid fade(@border-color-base, 75%);
-    padding: 0 0 10px;
+    padding: 8px;
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
   }
 
-  .settingsSliderIndicator {
-    display: none;
+  .settingsSliderItem {
+    width: auto;
+    height: 36px;
+    margin-bottom: 0;
+  }
+}
+
+@container page-shell (max-width: 620px) {
+  .settingRow {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 16px 20px;
+  }
+
+  .settingGroupHeader {
+    padding: 18px 20px;
+  }
+}
+
+@media (max-width: 1180px) {
+  .settingsSplitLayout {
+    flex-direction: column-reverse;
+    gap: 16px;
+  }
+
+  .settingsSliderRail {
+    position: static;
+    width: 100%;
+    padding: 8px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
   }
 
   .settingsSliderItem {
     width: auto;
+    height: 36px;
     margin-bottom: 0;
   }
 }
@@ -270,9 +491,10 @@
 }
 
 .adminContainer {
-  background: var(--rbd-surface-0);
-  border-radius: 12px;
-  box-shadow: var(--rbd-shadow-xs);
+  background: var(--rbd-surface-0, #ffffff);
+  border-radius: var(--rbd-radius-xl, 16px);
+  box-shadow: var(--rbd-shadow-surface);
+  padding: 24px 28px;
 }
 
 .adminHeader {

@@ -200,7 +200,7 @@ class ClusterComponents extends PureComponent {
               <div style={{ marginBottom: '20px' }}>
                 <Icon
                   type="arrow-left"
-                  style={{ fontSize: '20px', color: '#4d73b1' }}
+                  style={{ fontSize: '20px', color: '#0071e3' }}
                   onClick={() => {
                     this.handleComponentDetails(false);
                   }}
@@ -430,12 +430,12 @@ class ClusterComponents extends PureComponent {
                                       spec.containers[0].image}
                                   </div>
                                   <div>
-                                    <span style={{ color: '#4d73b1' }}>
+                                    <span style={{ color: '#0071e3' }}>
                                       {status && status.hostIP}
                                       {slash}
                                     </span>
 
-                                    <span style={{ color: '#4d73b1' }}>
+                                    <span style={{ color: '#0071e3' }}>
                                       {spec && spec.nodeName}
                                       {slash}
                                     </span>
