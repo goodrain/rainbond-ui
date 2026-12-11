@@ -14,94 +14,40 @@
   }
 }
 
-.settingsTabsRail {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  width: 54px;
-  height: 100%;
+/* Rainbond Design System 1.0 · 平台设置顶部分段导航栏（与下方滚动容器严格同宽 0px 偏差） */
+.settingsTabsBarWrap {
+  position: sticky;
+  top: 0;
+  z-index: 20;
   flex-shrink: 0;
-  padding: 14px 0 12px;
-  background: #ffffff;
-  border-right: 1px solid var(--rbd-hairline-border, #e9ecf0);
-  transition: width 0.2s cubic-bezier(0.4, 0, 0.2, 1), padding 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-  z-index: 25;
-  overflow: visible;
-
-  &:hover {
-    .edgeCollapseHandle {
-      opacity: 1;
-    }
-  }
-
-  &.expanded {
-    width: 176px;
-    padding: 14px 10px 12px;
-  }
+  width: 100%;
+  background: var(--rbd-canvas-bg, #f7f8fa);
+  padding: 10px ~"clamp(18px, 2.4vw, 32px)" 0;
+  box-sizing: border-box;
 }
 
-.edgeCollapseHandle {
-  position: absolute;
-  top: ~'calc(50vh - var(--rbd-header-height, 48px) - 1px)';
-  right: -10px;
-  transform: translateY(-50%);
-  z-index: 28;
-  display: inline-flex;
+.settingsTabsBar {
+  width: 100%;
+  max-width: 1316px;
+  margin: 0 auto;
+  display: flex;
   align-items: center;
-  justify-content: center;
-  width: 18px;
-  height: 38px;
-  padding: 0;
-  border: 1px solid fade(@border-color-base, 85%);
-  border-radius: 9px;
-  background: #ffffff;
-  color: @rbd-label-color;
-  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
-  cursor: pointer;
-  opacity: 0.78;
-  transition: opacity 0.16s ease, color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease, background 0.16s ease;
-
-  &:hover {
-    opacity: 1;
-    color: @primary-color;
-    border-color: fade(@primary-color, 45%);
-    background: #ffffff;
-    box-shadow: 0 3px 10px fade(@primary-color, 18%);
-  }
-
-  &:focus {
-    outline: none;
-  }
-}
-
-.edgeCollapseIcon {
-  transform: rotate(90deg);
-  transition: transform 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-.edgeCollapseIconExpand {
-  transform: rotate(-90deg);
+  border-bottom: 1px solid var(--rbd-border-subtle, #e6e9ef);
 }
 
 .tabList {
   display: flex;
-  flex-direction: column;
   align-items: center;
-  gap: 8px;
+  gap: 4px;
   width: 100%;
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  overflow-x: hidden;
+  overflow-x: auto;
+  overflow-y: hidden;
   scrollbar-width: none;
   -ms-overflow-style: none;
+  padding-bottom: 10px;
 
   &::-webkit-scrollbar {
     display: none;
-  }
-
-  .settingsTabsRail.expanded & {
-    align-items: stretch;
   }
 }
 
@@ -109,33 +55,29 @@
   position: relative;
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 40px;
-  padding: 0;
-  border: none;
-  border-radius: 9px;
+  gap: 7px;
+  height: 36px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 10px;
   background: transparent;
-  color: @text-color-secondary;
+  color: var(--rbd-text-color-secondary, #4b5563);
+  font-size: 13.5px;
+  font-weight: 500;
   cursor: pointer;
   flex-shrink: 0;
-  transition: color 0.16s ease, background 0.16s ease, width 0.2s ease, padding 0.2s ease;
-
-  .settingsTabsRail.expanded & {
-    width: 100%;
-    height: 38px;
-    justify-content: flex-start;
-    gap: 10px;
-    padding: 0 10px;
-  }
+  white-space: nowrap;
+  transition: background var(--rbd-duration-fast, 140ms) var(--rbd-ease-out),
+    color var(--rbd-duration-fast, 140ms) var(--rbd-ease-out),
+    box-shadow var(--rbd-duration-fast, 140ms) var(--rbd-ease-out);
 
   &:hover {
-    background: #f4f6f9;
-    color: @heading-color;
+    background: rgba(15, 23, 42, 0.045);
+    color: var(--rbd-ink, #0f172a);
 
     .tabIcon {
-      color: @heading-color;
-      .svgColorChange(@heading-color);
+      color: var(--rbd-ink, #0f172a);
+      .svgColorChange(#0f172a);
     }
   }
 
@@ -145,38 +87,19 @@
 }
 
 .tabItemActive {
-  background: fade(@primary-color, 8%);
-  color: @primary-color;
+  background: var(--rbd-surface-0, #ffffff);
+  color: var(--rbd-ink, #171717);
   font-weight: 600;
+  box-shadow: var(--rbd-shadow-surface, 0 1px 2px rgba(0, 0, 0, 0.04), 0 0 0 1px rgba(0, 0, 0, 0.055));
 
   .tabIcon {
-    color: @primary-color;
-    .svgColorChange(@primary-color);
-  }
-
-  &::before {
-    content: '';
-    position: absolute;
-    left: -7px;
-    top: 8px;
-    bottom: 8px;
-    width: 3px;
-    border-radius: 0 3px 3px 0;
-    background: @primary-color;
-  }
-
-  .settingsTabsRail.expanded &::before {
-    left: -10px;
+    color: var(--rbd-ink, #171717);
+    .svgColorChange(#171717);
   }
 
   &:hover {
-    background: fade(@primary-color, 11%);
-    color: @primary-color;
-
-    .tabIcon {
-      color: @primary-color;
-      .svgColorChange(@primary-color);
-    }
+    background: var(--rbd-surface-0, #ffffff);
+    color: var(--rbd-ink, #171717);
   }
 }
 
@@ -184,29 +107,47 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 20px;
-  height: 20px;
-  font-size: 18px;
-  color: @rbd-label-color;
+  width: 16px;
+  height: 16px;
+  font-size: 15px;
+  color: var(--rbd-label-color, #7c8594);
   flex-shrink: 0;
+  .svgColorChange(#7c8594);
 
   svg {
-    width: 19px;
-    height: 19px;
+    width: 15px;
+    height: 15px;
   }
 
   svg[data-rbd-icon] {
-    width: 20px;
-    height: 20px;
+    width: 16px;
+    height: 16px;
   }
 }
 
 .tabLabel {
-  flex: 1;
-  font-size: @rbd-content-size;
-  line-height: 20px;
-  text-align: left;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  font-size: 13.5px;
+  line-height: 1;
+}
+
+@media screen and (min-width: 1600px) {
+  .settingsTabsBarWrap {
+    padding: 10px 40px 0;
+  }
+
+  .settingsTabsBar {
+    max-width: 1360px;
+  }
+}
+
+@media screen and (max-width: 1279px) {
+  .settingsTabsBarWrap {
+    padding: 10px 24px 0;
+  }
+}
+
+@media screen and (max-width: 1023px) {
+  .settingsTabsBarWrap {
+    padding: 8px 18px 0;
+  }
 }

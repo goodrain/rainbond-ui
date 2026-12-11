@@ -126,11 +126,6 @@ class EnterpriseLayout extends PureComponent {
     this.unmounted = false;
     this.mounted = true;
     this.unsubscribePluginChanges = subscribeEnterprisePluginsChanged(this.handleEnterprisePluginsChanged);
-    // 使用 localStorage 中保存的折叠状态
-    const savedCollapsed = window.localStorage.getItem('collapsed');
-    if (savedCollapsed !== null) {
-      this.handleMenuCollapse(savedCollapsed === 'true');
-    }
     this.getEnterpriseList();
     this.handleLoadEnterpriseClusters();
     if (window.location.href.includes('/shell')) {
@@ -539,10 +534,12 @@ class EnterpriseLayout extends PureComponent {
         <Layout
           style={{
             flexDirection: 'row',
-            height: '100vh',
+            height: '100%',
+            minHeight: 'var(--rbd-viewport-min-h, 640px)',
             width: '100%',
+            minWidth: 'var(--rbd-viewport-min-w, 960px)',
             overflow: 'hidden',
-            background: 'var(--rbd-shell-bg, #ffffff)'
+            background: 'var(--rbd-shell-bg, #f7f8fa)'
           }}
         >
           <GlobalRouter
@@ -573,9 +570,9 @@ class EnterpriseLayout extends PureComponent {
               flex: 1,
               minWidth: 0,
               minHeight: 0,
-              height: '100vh',
+              height: '100%',
               overflow: 'hidden',
-              background: 'var(--rbd-shell-bg, #ffffff)'
+              background: 'var(--rbd-shell-bg, #f7f8fa)'
             }}
           >
             <GlobalHeader
@@ -604,27 +601,29 @@ class EnterpriseLayout extends PureComponent {
                 className={`rbd-inset-canvas ${styles.bgc}`}
                 style={{
                   display: 'flex',
-                  flexDirection: 'row',
-                  overflow: 'hidden'
+                  flexDirection: 'column',
+                  overflow: 'hidden',
+                  scrollbarGutter: 'auto'
                 }}
               >
-                <SettingsSubTabs
-                  items={settingsSubTabs}
-                  pathname={pathname}
-                  onNavigate={targetPath => this.props.dispatch(routerRedux.push(targetPath))}
-                />
                 <div
                   style={{
                     flex: 1,
                     minWidth: 0,
-                    height: '100%',
-                    overflow: 'auto'
+                    minHeight: 0,
+                    overflow: 'auto',
+                    scrollbarGutter: 'stable'
                   }}
                 >
+                  <SettingsSubTabs
+                    items={settingsSubTabs}
+                    pathname={pathname}
+                    onNavigate={targetPath => this.props.dispatch(routerRedux.push(targetPath))}
+                  />
                   <div
                     key={showTransition ? '' : this.props.location.pathname}
                     className="rbd-page-fade-in"
-                    style={{ minHeight: '100%' }}
+                    style={{ minHeight: 'calc(100% - 58px)' }}
                   >
                     <Authorized
                       logined

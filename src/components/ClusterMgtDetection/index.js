@@ -31,8 +31,8 @@ class Index extends Component {
         switch (status) {
             case 'Pending':
                 return (
-                    <div style={{ color: '#1890ff' }}>
-                        <Badge color="#1890ff" />
+                    <div style={{ color: '#0071e3' }}>
+                        <Badge color="#0071e3" />
                         Pending
                     </div>
                 );

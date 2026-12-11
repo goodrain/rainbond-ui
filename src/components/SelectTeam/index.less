@@ -6,13 +6,13 @@
     align-items: center;
     gap: 10px;
     width: 100%;
-    padding: 6px 8px;
-    border-radius: 10px;
+    padding: 4px 6px;
+    border-radius: 9px;
     cursor: pointer;
     transition: background 0.16s ease;
 
     &:hover {
-        background: rgba(15, 23, 42, 0.045);
+        background: rgba(15, 23, 42, 0.04);
     }
 }
 
@@ -21,18 +21,19 @@
 }
 
 .sidebarAvatar {
-    width: 36px;
-    height: 36px;
-    border-radius: 50%;
+    width: 34px;
+    height: 34px;
+    border-radius: 9px;
     overflow: hidden;
     flex-shrink: 0;
     display: flex;
     align-items: center;
     justify-content: center;
-    background: @primary-color;
+    background: var(--rbd-ink, #171717);
+    border: 1px solid rgba(0, 0, 0, 0.08);
     color: #ffffff;
-    font-size: 16px;
-    font-weight: 600;
+    font-size: 14px;
+    font-weight: 650;
     letter-spacing: 0;
 }
 

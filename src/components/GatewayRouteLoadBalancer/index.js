@@ -1034,7 +1034,7 @@ export default class GatewayRouteLoadBalancer extends Component {
                                             >
                                                 {formatMessage({ id: 'componentOverview.body.LoadBalancer.add_port_config' })}
                                                 {hasSelectedService && availablePorts.length > 0 && portList.length > 0 && (
-                                                    <span style={{ marginLeft: 8, color: '#1890ff' }}>
+                                                    <span style={{ marginLeft: 8, color: '#0071e3' }}>
                                                         (还可添加 {availablePorts.length} 个)
                                                     </span>
                                                 )}

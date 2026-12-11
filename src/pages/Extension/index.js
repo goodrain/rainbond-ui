@@ -164,7 +164,6 @@ export default class index extends PureComponent {
             <PageHeaderLayout
                 title={formatMessage({id: 'extensionEnterprise.title'})}
                 content={formatMessage({id: 'extensionEnterprise.desc'})}
-                titleSvg={pageheaderSvg.getPageHeaderSvg('extension',18)}
                 isContent={true} 
             >
                 <Alert

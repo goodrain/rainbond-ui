@@ -12,6 +12,7 @@ import userUtil from '../../utils/user';
 import pageheaderSvg from '@/utils/pageHeaderSvg';
 import { FormattedMessage } from 'umi';
 import { formatMessage } from '@/utils/intl';
+import styles from './index.less';
 
 const { Search } = Input;
 
@@ -354,7 +355,6 @@ export default class EnterpriseUsers extends PureComponent {
       <PageHeaderLayout
         title={<FormattedMessage id='enterpriseUser.PageHeaderLayout.title' />}
         content={<FormattedMessage id='enterpriseUser.PageHeaderLayout.content' />}
-        titleSvg={pageheaderSvg.getPageHeaderSvg('users', 18)}
       >
         {delVisible && (
           <ConfirmModal
@@ -384,14 +384,14 @@ export default class EnterpriseUsers extends PureComponent {
             }}
           />
         )}
-        <div>
+        <div className={styles.cardBody}>
           {/* 搜索栏和按钮 */}
-          <div style={{ display: 'flex', alignItems: 'center', marginBottom: 16 }}>
+          <div className={styles.cardHeader}>
             <Search
               placeholder={formatMessage({ id: 'placeholder.searchUser.user' })}
               onSearch={this.handleSearch}
               onChange={e => this.handelChange(e.target.value)}
-              style={{ width: 300, marginRight: 16 }}
+              style={{ width: 280 }}
             />
             <div style={{ flex: 1, textAlign: 'right' }}>
               {adminer && (

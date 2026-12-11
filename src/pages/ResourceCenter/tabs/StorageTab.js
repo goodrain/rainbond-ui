@@ -8,7 +8,7 @@ import styles from '../index.less';
 import { getTablePagination, getTableScroll } from '../helpers';
 import { formatBrowserLocalTime } from '../utils';
 
-const STORAGE_TABLE_SCROLL_X = 1300;
+const STORAGE_TABLE_SCROLL_X = 960;
 
 class StorageTab extends PureComponent {
   render() {

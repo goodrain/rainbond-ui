@@ -9,8 +9,8 @@ import { formatBrowserLocalTime } from '../utils';
 
 const { TabPane } = Tabs;
 
-const SERVICE_TABLE_SCROLL_X = 1250;
-const INGRESS_TABLE_SCROLL_X = 1120;
+const SERVICE_TABLE_SCROLL_X = 960;
+const INGRESS_TABLE_SCROLL_X = 940;
 
 const isIngressResource = record => ((record && record.kind) || '').toLowerCase() === 'ingress';
 

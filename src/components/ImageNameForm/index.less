@@ -1,47 +1,7 @@
 .yaml_container {
   :global {
-
-    // 统一表单标签样式
-    .ant-form-item-label>label {
-      font-size: 14px !important;
-      color: rgba(0, 0, 0, 0.85) !important;
-      font-weight: 600 !important;
-    }
-
-    .ant-upload {
-      width: 200px;
-    }
-
-    .ant-form-item-children {
-      display: flex;
-    }
-
     .ant-upload-list-item-info {
       margin-right: 12px;
-    }
-  }
-
-  .update {
-    width: 300px;
-    display: flex;
-    max-height: 200px;
-    overflow: hidden;
-    padding: 16px 24px;
-    border: 1px solid #e3e3e3;
-    position: relative;
-
-    .delete {
-      position: absolute;
-      top: -5%;
-      right: 2%;
-    }
-
-    .fileName {
-      width: 250px;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      line-height: 24px;
     }
   }
 }
@@ -56,71 +16,72 @@
 }
 
 .advanced-settings {
-  margin: 36px auto 0 auto;
-  background: #f8fafc;
-  border: 1.5px dashed #e5eaf3;
-  border-radius: 12px;
+  margin: 16px 0 0;
+  background: var(--rbd-surface-1, #f9fafb);
+  border: 1px solid var(--rbd-border-subtle, #eef0f3);
+  border-radius: var(--rbd-radius-lg, 14px);
   box-shadow: none;
-  padding: 36px 36px 20px 36px;
+  padding: 18px 20px;
   position: relative;
-  max-width: 900px;
-  min-width: 420px;
 
   .ant-form-item {
-    margin-bottom: 30px;
+    margin-bottom: 18px;
+
+    &:last-child {
+      margin-bottom: 0;
+    }
 
     label {
-      font-size: 20px;
+      font-size: var(--rbd-text-sm, 13.5px);
       font-weight: 600;
       text-align: left;
-      min-width: 110px;
-      color: #222;
+      color: var(--rbd-heading-color, #111827);
       display: inline-block;
     }
   }
 
   .ant-input {
-    background: #fff;
-    border-radius: 8px;
-    font-size: 18px;
-    height: 60px;
-    border: 1.5px solid #e5eaf3;
-    transition: border 0.2s, box-shadow 0.2s;
+    background: var(--rbd-surface-0, #ffffff);
+    border-radius: var(--rbd-radius-sm, 8px);
+    font-size: var(--rbd-text-sm, 13.5px);
+    height: var(--rbd-control-h-md, 36px);
+    border: 1px solid var(--rbd-border-default, #e2e5ea);
+    transition: border-color var(--rbd-duration-fast, 140ms) var(--rbd-ease-out),
+      box-shadow var(--rbd-duration-fast, 140ms) var(--rbd-ease-out);
 
     &:focus {
-      border-color: #1890ff;
-      box-shadow: 0 2px 8px #e6f7ff;
+      border-color: var(--rbd-primary-color, #0071e3);
+      box-shadow: var(--rbd-shadow-focus);
     }
   }
 }
 
 .advanced-divider {
   border: none;
-  border-top: 1.5px solid #e5eaf3;
-  margin: 18px 0 18px 0;
+  border-top: 1px solid var(--rbd-border-subtle, #eef0f3);
+  margin: 14px 0;
 }
 
 .advanced-btn {
   display: flex;
   justify-content: flex-start;
-  margin-top: 20px;
+  margin-top: 8px;
   margin-bottom: 0;
   margin-left: 0;
 
   .ant-btn {
-    border-radius: 16px;
-    padding: 0 28px;
+    border-radius: var(--rbd-radius-sm, 8px);
+    padding: 0 12px;
     font-weight: 500;
-    background: #f4f8ff;
-    color: #1890ff;
-    border: 1px solid #e6e6e6;
-    transition: all 0.2s;
+    background: transparent;
+    color: var(--rbd-primary-color, #0071e3);
+    border: 0;
+    box-shadow: none;
+    transition: color var(--rbd-duration-fast, 140ms) var(--rbd-ease-out);
 
     &:hover {
-      background: #e6f7ff;
-      color: #40a9ff;
-      border-color: #91d5ff;
-      box-shadow: 0 2px 8px #e6f7ff;
+      background: var(--rbd-surface-hover, #f1f3f5);
+      color: var(--rbd-brand-hover, #005ec2);
     }
   }
 }
@@ -157,8 +118,8 @@
 
   .active {
     .publicItemName {
-      color: #1890ff;
-      border: 1px solid #1890ff;
+      color: var(--rbd-primary-color, #0071e3);
+      border: 1px solid var(--rbd-primary-color, #0071e3);
     }
   }
 }

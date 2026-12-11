@@ -368,70 +368,87 @@ export default class Index extends PureComponent {
     return (
       <Fragment>
         <Form onSubmit={this.handleSubmit} layout="vertical" hideRequiredMark>
-          <Form.Item
-            label={formatMessage({ id: 'popover.newApp.appName' })}
-            {...formItemLayout}
-          >
-            {getFieldDecorator('group_name', {
-              initialValue: this.props.form.getFieldValue('service_cname') || '',
-              rules: getGroupNameRules()
-            })(<Input placeholder={formatMessage({ id: 'popover.newApp.appName.placeholder' })} />)}
-          </Form.Item>
-          <Form.Item {...formItemLayout} label={formatMessage({ id: 'popover.newApp.appEngName' })}>
-            {getFieldDecorator('k8s_app', {
-              initialValue: this.generateEnglishName(this.props.form.getFieldValue('group_name') || ''),
-              rules: getK8sAppNameRules()
-            })(<Input placeholder={formatMessage({ id: 'popover.newApp.appEngName.placeholder' })} />)}
-          </Form.Item>
-          <Form.Item {...is_language} label={formatMessage({ id: 'Vm.createVm.from' })}>
-            {getFieldDecorator('imagefrom', {
-              initialValue: 'cmd',
-              rules: getImageSourceRules()
-            })(
-              <Radio.Group onChange={this.handleChangeHelm}>
-                <Radio value='cmd'>{formatMessage({ id: 'teamAdd.create.image.docker_cmd' })}</Radio>
-                <Radio value='upload'>{formatMessage({ id: 'teamAdd.create.image.upload' })}</Radio>
-              </Radio.Group>
-            )}
-          </Form.Item>
-          {/* 已对接商店地址 */}
-          {radioKey === 'cmd' &&
-            <Form.Item {...is_language} label={formatMessage({ id: 'teamAdd.create.image.docker_cmd' })}>
-              {getFieldDecorator('helm_cmd', {
-                initialValue: data.docker_cmd || '',
-                rules: getHelmCmdRules()
+          <div className="rbd-form-section">
+            <div className="rbd-form-section-head">
+              <div className="rbd-form-section-title-group">
+                <h3 className="rbd-form-section-title">基本信息</h3>
+                <p className="rbd-form-section-desc">设置应用显示名称及集群英文标识</p>
+              </div>
+            </div>
+            <div className="rbd-form-grid-2">
+              <Form.Item
+                label={formatMessage({ id: 'popover.newApp.appName' })}
+                {...formItemLayout}
+              >
+                {getFieldDecorator('group_name', {
+                  initialValue: this.props.form.getFieldValue('service_cname') || '',
+                  rules: getGroupNameRules()
+                })(<Input placeholder={formatMessage({ id: 'popover.newApp.appName.placeholder' })} />)}
+              </Form.Item>
+              <Form.Item {...formItemLayout} label={formatMessage({ id: 'popover.newApp.appEngName' })}>
+                {getFieldDecorator('k8s_app', {
+                  initialValue: this.generateEnglishName(this.props.form.getFieldValue('group_name') || ''),
+                  rules: getK8sAppNameRules()
+                })(<Input placeholder={formatMessage({ id: 'popover.newApp.appEngName.placeholder' })} />)}
+              </Form.Item>
+            </div>
+          </div>
+
+          <div className="rbd-form-section">
+            <div className="rbd-form-section-head">
+              <div className="rbd-form-section-title-group">
+                <h3 className="rbd-form-section-title">Helm Chart 来源</h3>
+                <p className="rbd-form-section-desc">通过 Helm 安装命令或上传本地 Chart 包部署应用</p>
+              </div>
+            </div>
+            <Form.Item {...is_language} label={formatMessage({ id: 'Vm.createVm.from' })}>
+              {getFieldDecorator('imagefrom', {
+                initialValue: 'cmd',
+                rules: getImageSourceRules()
               })(
-                <TextArea style={{ minHeight: '200px' }} placeholder={formatMessage({ id: 'placeholder.helm_cmd' })} />
+                <Radio.Group onChange={this.handleChangeHelm}>
+                  <Radio.Button value='cmd'>{formatMessage({ id: 'teamAdd.create.image.docker_cmd' })}</Radio.Button>
+                  <Radio.Button value='upload'>{formatMessage({ id: 'teamAdd.create.image.upload' })}</Radio.Button>
+                </Radio.Group>
               )}
-              <Popover
-                content={
-                  <>
-                    <Table rowKey={(record, index) => index} dataSource={HelmwaRehouseList} columns={columns} pagination={false} />
-                    <Button type="link" onClick={this.showStoreMoudle}>{formatMessage({ id: 'teamAdd.create.helm.Add' })}</Button>
-                  </>
-                }
-                title={formatMessage({ id: 'teamAdd.create.helm.list' })}
-                placement="bottomRight"
-                trigger="click"
-                visible={this.state.clicked}
-                onVisibleChange={() => this.handleClickChange(true)}
-              >
-                <p className={styles.storeList}>{formatMessage({ id: 'teamAdd.create.helm.store' })}</p>
-              </Popover>
             </Form.Item>
-          }
-          {radioKey === 'upload' &&
-            <>
-            <Form.Item
-                {...is_language}
-                label={formatMessage({ id: 'Vm.createVm.imgUpload' })}
-                extra={formatMessage({ id: 'teamAdd.create.image.extra_helm_chart' })}
-              >
-                {getFieldDecorator('packageTarFile', {
-                  rules: [
-                  ]
+            {/* 已对接商店地址 */}
+            {radioKey === 'cmd' &&
+              <Form.Item {...is_language} label={formatMessage({ id: 'teamAdd.create.image.docker_cmd' })}>
+                {getFieldDecorator('helm_cmd', {
+                  initialValue: data.docker_cmd || '',
+                  rules: getHelmCmdRules()
                 })(
-                  <>
+                  <TextArea style={{ minHeight: '140px' }} placeholder={formatMessage({ id: 'placeholder.helm_cmd' })} />
+                )}
+                <Popover
+                  content={
+                    <>
+                      <Table rowKey={(record, index) => index} dataSource={HelmwaRehouseList} columns={columns} pagination={false} />
+                      <Button type="link" onClick={this.showStoreMoudle}>{formatMessage({ id: 'teamAdd.create.helm.Add' })}</Button>
+                    </>
+                  }
+                  title={formatMessage({ id: 'teamAdd.create.helm.list' })}
+                  placement="bottomRight"
+                  trigger="click"
+                  visible={this.state.clicked}
+                  onVisibleChange={() => this.handleClickChange(true)}
+                >
+                  <p className={styles.storeList}>{formatMessage({ id: 'teamAdd.create.helm.store' })}</p>
+                </Popover>
+              </Form.Item>
+            }
+            {radioKey === 'upload' &&
+              <>
+                <Form.Item
+                  {...is_language}
+                  label={formatMessage({ id: 'Vm.createVm.imgUpload' })}
+                  extra={formatMessage({ id: 'teamAdd.create.image.extra_helm_chart' })}
+                >
+                  {getFieldDecorator('packageTarFile', {
+                    rules: [
+                    ]
+                  })(
                     <Upload
                       fileList={fileList}
                       name="packageTarFile"
@@ -441,68 +458,56 @@ export default class Index extends PureComponent {
                       headers={myheaders}
                       multiple={true}
                     >
-
                       <Button>
                         <Icon type="upload" />
                         {formatMessage({ id: 'teamAdd.create.image.upload_helm_chart' })}
                       </Button>
                     </Upload>
-                  </>
-                )}
-              </Form.Item>
-              <Form.Item
-                labelCol={language ? { span: 5 } : { span: 5 }}
-                wrapperCol={language ? { span: 19 } : { span: 19 }}
-                label={formatMessage({ id: 'teamAdd.create.fileList' })}
-              >
-                <div
-                  style={{
-                    display: 'flex'
-                  }}
+                  )}
+                </Form.Item>
+                <Form.Item
+                  {...is_language}
+                  label={formatMessage({ id: 'teamAdd.create.fileList' })}
                 >
-                  <div>
-                    {existFileList.length > 0 ?
-                      (existFileList.map((item) => {
-                        return (
-                          <div className={styles.file}>
-                            <Icon style={{ marginRight: '6px' }} type="inbox" />
-                            <span className={styles.fileName}>
-                              {item}
-                            </span>
+                  {existFileList.length > 0 ? (
+                    <div className="rbd-upload-file-list">
+                      {existFileList.map((item, idx) => (
+                        <div key={`${item}-${idx}`} className="rbd-upload-file-row">
+                          <div className="rbd-upload-file-name">
+                            <Icon type="file-zip" />
+                            <span title={item}>{item}</span>
                           </div>
-                        )
-                      })) : (
-                        <div className={styles.empty}>
-                          {formatMessage({ id: 'teamAdd.create.null_data' })}
+                          {idx === 0 && (
+                            <button
+                              type="button"
+                              className="rbd-upload-file-del"
+                              onClick={this.handleJarWarUploadDelete}
+                              aria-label="delete"
+                            >
+                              <Icon type="delete" />
+                            </button>
+                          )}
                         </div>
-                      )}
-                  </div>
-                  {existFileList.length > 0 &&
-                    <div
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        background: '#ff7b7b',
-                        padding: '0px 12px',
-                        justifyContent: 'center',
-                      }}
-                    >
-                      <Icon onClick={this.handleJarWarUploadDelete} style={{ color: '#fff', cursor: 'pointer' }} type="delete" />
+                      ))}
                     </div>
-                  }
-                </div>
-              </Form.Item>
-            </>
-          }
-          {errorShow &&
-            <Alert
-              message={formatMessage({ id: 'teamOther.HelmCmdForm.msg' })}
-              description={description}
-              type="error"
-              closable
-              style={{ width: 350, margin: 'auto', marginBottom: 20 }}
-            />
-          }
+                  ) : (
+                    <div className="rbd-upload-empty">
+                      {formatMessage({ id: 'teamAdd.create.null_data' })}
+                    </div>
+                  )}
+                </Form.Item>
+              </>
+            }
+            {errorShow &&
+              <Alert
+                message={formatMessage({ id: 'teamOther.HelmCmdForm.msg' })}
+                description={description}
+                type="error"
+                closable
+                style={{ width: '100%', marginBottom: 16 }}
+              />
+            }
+          </div>
           {showSubmitBtn ? (
             <Form.Item
               wrapperCol={{

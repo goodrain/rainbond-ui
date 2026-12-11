@@ -54,7 +54,7 @@
         cursor: pointer;
         transition: color 0.3s;
         font-size: 14px;
-        font-family: PingFangSC-Medium;
+        font-family: var(--rbd-font-sans);
         letter-spacing: 0;
         margin-bottom: 6px;
         display: flex;
@@ -72,7 +72,7 @@
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
-        font-family: PingFangSC-Regular;
+        font-family: var(--rbd-font-sans);
         font-size: 12px;
         color: #999999;
         letter-spacing: 0;
@@ -80,7 +80,7 @@
     }
     .btnBox{
         font-size: 14px;
-        color: #4d73b1;
+        color: var(--rbd-primary-color, #0071e3);
         display: flex;
         justify-content: flex-end;
         align-items: center;
@@ -115,7 +115,7 @@
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
-        font-family: PingFangSC-Regular;
+        font-family: var(--rbd-font-sans);
         display: flex;
         align-items: center;
     }
@@ -129,7 +129,7 @@
         justify-content: center;
         align-items: center;
         font-size: 14px;
-        color: #4d73b1;
+        color: var(--rbd-primary-color, #0071e3);
         cursor: pointer;
     }
 }
@@ -165,7 +165,7 @@
   
       .ant-tabs-tab-active {
         height: 41px !important;
-        border: 0px solid #4d73b1 !important;
+        border: 0px solid var(--rbd-primary-color, #0071e3) !important;
         border-bottom: 0px solid #fff !important;
         background-color: #fff !important;
       }

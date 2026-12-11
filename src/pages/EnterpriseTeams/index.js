@@ -652,7 +652,7 @@ export default class EnterpriseTeams extends PureComponent {
     const title = <FormattedMessage id='enterpriseTeamManagement.PageHeaderLayout.title.admin' />;
     const content = <FormattedMessage id='enterpriseTeamManagement.PageHeaderLayout.context' />;
     return (
-      <PageHeaderLayout title={title} content={content} titleSvg={pageheaderSvg.getPageHeaderSvg('teams', 20)}>
+      <PageHeaderLayout title={title} content={content}>
         {showCloseAllComponent && (
           <ConfirmModal
             onOk={this.handleCloseAllComponentInTeam}

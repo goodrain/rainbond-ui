@@ -1,0 +1,25 @@
+{
+  "name": "rainbond-workbench-preview",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "node scripts/run-limited.mjs dev",
+    "build": "node scripts/run-limited.mjs build",
+    "preview": "node scripts/run-limited.mjs preview",
+    "test": "node --test src/lib.test.mjs"
+  },
+  "dependencies": {
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "lucide-react": "1.89.0",
+    "@fontsource-variable/inter": "^5.2.8",
+    "@fontsource-variable/jetbrains-mono": "^5.2.8"
+  },
+  "devDependencies": {
+    "vite": "8.4.2",
+    "@vitejs/plugin-react": "6.3.1",
+    "tailwindcss": "4.3.5",
+    "@tailwindcss/vite": "4.3.5"
+  }
+}

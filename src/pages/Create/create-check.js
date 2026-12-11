@@ -1565,7 +1565,7 @@ export default class CreateCheck extends React.Component {
                   marginLeft: 8,
                   padding: '2px 8px',
                   background: frameworkData.type === 'static' ? '#e6f7ff' : '#f6ffed',
-                  color: frameworkData.type === 'static' ? '#1890ff' : '#52c41a',
+                  color: frameworkData.type === 'static' ? '#0071e3' : '#52c41a',
                   borderRadius: 4,
                   fontSize: 12
                 }}>

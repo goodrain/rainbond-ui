@@ -36,7 +36,7 @@ export default class WaterWave extends PureComponent {
   };
 
   renderChart() {
-    const { percent, color = '#1890FF', memorySum = 1 } = this.props;
+    const { percent, color = '#0071e3', memorySum = 1 } = this.props;
     const data = percent ? (percent / 100 ) : (memorySum / 100)
     const self = this;
 
@@ -101,7 +101,7 @@ export default class WaterWave extends PureComponent {
 
       const gradient = ctx.createLinearGradient(0, 0, 0, canvasHeight);
       gradient.addColorStop(0, '#ffffff');
-      gradient.addColorStop(1, '#1890FF');
+      gradient.addColorStop(1, '#0071e3');
       ctx.fillStyle = gradient;
       ctx.fill();
       ctx.restore();
@@ -131,7 +131,7 @@ export default class WaterWave extends PureComponent {
 
           ctx.restore();
           ctx.clip();
-          ctx.fillStyle = '#1890FF';
+          ctx.fillStyle = '#0071e3';
         }
       } else {
         if (data >= 0.85) {

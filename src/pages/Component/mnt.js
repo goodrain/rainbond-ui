@@ -669,7 +669,7 @@ export default class Index extends PureComponent {
         <span>
           {text}
           {record.boot ? (
-            <span style={{ color: '#1890ff', marginLeft: 8 }}>
+            <span style={{ color: '#0071e3', marginLeft: 8 }}>
               ({formatMessage({ id: 'componentOverview.body.mnt.vmDiskBoot' })})
             </span>
           ) : null}
@@ -850,7 +850,7 @@ export default class Index extends PureComponent {
         dataIndex: 'volume_name',
         render: (text, item) => (
           <span
-            style={{ cursor: 'pointer', color: item.dep_services && '#1890ff' }}
+            style={{ cursor: 'pointer', color: item.dep_services && '#0071e3' }}
             onClick={() => item.dep_services && this.handleOpenRelyComponent(item.dep_services)}
           >
             {text}

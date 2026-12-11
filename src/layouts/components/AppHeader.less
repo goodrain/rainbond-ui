@@ -22,27 +22,38 @@
     align-items: center;
     gap: 6px;
     height: 30px;
+    max-width: 200px;
     padding: 0 8px;
-    border-radius: 6px;
-    font-size: @rbd-content-size;
+    border-radius: var(--rbd-radius-sm, 8px);
+    font-size: var(--rbd-text-sm, 13.5px);
     font-weight: 500;
-    color: @text-color-secondary;
+    color: var(--rbd-label-color, #64748b);
     text-decoration: none;
-    transition: background 0.15s ease, color 0.15s ease;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    transition: background var(--rbd-duration-fast, 140ms) var(--rbd-ease-out),
+        color var(--rbd-duration-fast, 140ms) var(--rbd-ease-out);
 
     &:hover {
-        background: rgba(15, 23, 42, 0.045);
-        color: @heading-color;
+        background: var(--rbd-surface-hover, #f1f3f5);
+        color: var(--rbd-ink, #0f172a);
         text-decoration: none;
     }
 }
 
 .inAppSlash {
-    padding: 0 4px;
-    font-size: @rbd-content-size;
-    font-weight: 500;
-    color: @rbd-label-color;
+    padding: 0 5px;
+    font-size: var(--rbd-text-sm, 13.5px);
+    font-weight: 400;
+    color: var(--rbd-border-strong, #cbd5e1);
     user-select: none;
+}
+
+@media (max-width: 1024px) {
+    .inAppBackLink {
+        max-width: 120px;
+    }
 }
 
 .separator {

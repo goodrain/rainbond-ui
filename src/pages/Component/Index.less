@@ -200,8 +200,10 @@
   }
 
   margin: 0 !important;
-  border-radius: 2px;
-  border: 1px solid rgba(237, 239, 241, 1);
+  border-radius: 12px;
+  background: var(--rbd-surface-1, #f8f9fb);
+  border: 1px solid var(--rbd-border-subtle, #eef0f3);
+  padding: 6px 8px;
 }
 
 .customFormItem {
@@ -224,12 +226,15 @@
   width: 33.33%;
 
   input {
-    border: none;
-    background: #f1f5f9;
+    border: 1px solid var(--rbd-border-default, #dce0e6);
+    background: var(--rbd-surface-0, #ffffff);
+    color: var(--rbd-ink, #0f172a);
+    font-family: var(--rbd-font-mono);
+    font-weight: 600;
     text-align: center;
-    width: 113px;
-    height: 56px;
-    border-radius: 3px;
+    width: 108px;
+    height: 44px;
+    border-radius: 9px;
   }
 }
 
@@ -666,13 +671,412 @@
   }
 }
 
-// 横向三行布局卡片
-.basicCard {
-  background: linear-gradient(to right, #00D777 0px, var(--rbd-surface-0) 60px, var(--rbd-surface-0) 100%);
+// Rainbond Design System 1.0 · 组件总览结构化 KPI 指标带 + 构建元信息条（去荧光绿粗框）
+/* ── 组件抽屉总览 · 三层强主次信息架构 (Hero运行态与实例 → 极简版本条 → 近期动态) ── */
+.overviewStack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.overviewHeroCard {
+  background: var(--rbd-surface-0, #ffffff);
+  border-radius: 16px;
+  border: 1px solid var(--rbd-border-subtle, #e6e9ef);
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+  overflow: hidden;
+}
+
+.overviewHeroCardRunning {
+  border-color: var(--rbd-border-default, #e2e5ea);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.045), 0 0 0 1px rgba(0, 0, 0, 0.03);
+}
+
+.overviewHeroCardDanger {
+  border-color: var(--rbd-error-border, #fecaca);
+  box-shadow: 0 4px 16px -6px rgba(220, 38, 38, 0.09);
+}
+
+.overviewHeroTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 20px 22px 18px;
+}
+
+.overviewHeroHealth {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  flex: 1;
+}
+
+.overviewHeroEyebrow {
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--rbd-label-color, #7c8594);
+  line-height: 1.2;
+}
+
+.overviewHeroStatusRow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.overviewHeroDot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.overviewHeroDotPulse {
+  box-shadow: 0 0 0 4px rgba(21, 128, 61, 0.14);
+}
+
+.overviewHeroStatusText {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--rbd-ink, #0f172a);
+  line-height: 1.2;
+}
+
+.overviewInstancePill {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: var(--rbd-surface-2, #f1f3f5);
+  color: var(--rbd-label-color, #64748b);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.overviewInstancePillActive {
+  background: var(--rbd-success-bg, #f0fdf4);
+  color: var(--rbd-success-text, #16a34a);
+}
+
+.overviewRollingBadge {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--rbd-warning-bg, #fffbeb);
+  color: var(--rbd-warning-text, #b45309);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.overviewHeroSubline {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--rbd-label-color, #64748b);
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+}
+
+.overviewSubDot {
+  color: var(--rbd-border-strong, #cbd5e1);
+}
+
+.overviewHeroSpecs {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  flex-shrink: 0;
+  padding: 10px 16px;
   border-radius: 12px;
-  border: 1px solid;
-  border-color: #00D777;
-  padding: 10px 24px 10px 60px;
+  background: var(--rbd-surface-1, #f8f9fb);
+  border: 1px solid var(--rbd-border-subtle, #eef0f3);
+}
+
+.overviewSpecItem {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 72px;
+}
+
+.overviewSpecLabel {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--rbd-label-color, #7c8594);
+  line-height: 1.2;
+}
+
+.overviewSpecValue {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  font-family: var(--rbd-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 17px;
+  font-weight: 650;
+  color: var(--rbd-ink, #0f172a);
+  line-height: 1.25;
+  white-space: nowrap;
+
+  small {
+    font-family: var(--rbd-font-sans);
+    font-size: 11.5px;
+    font-weight: 500;
+    color: var(--rbd-label-color, #7c8594);
+  }
+}
+
+.overviewSpecValueMuted {
+  color: var(--rbd-label-color, #94a3b8);
+  font-weight: 500;
+}
+
+.overviewSpecDivider {
+  width: 1px;
+  height: 28px;
+  background: var(--rbd-border-subtle, #e4e7ee);
+  flex-shrink: 0;
+}
+
+/* 融合在 Hero 卡片底部的实时实例带 */
+.overviewHeroInstances {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 22px;
+  background: var(--rbd-surface-1, #f8f9fb);
+  border-top: 1px solid var(--rbd-border-subtle, #eef0f3);
+}
+
+.overviewInstancesLabel {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--rbd-label-color, #64748b);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.overviewInstancesBody {
+  flex: 1;
+  min-width: 0;
+}
+
+/* 第二层：极简单行部署版本条 */
+.overviewVersionBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 18px;
+  border-radius: 12px;
+  background: var(--rbd-surface-1, #f8f9fb);
+  border: 1px solid var(--rbd-border-subtle, #eef0f3);
+}
+
+.overviewVersionLeft {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+}
+
+.overviewVersionTag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--rbd-label-color, #64748b);
+  white-space: nowrap;
+}
+
+.overviewVersionNum {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 6px;
+  background: var(--rbd-surface-0, #ffffff);
+  border: 1px solid var(--rbd-border-subtle, #e4e7ee);
+  font-family: var(--rbd-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--rbd-ink, #0f172a);
+  white-space: nowrap;
+}
+
+.overviewVersionSep {
+  color: var(--rbd-border-strong, #cbd5e1);
+  user-select: none;
+}
+
+.overviewVersionSource {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--rbd-text-color-secondary, #334155);
+  max-width: 220px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.overviewVersionTime {
+  font-family: var(--rbd-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  color: var(--rbd-label-color, #7c8594);
+  white-space: nowrap;
+}
+
+.overviewDigestPill {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: 6px;
+  background: var(--rbd-surface-2, #eef0f4);
+  font-family: var(--rbd-font-mono);
+  font-size: 11.5px;
+  color: var(--rbd-label-color, #64748b);
+  white-space: nowrap;
+  cursor: default;
+}
+
+.overviewVersionRight {
+  flex-shrink: 0;
+}
+
+.overviewVersionAction {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--rbd-primary-color, #0071e3);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background var(--rbd-duration-fast, 140ms) var(--rbd-ease-out),
+    color var(--rbd-duration-fast, 140ms) var(--rbd-ease-out);
+
+  &:hover {
+    background: var(--rbd-brand-soft, #eff6ff);
+    color: var(--rbd-brand-hover, #005ec2);
+  }
+
+  &:focus {
+    outline: none;
+  }
+}
+
+/* 现代 Pod 实例胶囊列表 */
+.podChipGrid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.podChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 8px;
+  border: 1px solid var(--rbd-border-subtle, #e2e6ee);
+  background: var(--rbd-surface-0, #ffffff);
+  color: var(--rbd-ink, #0f172a);
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+
+  &:hover {
+    border-color: var(--rbd-border-strong, #cbd2db);
+    background: #ffffff;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
+  }
+
+  &:focus {
+    outline: none;
+  }
+}
+
+.podChipDot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.podChipStatus {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--rbd-ink, #0f172a);
+  white-space: nowrap;
+}
+
+.podChipName {
+  font-family: var(--rbd-font-mono);
+  font-size: 12px;
+  color: var(--rbd-label-color, #64748b);
+  white-space: nowrap;
+}
+
+.podInlineEmpty {
+  font-size: 12.5px;
+  color: var(--rbd-label-color, #94a3b8);
+}
+
+.podBlockEmpty {
+  padding: 16px 0;
+  text-align: center;
+  font-size: 13px;
+  color: var(--rbd-label-color, #94a3b8);
+}
+
+@container slide-panel (max-width: 660px) {
+  .overviewHeroTop {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 14px;
+    padding: 16px 18px;
+  }
+
+  .overviewHeroSpecs {
+    justify-content: flex-start;
+  }
+
+  .overviewHeroInstances {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 12px 18px;
+  }
+
+  .overviewVersionBar {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 12px 14px;
+  }
 }
 
 .basicRow {

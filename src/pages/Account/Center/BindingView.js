@@ -197,7 +197,7 @@ class BindingView extends Component {
         dataIndex: 'is_authenticated',
         key: 'is_authenticated',
         render: (text, record) => {
-          return <Tag color={text ? 'green' : '#4d73b1'}>{text ? formatMessage({ id: 'versionUpdata_6_1.oauth_scope.is_authenticated.authenticated' }) : formatMessage({ id: 'versionUpdata_6_1.oauth_scope.is_authenticated.unauthenticated' })}</Tag>
+          return <Tag color={text ? 'green' : '#0071e3'}>{text ? formatMessage({ id: 'versionUpdata_6_1.oauth_scope.is_authenticated.authenticated' }) : formatMessage({ id: 'versionUpdata_6_1.oauth_scope.is_authenticated.unauthenticated' })}</Tag>
         }
       },
       // 操作

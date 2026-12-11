@@ -1,42 +1,38 @@
 .yaml_container {
     :global {
-        // 统一表单标签样式
         .ant-form-item-label > label {
-          font-size: 14px !important;
-          color: rgba(0, 0, 0, 0.85) !important;
+          font-size: var(--rbd-text-sm, 13.5px) !important;
+          color: var(--rbd-heading-color, #111827) !important;
           font-weight: 600 !important;
         }
 
-        // 优化上传按钮样式
+        // 统一现代虚线上传区样式
         .ant-upload {
           width: 100% !important;
 
           .ant-btn {
             width: 100%;
-            height: 48px;
-            border-radius: 8px;
-            border: 2px dashed #d9d9d9;
-            background: #fafafa;
-            color: #8c8c8c;
-            font-size: 16px;
+            height: 44px;
+            border-radius: var(--rbd-radius-md, 10px);
+            border: 1.5px dashed var(--rbd-border-strong, #cbd2db);
+            background: var(--rbd-surface-1, #f9fafb);
+            color: var(--rbd-text-color-secondary, #4b5563);
+            font-size: var(--rbd-text-sm, 13.5px);
             font-weight: 500;
-            transition: all 0.3s ease;
+            box-shadow: none;
+            transition: all var(--rbd-duration-fast, 140ms) var(--rbd-ease-out);
 
             &:hover {
-              border-color: #195ca3;
-              background: #f0f5ff;
-              color: #195ca3;
+              border-color: var(--rbd-primary-color, #0071e3);
+              background: var(--rbd-brand-soft, #eff6ff);
+              color: var(--rbd-primary-color, #0071e3);
             }
 
             .anticon {
-              font-size: 20px;
+              font-size: 16px;
               margin-right: 8px;
             }
           }
-        }
-
-        .ant-form-item-children{
-          display: flex;
         }
 
         .ant-upload-list-item-info{
@@ -44,79 +40,82 @@
         }
     }
 
-    // 优化文件列表展示
     .file{
-      padding: 20px 24px;
-      border: 2px solid #e8e8e8;
-      border-radius: 12px;
-      background: #fafbfc;
+      padding: 14px 18px;
+      border: 1px solid var(--rbd-border-default, #e2e5ea);
+      border-radius: var(--rbd-radius-md, 10px);
+      background: var(--rbd-surface-1, #f9fafb);
       display: flex;
       align-items: center;
       justify-content: space-between;
-      transition: all 0.3s ease;
+      transition: all var(--rbd-duration-fast, 140ms) var(--rbd-ease-out);
 
       &:hover {
-        border-color: #195ca3;
-        background: #f0f5ff;
-        box-shadow: 0 4px 12px rgba(25, 92, 163, 0.1);
+        border-color: var(--rbd-border-strong, #cbd2db);
+        background: var(--rbd-surface-0, #ffffff);
+        box-shadow: var(--rbd-shadow-xs);
       }
 
       .anticon {
-        font-size: 24px;
-        color: #595959;
-        margin-right: 12px;
+        font-size: 18px;
+        color: var(--rbd-text-color-secondary, #4b5563);
+        margin-right: 10px;
       }
 
       .fileName{
         flex: 1;
-        font-size: 16px;
+        font-size: var(--rbd-text-sm, 13.5px);
         font-weight: 500;
-        color: #262626;
+        color: var(--rbd-heading-color, #111827);
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
-        line-height: 28px;
+        line-height: 22px;
       }
     }
 
-    // 优化空状态
     .empty{
-      padding: 40px 24px;
-      border: 2px dashed #e8e8e8;
-      border-radius: 12px;
-      background: #fafbfc;
-      color: #8c8c8c;
-      font-size: 16px;
+      padding: 32px 20px;
+      border: 1.5px dashed var(--rbd-border-default, #e2e5ea);
+      border-radius: var(--rbd-radius-lg, 14px);
+      background: var(--rbd-surface-1, #f9fafb);
+      color: var(--rbd-label-color, #6b7280);
+      font-size: var(--rbd-text-sm, 13.5px);
       text-align: center;
-      transition: all 0.3s ease;
+      transition: all var(--rbd-duration-fast, 140ms) var(--rbd-ease-out);
 
       &:hover {
-        border-color: #195ca3;
-        background: #f0f5ff;
-        color: #195ca3;
+        border-color: var(--rbd-primary-color, #0071e3);
+        background: var(--rbd-brand-soft, #eff6ff);
+        color: var(--rbd-primary-color, #0071e3);
       }
     }
 
-    // 删除按钮样式
     .deleteButton {
       display: flex;
       align-items: center;
       justify-content: center;
-      width: 32px;
-      height: 32px;
-      background: #ff4d4f;
+      width: 28px;
+      height: 28px;
+      background: var(--rbd-error-bg, #fef2f2);
+      border: 1px solid var(--rbd-error-border, #fecaca);
       border-radius: 50%;
       cursor: pointer;
-      transition: all 0.3s ease;
+      transition: all var(--rbd-duration-fast, 140ms) var(--rbd-ease-out);
 
       &:hover {
-        background: #ff7875;
-        transform: scale(1.1);
+        background: var(--rbd-error-text, #dc2626);
+        border-color: var(--rbd-error-text, #dc2626);
+
+        .anticon {
+          color: #fff;
+        }
       }
 
       .anticon {
-        color: #fff;
-        font-size: 16px;
+        color: var(--rbd-error-text, #dc2626);
+        font-size: 13px;
+        margin-right: 0;
       }
     }
 }

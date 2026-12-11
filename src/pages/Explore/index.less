@@ -1,79 +1,140 @@
 @import '~antd/lib/style/themes/default.less';
 
 .explorePage {
-  background: var(--rbd-canvas-bg, #ffffff);
+  background: var(--rbd-canvas-bg, #f7f8fa);
   min-height: 100%;
 }
 
 .exploreContainer {
-  background: var(--rbd-canvas-bg, #ffffff);
-  border-radius: 8px;
-  padding: 0 4%;
+  background: var(--rbd-canvas-bg, #f7f8fa);
+  max-width: 1380px;
+  margin: 0 auto;
+  padding: 24px ~"clamp(18px, 2.4vw, 32px)" 40px;
+  box-sizing: border-box;
+  container-type: inline-size;
+  container-name: page-shell;
 }
 
-// 手写的两个主选项
+@media screen and (min-width: 1600px) {
+  .exploreContainer {
+    max-width: 1440px;
+    padding: 28px 40px 48px;
+  }
+}
+
+@media screen and (max-width: 1279px) {
+  .exploreContainer {
+    padding: 20px 24px 34px;
+  }
+}
+
+@media screen and (max-width: 1023px) {
+  .exploreContainer {
+    padding: 16px 18px 28px;
+  }
+}
+
+@media screen and (max-height: 760px) {
+  .exploreContainer {
+    padding-top: 16px;
+    padding-bottom: 28px;
+  }
+
+  .exploreHero {
+    margin-bottom: 14px;
+  }
+
+  .tabSwitcher {
+    padding-bottom: 14px;
+  }
+}
+
+.exploreHero {
+  margin-bottom: 20px;
+
+  h2 {
+    margin: 0;
+    font-size: 26px;
+    font-weight: 650;
+    letter-spacing: -0.025em;
+    line-height: 1.3;
+    color: var(--rbd-heading-color, #111827);
+  }
+
+  p {
+    margin: 6px 0 0;
+    font-size: 14px;
+    color: var(--rbd-label-color, #6b7280);
+    line-height: 1.55;
+  }
+}
+
+// 统一主导航切换栏（与页面标题、分类胶囊、卡片左边缘严格垂直对齐）
 .tabSwitcher {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 16px 4% 12px;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 0 0 18px;
+  margin: 0;
   position: sticky;
   top: 0;
-  background: var(--rbd-canvas-bg, #ffffff);
+  background: var(--rbd-canvas-bg, #f7f8fa);
   z-index: 90;
 }
 
 .tabSwitcherLeft {
-  display: flex;
-  gap: 12px;
+  display: inline-flex;
+  align-items: center;
+  padding: 3px;
+  border-radius: var(--rbd-radius-md, 10px);
+  background: var(--rbd-surface-2, #eceef2);
+  gap: 2px;
 }
 
 .tabSwitcherRight {
-  :global {
-    .ant-input-search > .ant-input {
-      background-color: #e8e9ef;
-      border: 0;
-      border-radius: 8px;
-    }
+  display: flex;
+  align-items: center;
+}
 
-    .ant-input-search > .ant-input:focus {
-      background-color: #fff;
-    }
-
-    .ant-input-suffix {
-      color: #495464;
-    }
-  }
+.exploreSearch {
+  width: 268px;
 }
 
 .tabOption {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 6px 16px;
+  height: 30px;
+  padding: 0 13px;
   background: transparent;
-  border-radius: 100px;
-  color: #999;
+  border-radius: 7px;
+  color: var(--rbd-label-color, #6b7280);
   cursor: pointer;
-  transition: all 0.3s;
-  font-size: 14px;
+  transition: all var(--rbd-duration-fast, 140ms) var(--rbd-ease-out);
+  font-size: 13.5px;
+  font-weight: 500;
+  user-select: none;
 
   &:hover {
-    color: @primary-color;
+    color: var(--rbd-ink, #171717);
   }
 
   &.active {
-    background: fade(@primary-color, 10%);
-    color: @primary-color;
+    background: var(--rbd-surface-0, #ffffff);
+    color: var(--rbd-ink, #171717);
+    font-weight: 600;
+    box-shadow: var(--rbd-shadow-xs);
   }
 }
 
 .tabOptionIcon {
-  font-size: 15px;
+  font-size: 14px;
 }
 
 .contentArea {
-  padding: 60px 0 16px;
+  padding: 2px 0 24px;
   min-height: 400px;
 }
 
@@ -81,14 +142,14 @@
   display: flex;
   justify-content: center;
   align-items: center;
-  min-height: 300px;
+  min-height: var(--rbd-table-empty-min-h, 280px);
 }
 
 .marketErrorCard {
-  background: #fff;
-  border-radius: 12px;
-  padding: 60px 40px;
-  box-shadow: @rbd-card-shadow;
+  background: var(--rbd-surface-0, #ffffff);
+  border-radius: var(--rbd-radius-xl, 16px);
+  padding: 48px 32px;
+  box-shadow: var(--rbd-shadow-surface);
 }
 
 .radioGroup {
@@ -463,158 +524,127 @@
   }
 }
 
-// 热门类别
+// 热门类别（收敛为轻盈胶囊筛选条，不再与下方应用卡片争夺视觉权重）
 .hotCategories {
-  margin-bottom: 20px;
+  margin-bottom: 10px;
 }
 
 .hotCategoriesHeader {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 12px;
-
-  :global {
-    .ant-input-suffix {
-      color: #495464;
-    }
-
-    .ant-input-search>.ant-input {
-      background-color: #e8e9ef;
-      border: 0;
-      border-radius: 8px;
-
-    }
-
-    .ant-input-search>.ant-input:focus {
-      background-color: #fff;
-    }
-
-    .ant-select-selection {
-      background-color: #e8e9ef;
-      border: 0;
-      border-radius: 8px;
-    }
-
-  }
+  margin-bottom: 0;
 }
 
 .hotCategoriesTitle {
-  font-size: 16px;
-  font-weight: 500;
-  color: oklch(0.145 0 0);
-  margin-bottom: 0;
-  display: flex;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--rbd-label-color, #6b7280);
+  margin: 0;
+  display: inline-flex;
   align-items: center;
   gap: 6px;
 }
 
 .hotCategoriesTitleIcon {
-  width: 18px;
-  height: 18px;
+  width: 14px;
+  height: 14px;
+  opacity: 0.75;
 }
 
 .categoryList {
   display: flex;
-  gap: 12px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
 }
 
 .categoryListFixed {
   position: sticky;
-  top: 56px;
+  top: 52px;
   z-index: 89;
-  background: var(--rbd-canvas-bg, #ffffff);
-  padding: 4px 0 12px;
+  background: var(--rbd-canvas-bg, #f7f8fa);
+  padding: 6px 0 12px;
 }
 
 .categoryListPlaceholder {
-  height: 60px;
+  height: 44px;
 }
 
 .categoryItem {
-  flex: 1;
-  display: flex;
+  display: inline-flex;
+  flex-direction: row-reverse;
   align-items: center;
-  justify-content: space-between;
-  padding: 12px 16px;
-  border-radius: 8px;
+  gap: 7px;
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 999px;
   cursor: pointer;
-  transition: all 0.3s;
-  box-shadow: @rbd-card-shadow;
-  background: #fff;
-  border: 2px solid transparent; // 添加透明边框防止选中时宽度抖动
+  background: var(--rbd-surface-0, #ffffff);
+  border: 1px solid var(--rbd-border-default, #e2e5ea);
+  box-shadow: var(--rbd-shadow-xs);
+  transition: background var(--rbd-duration-fast, 140ms) var(--rbd-ease-out),
+    border-color var(--rbd-duration-fast, 140ms) var(--rbd-ease-out),
+    color var(--rbd-duration-fast, 140ms) var(--rbd-ease-out);
+  user-select: none;
 
   &:hover {
-    transform: translateY(-2px);
-    box-shadow: @rbd-card-shadow-hover;
+    border-color: var(--rbd-border-strong, #cbd2db);
+    background: var(--rbd-surface-1, #f9fafb);
   }
 }
 
 .categoryName {
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 500;
-  color: @heading-color;
+  color: var(--rbd-text-color, #374151);
+  white-space: nowrap;
 }
 
 .categoryIcon {
-  font-size: 18px;
-  opacity: 1;
+  font-size: 13.5px;
+  color: var(--rbd-label-color, #6b7280);
+  opacity: 0.9;
 }
 
-// 类别颜色 - 只改变图标颜色
-.categoryBlue {
-  .categoryIcon {
-    color: #1890ff;
-  }
-}
-
-.categoryGray {
-  .categoryIcon {
-    color: #8c8c8c;
-  }
-}
-
-.categoryPurple {
-  .categoryIcon {
-    color: #722ed1;
-  }
-}
-
-.categoryCyan {
-  .categoryIcon {
-    color: #13c2c2;
-  }
-}
-
-.categoryGreen {
-  .categoryIcon {
-    color: #52c41a;
-  }
-}
-
-// 全部应用样式
+.categoryBlue,
+.categoryGray,
+.categoryPurple,
+.categoryCyan,
+.categoryGreen,
 .categoryAll {
   .categoryIcon {
-    color: #666;
+    color: var(--rbd-label-color, #6b7280);
   }
 }
 
-// 类别选中状态
+// 类别选中态：极净炭黑胶囊，与 Vercel / Linear 保持统一克制感
 .categoryActive {
-  border-color: @primary-color;
-  box-shadow: 0 0 0 2px fade(@primary-color, 20%);
+  background: var(--rbd-ink, #171717) !important;
+  border-color: var(--rbd-ink, #171717) !important;
+  box-shadow: var(--rbd-shadow-xs);
+
+  .categoryName,
+  .categoryIcon {
+    color: #ffffff !important;
+  }
+
+  &:hover {
+    background: var(--rbd-ink-hover, #2e2e2e) !important;
+    border-color: var(--rbd-ink-hover, #2e2e2e) !important;
+  }
 }
 
-// 类别应用列表区域
+// 类别应用列表区域（自适应桌面 4 → 3 → 2 → 1 列，彻底告别 5 列挤压）
 .categoryAppsSection {
-  margin-top: 24px;
+  margin-top: 20px;
   padding-bottom: 24px;
 }
 
 .categoryAppsList {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 16px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
 }
 
 .loadingMore {
@@ -1159,9 +1189,37 @@
   text-overflow: ellipsis;
 }
 
-// 本地组件库卡片列表
+// 本地组件库卡片列表（与外部市场一致的分档响应式列数：XL 4 列 / L·M 3 列 / S 2 列）
 .localAppCardList {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 16px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+}
+
+/* XL 宽屏桌面（内容区 >= 1160px）：舒展 4 列 */
+@container page-shell (min-width: 1160px) {
+  .categoryAppsList,
+  .localAppCardList {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 18px;
+  }
+}
+
+/* S 最小安全窗口或侧边展开 AI 面板（内容区 <= 859px）：清晰 2 列 */
+@container page-shell (max-width: 859px) {
+  .categoryAppsList,
+  .localAppCardList {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+  }
+
+  .exploreSearch {
+    width: 216px;
+  }
+}
+
+@container page-shell (max-width: 680px) {
+  .exploreSearch {
+    width: 100%;
+  }
 }

@@ -920,6 +920,26 @@ export default class Index extends PureComponent {
       storageUsed
     } = this.state;
     const showStorageUsed = shouldLoadStorageUsage(pluginsList);
+    const isRollingUpdate = Boolean(
+      this.props.runtimeRefresh &&
+        this.props.runtimeRefresh.identity === this.getPollingIdentity() &&
+        this.props.runtimeRefresh.rolling &&
+        !(old_pods && old_pods.length)
+    );
+    const totalLivePods = (new_pods ? new_pods.length : 0) + (old_pods ? old_pods.length : 0);
+    const instanceNode = !more ? (
+      <Instance
+        status={status}
+        runLoading={runLoading}
+        new_pods={new_pods}
+        old_pods={old_pods}
+        resolveCurrentInstance={this.resolveCurrentInstance}
+        appAlias={this.props.appAlias}
+        podType={appDetail?.service?.extend_method}
+        inline
+      />
+    ) : null;
+
     return (
       <Fragment>
         <Basic
@@ -939,6 +959,10 @@ export default class Index extends PureComponent {
           vmDiskAllocation={appDetail?.service?.disk_cap}
           showStorageUsed={showStorageUsed}
           storageUsed={storageUsed}
+          instanceSlot={instanceNode}
+          instanceCount={totalLivePods}
+          runLoading={runLoading}
+          isRollingUpdate={isRollingUpdate}
         />
         {!more && method === 'vm' && appDetail?.vm_profile && (
           <VMProfilePanel
@@ -947,7 +971,7 @@ export default class Index extends PureComponent {
             onRefresh={this.refreshVMProfile}
           />
         )}
-        
+
         {more && (
           <BuildHistory
             componentPermissions={componentPermissions}
@@ -963,28 +987,14 @@ export default class Index extends PureComponent {
             total={total}
           />
         )}
-        {!more && (
+        {!more && appDetail?.is_third && (
           <Card
             loading={runLoading}
-            title={<>
-              <FormattedMessage id='componentOverview.body.tab.overview.instance.title'/>
-              {this.props.runtimeRefresh && this.props.runtimeRefresh.identity === this.getPollingIdentity() &&
-                this.props.runtimeRefresh.rolling && !(old_pods && old_pods.length) && (
-                  <span role="status"> · <FormattedMessage id='componentOverview.body.tab.overview.instance.Updating'/></span>
-                )}
-            </>}
-            style={{ margin: '12px 0', borderRadius: 12, overflow: 'hidden' }}
-            bodyStyle={{ padding: '0px', background: '#F0F2F5' }}
+            title={<FormattedMessage id="componentOverview.body.tab.overview.instance.title" />}
+            style={{ margin: '0 0 16px' }}
+            bodyStyle={{ padding: '14px 0 18px', background: 'transparent' }}
           >
-            <Instance
-              status={status}
-              runLoading={runLoading}
-              new_pods={new_pods}
-              old_pods={old_pods}
-              resolveCurrentInstance={this.resolveCurrentInstance}
-              appAlias={this.props.appAlias}
-              podType={appDetail?.service?.extend_method}
-            />
+            {instanceNode}
           </Card>
         )}
         {!more && (

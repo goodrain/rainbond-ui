@@ -231,13 +231,13 @@ export default class Index extends PureComponent {
     return (
       <div
         className={styles.connect}
-        style={{ borderColor: grade.status ? '#1890ff' : '#A8A2A2' }}
+        style={{ borderColor: grade.status ? '#0071e3' : '#A8A2A2' }}
       >
         <Icon
           className={styles.icono}
           type="caret-up"
           theme="filled"
-          style={{ color: grade.status ? '#1890ff' : '#A8A2A2' }}
+          style={{ color: grade.status ? '#0071e3' : '#A8A2A2' }}
         />
         <p>
           应用是核心抽象，由N个组件构成，它类似于Maven或Dotnet中的Project，通常是指一个完整的业务系统。在应用级抽象中用户通常关注以下知识：
@@ -316,13 +316,13 @@ export default class Index extends PureComponent {
     return (
       <div
         className={styles.connect}
-        style={{ borderColor: grade.status ? '#1890ff' : '#A8A2A2' }}
+        style={{ borderColor: grade.status ? '#0071e3' : '#A8A2A2' }}
       >
         <Icon
           className={styles.icont}
           type="caret-up"
           theme="filled"
-          style={{ color: grade.status ? '#1890ff' : '#A8A2A2' }}
+          style={{ color: grade.status ? '#0071e3' : '#A8A2A2' }}
         />
 
         <p>
@@ -449,13 +449,13 @@ export default class Index extends PureComponent {
     return (
       <div
         className={styles.connect}
-        style={{ borderColor: grade.status ? '#1890ff' : '#A8A2A2' }}
+        style={{ borderColor: grade.status ? '#0071e3' : '#A8A2A2' }}
       >
         <Icon
           className={styles.icons}
           type="caret-up"
           theme="filled"
-          style={{ color: grade.status ? '#1890ff' : '#A8A2A2' }}
+          style={{ color: grade.status ? '#0071e3' : '#A8A2A2' }}
         />
         <p>
           从镜像创建组件要求用户具备一定的容器化知识，本次任务我们将从镜像安装Mysql数据库，完成本次任务用户关注以下知识：
@@ -522,7 +522,7 @@ export default class Index extends PureComponent {
         style={{
           borderColor:
             GuideList && GuideList.length > 0 && GuideList[2].status
-              ? '#1890ff'
+              ? '#0071e3'
               : '#A8A2A2'
         }}
       >
@@ -533,7 +533,7 @@ export default class Index extends PureComponent {
           style={{
             color:
               GuideList && GuideList.length > 0 && GuideList[2].status
-                ? '#1890ff'
+                ? '#0071e3'
                 : '#A8A2A2'
           }}
         />
@@ -584,13 +584,13 @@ export default class Index extends PureComponent {
     return (
       <div
         className={styles.connect}
-        style={{ borderColor: grade.status ? '#1890ff' : '#A8A2A2' }}
+        style={{ borderColor: grade.status ? '#0071e3' : '#A8A2A2' }}
       >
         <Icon
           className={styles.iconf}
           type="caret-up"
           theme="filled"
-          style={{ color: grade.status ? '#1890ff' : '#A8A2A2' }}
+          style={{ color: grade.status ? '#0071e3' : '#A8A2A2' }}
         />
 
         <p>
@@ -652,7 +652,7 @@ export default class Index extends PureComponent {
       <div
         className={styles.connect}
         style={{
-          borderColor: grade.status ? '#1890ff' : '#A8A2A2'
+          borderColor: grade.status ? '#0071e3' : '#A8A2A2'
         }}
       >
         <Icon
@@ -660,7 +660,7 @@ export default class Index extends PureComponent {
           type="caret-up"
           theme="filled"
           style={{
-            color: grade.status ? '#1890ff' : '#A8A2A2'
+            color: grade.status ? '#0071e3' : '#A8A2A2'
           }}
         />
 
@@ -719,7 +719,7 @@ export default class Index extends PureComponent {
       <div
         className={styles.connect}
         style={{
-          borderColor: grade.status ? '#1890ff' : '#A8A2A2'
+          borderColor: grade.status ? '#0071e3' : '#A8A2A2'
         }}
       >
         <Icon
@@ -727,7 +727,7 @@ export default class Index extends PureComponent {
           type="caret-up"
           theme="filled"
           style={{
-            color: grade.status ? '#1890ff' : '#A8A2A2'
+            color: grade.status ? '#0071e3' : '#A8A2A2'
           }}
         />
 
@@ -807,7 +807,7 @@ export default class Index extends PureComponent {
       <div
         className={styles.connect}
         style={{
-          borderColor: grade.status ? '#1890ff' : '#A8A2A2'
+          borderColor: grade.status ? '#0071e3' : '#A8A2A2'
         }}
       >
         <Icon
@@ -815,7 +815,7 @@ export default class Index extends PureComponent {
           type="caret-up"
           theme="filled"
           style={{
-            color: grade.status ? '#1890ff' : '#A8A2A2'
+            color: grade.status ? '#0071e3' : '#A8A2A2'
           }}
         />
         <p>

@@ -8,7 +8,7 @@ import styles from '../index.less';
 import { getTablePagination, getTableScroll } from '../helpers';
 import { formatBrowserLocalTime } from '../utils';
 
-const POD_TABLE_SCROLL_X = 1220;
+const POD_TABLE_SCROLL_X = 960;
 
 class PodTab extends PureComponent {
   render() {

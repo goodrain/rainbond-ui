@@ -1,7 +1,7 @@
 /* eslint-disable camelcase */
 /* eslint-disable no-nested-ternary */
 /* eslint-disable no-unused-expressions */
-import { Card, Col, Modal, notification, Row, Spin, Switch } from 'antd';
+import { Icon, Modal, notification, Spin, Switch } from 'antd';
 import { connect } from 'dva';
 import React, { Fragment, PureComponent } from 'react';
 import ConfirmModal from '../../components/ConfirmModal';
@@ -389,179 +389,149 @@ class Infrastructure extends PureComponent {
     } = this.state;
     const isEnableGlobalImageHub = !!(enterprise && enterprise.enable_global_image_registry);
     const hasGlobalImageHubConfig = !!(globalImageHubList && globalImageHubList.length);
-    const UserRegistered = (
-      <Card
-        hoverable
-        bordered={false}
-        className={styles.infrastructureCard}
-      >
-        <Row type="flex" align="middle">
-          <Col span={3}>
-            {/* 用户注册 */}
-            <FormattedMessage id='enterpriseSetting.basicsSetting.login.title'/>
-          </Col>
-          <Col span={17}>
-            <span style={{ color: 'rgba(0, 0, 0, 0.45)' }}>
-              {/* 控制用户是否可以注册功能。 */}
-              <FormattedMessage id='enterpriseSetting.basicsSetting.login.content'/>
-            </span>
-          </Col>
-
-          <Col span={4} style={{ textAlign: 'right' }}>
-            <Switch
-              onChange={this.onRegistChange}
-              // className={styles.automaTictelescopingSwitch}
-              checked={this.props.isRegist}
-            />
-          </Col>
-        </Row>
-      </Card>
+    const renderSettingRow = ({ title, desc, action, checked, onChange, loading }) => (
+      <div className={styles.settingRow}>
+        <div className={styles.settingRowMeta}>
+          <div className={styles.settingRowTitle}>{title}</div>
+          <div className={styles.settingRowDesc}>{desc}</div>
+        </div>
+        <div className={styles.settingRowActions}>
+          {action}
+          <Switch
+            onChange={onChange}
+            checked={Boolean(checked)}
+            loading={loading}
+          />
+        </div>
+      </div>
     );
-    const Oauth = (
-      <div>
-        <Card
-          hoverable
-          bordered={false}
-          className={styles.infrastructureCard}
-        >
-          <Row type="flex" align="middle">
-            <Col span={3}>
-              {/* Oauth 第三方服务集成 */}
-              <FormattedMessage id='enterpriseSetting.basicsSetting.serve.title'/>
-            </Col>
-            <Col span={17}>
-              <span style={{ color: 'rgba(0, 0, 0, 0.45)' }}>
-                {/* 支持Github、Gitlab、码云等多种第三方OAuth服务，用户互联后可获取仓库项目。支持钉钉、Aliyun等服务进行第三方登录认证。 */}
-              <FormattedMessage id='enterpriseSetting.basicsSetting.serve.content'/>
-              </span>
-            </Col>
-            <Col span={4} style={{ textAlign: 'right' }}>
-              {israinbondTird && (
-                <a
+
+    const settingGroups = (
+      <div className={styles.settingGroupsStack}>
+        {/* 分组一：用户与认证 */}
+        <section className={styles.settingGroupCard}>
+          <div className={styles.settingGroupHeader}>
+            <span className={styles.settingGroupIcon}>
+              <Icon type="safety-certificate" />
+            </span>
+            <div className={styles.settingGroupHeading}>
+              <h3 className={styles.settingGroupTitle}>用户与认证</h3>
+              <p className={styles.settingGroupDesc}>
+                管理平台账号注册策略与第三方 OAuth 身份集成。
+              </p>
+            </div>
+          </div>
+          <div className={styles.settingGroupBody}>
+            {renderSettingRow({
+              title: <FormattedMessage id="enterpriseSetting.basicsSetting.login.title" />,
+              desc: <FormattedMessage id="enterpriseSetting.basicsSetting.login.content" />,
+              checked: this.props.isRegist,
+              onChange: this.onRegistChange
+            })}
+            {renderSettingRow({
+              title: <FormattedMessage id="enterpriseSetting.basicsSetting.serve.title" />,
+              desc: <FormattedMessage id="enterpriseSetting.basicsSetting.serve.content" />,
+              checked: israinbondTird,
+              onChange: this.handlChooseeOpen,
+              action: israinbondTird ? (
+                <button
+                  type="button"
+                  className={styles.settingConfigBtn}
                   onClick={() => {
                     this.setState({ openOauthTable: true });
                   }}
-                  style={{ marginRight: '10px' }}
                 >
-                  {/* 查看配置 */}
-                  <FormattedMessage id='enterpriseSetting.basicsSetting.checkTheConfiguration'/>
-                </a>
-              )}
-              <Switch
-                onChange={this.handlChooseeOpen}
-                checked={israinbondTird}
-                // className={styles.automaTictelescopingSwitch}
-              />
-            </Col>
-          </Row>
-        </Card>
-      </div>
-    );
-    const MirrorWarehouseInformation = (
-      <Card hoverable bordered={false}  className={styles.infrastructureCard}>
-        <Row type="flex" align="middle">
-          <Col span={3}>
-            {/* 内部组件库镜像仓库 */}
-            <FormattedMessage id='enterpriseSetting.basicsSetting.mirroring.title'/>
-          </Col>
-          <Col span={17}>
-            <span style={{ color: 'rgba(0, 0, 0, 0.45)' }}>
-              {/* 用于存储发布到组件库的应用模型镜像，其需要能被所有集群访问。 */}
-              <FormattedMessage id='enterpriseSetting.basicsSetting.mirroring.content'/>
-            </span>
-          </Col>
-          <Col span={4} style={{ textAlign: 'right' }}>
-            {isEnableAppstoreImageHub && (
-              <a
-                onClick={this.handelOpenImageHub}
-                style={{ marginRight: '10px' }}
-              >
-                {/* 查看配置 */}
-                <FormattedMessage id='enterpriseSetting.basicsSetting.checkTheConfiguration'/>
-              </a>
-            )}
+                  <FormattedMessage id="enterpriseSetting.basicsSetting.checkTheConfiguration" />
+                </button>
+              ) : null
+            })}
+          </div>
+        </section>
 
-            <Switch
-              onChange={() => {
+        {/* 分组二：镜像仓库 */}
+        <section className={styles.settingGroupCard}>
+          <div className={styles.settingGroupHeader}>
+            <span className={styles.settingGroupIcon}>
+              <Icon type="database" />
+            </span>
+            <div className={styles.settingGroupHeading}>
+              <h3 className={styles.settingGroupTitle}>镜像仓库</h3>
+              <p className={styles.settingGroupDesc}>
+                配置组件库应用模版存储与全局容器镜像仓库连接。
+              </p>
+            </div>
+          </div>
+          <div className={styles.settingGroupBody}>
+            {renderSettingRow({
+              title: <FormattedMessage id="enterpriseSetting.basicsSetting.mirroring.title" />,
+              desc: <FormattedMessage id="enterpriseSetting.basicsSetting.mirroring.content" />,
+              checked: isEnableAppstoreImageHub,
+              onChange: () => {
                 isEnableAppstoreImageHub
                   ? this.handelOpenCloseImageHub()
                   : this.handelOpenImageHub();
-              }}
-              checked={isEnableAppstoreImageHub}
-              // className={styles.automaTictelescopingSwitch}
-            />
-          </Col>
-        </Row>
-      </Card>
-    );
-    const GlobalImageWarehouseInformation = (
-      <Card hoverable bordered={false} className={styles.infrastructureCard}>
-        <Row type="flex" align="middle">
-          <Col span={3}>
-            <FormattedMessage id='enterpriseSetting.basicsSetting.globalImageRegistry.title'/>
-          </Col>
-          <Col span={17}>
-            <span style={{ color: 'rgba(0, 0, 0, 0.45)' }}>
-              <FormattedMessage id='enterpriseSetting.basicsSetting.globalImageRegistry.content'/>
+              },
+              action: isEnableAppstoreImageHub ? (
+                <button
+                  type="button"
+                  className={styles.settingConfigBtn}
+                  onClick={this.handelOpenImageHub}
+                >
+                  <FormattedMessage id="enterpriseSetting.basicsSetting.checkTheConfiguration" />
+                </button>
+              ) : null
+            })}
+            {renderSettingRow({
+              title: <FormattedMessage id="enterpriseSetting.basicsSetting.globalImageRegistry.title" />,
+              desc: <FormattedMessage id="enterpriseSetting.basicsSetting.globalImageRegistry.content" />,
+              checked: isEnableGlobalImageHub,
+              loading: resourceViewUpdating || globalImageHubLoading,
+              onChange: this.handelIsOpenGlobalImageHub,
+              action:
+                isEnableGlobalImageHub || hasGlobalImageHubConfig ? (
+                  <button
+                    type="button"
+                    className={styles.settingConfigBtn}
+                    onClick={this.handelOpenGlobalImageHub}
+                  >
+                    <FormattedMessage id="enterpriseSetting.basicsSetting.checkTheConfiguration" />
+                  </button>
+                ) : null
+            })}
+          </div>
+        </section>
+
+        {/* 分组三：平台功能与遥测 */}
+        <section className={styles.settingGroupCard}>
+          <div className={styles.settingGroupHeader}>
+            <span className={styles.settingGroupIcon}>
+              <Icon type="control" />
             </span>
-          </Col>
-          <Col span={4} style={{ textAlign: 'right' }}>
-            {(isEnableGlobalImageHub || hasGlobalImageHubConfig) && (
-              <a
-                onClick={this.handelOpenGlobalImageHub}
-                style={{ marginRight: '10px' }}
-              >
-                <FormattedMessage id='enterpriseSetting.basicsSetting.checkTheConfiguration'/>
-              </a>
-            )}
-            <Switch
-              onChange={this.handelIsOpenGlobalImageHub}
-              checked={isEnableGlobalImageHub}
-              loading={resourceViewUpdating || globalImageHubLoading}
-            />
-          </Col>
-        </Row>
-      </Card>
-    );
-    const TeamResourceView = (
-      <Card hoverable bordered={false} className={styles.infrastructureCard}>
-        <Row type="flex" align="middle">
-          <Col span={3}>团队 K8S 原生资源</Col>
-          <Col span={17}>
-            <span style={{ color: 'rgba(0, 0, 0, 0.45)' }}>
-              开启后，团队视图侧边菜单将显示"K8S 原生资源"入口，团队成员可查看该团队的资源使用情况。
-            </span>
-          </Col>
-          <Col span={4} style={{ textAlign: 'right' }}>
-            <Switch
-              onChange={this.onResourceViewChange}
-              checked={enableTeamResourceView}
-              loading={resourceViewUpdating}
-            />
-          </Col>
-        </Row>
-      </Card>
-    );
-    const ExternalTelemetry = (
-      <Card hoverable bordered={false} className={styles.infrastructureCard}>
-        <Row type="flex" align="middle">
-          <Col span={3}>
-            <FormattedMessage id='enterpriseSetting.basicsSetting.externalTelemetry.title'/>
-          </Col>
-          <Col span={17}>
-            <span style={{ color: 'rgba(0, 0, 0, 0.45)' }}>
-              <FormattedMessage id='enterpriseSetting.basicsSetting.externalTelemetry.content'/>
-            </span>
-          </Col>
-          <Col span={4} style={{ textAlign: 'right' }}>
-            <Switch
-              onChange={this.onExternalTelemetryChange}
-              checked={enableExternalTelemetry}
-              loading={resourceViewUpdating}
-            />
-          </Col>
-        </Row>
-      </Card>
+            <div className={styles.settingGroupHeading}>
+              <h3 className={styles.settingGroupTitle}>平台功能与遥测</h3>
+              <p className={styles.settingGroupDesc}>
+                控制团队工作区高级入口展示与运行质量诊断上报。
+              </p>
+            </div>
+          </div>
+          <div className={styles.settingGroupBody}>
+            {renderSettingRow({
+              title: '团队 K8S 原生资源',
+              desc: '开启后，团队视图侧边菜单将显示"K8S 原生资源"入口，团队成员可查看该团队的资源使用情况。',
+              checked: enableTeamResourceView,
+              loading: resourceViewUpdating,
+              onChange: this.onResourceViewChange
+            })}
+            {renderSettingRow({
+              title: <FormattedMessage id="enterpriseSetting.basicsSetting.externalTelemetry.title" />,
+              desc: <FormattedMessage id="enterpriseSetting.basicsSetting.externalTelemetry.content" />,
+              checked: enableExternalTelemetry,
+              loading: resourceViewUpdating,
+              onChange: this.onExternalTelemetryChange
+            })}
+          </div>
+        </section>
+      </div>
     );
     return (
       <Fragment>
@@ -645,14 +615,7 @@ class Infrastructure extends PureComponent {
             <Spin />
           </div>
         ) : (
-          <div>
-            {UserRegistered}
-            {Oauth}
-            {MirrorWarehouseInformation}
-            {GlobalImageWarehouseInformation}
-            {TeamResourceView}
-            {ExternalTelemetry}
-          </div>
+          settingGroups
         )}
       </Fragment>
     );
@@ -668,7 +631,7 @@ export default class Index extends PureComponent {
     const { enterprise } = this.props;
     if (enterprise) {
       return (
-        <ScrollerX sm={840}>
+        <ScrollerX sm={640}>
           <Infrastructure {...this.props} />
         </ScrollerX>
       );

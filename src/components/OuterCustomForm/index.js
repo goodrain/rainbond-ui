@@ -329,70 +329,57 @@ export default class Index extends PureComponent {
     return (
       <Fragment>
         <Form onSubmit={this.handleSubmit} layout="vertical" hideRequiredMark>
-          <Form.Item {...is_language} label={formatMessage({ id: 'teamAdd.create.form.service_cname' })}>
-            {getFieldDecorator('service_cname', {
-              initialValue: data.service_cname || '',
-              rules: getServiceNameRules()
-            })(
-              <Input
-                placeholder={formatMessage({ id: 'placeholder.component_cname' })}
-                style={((language === false) && (isService === true)) ? {
-                  display: 'inline-block',
-                  width: 200,
-                  marginRight: 15,
-                  textOverflow: 'ellipsis',
-                  overflow: 'hidden',
-                  whiteSpace: 'nowrap'
-                } : {
-                  display: 'inline-block',
-                  width: 350,
-                  marginRight: 15,
-                  textOverflow: 'ellipsis',
-                  overflow: 'hidden',
-                  whiteSpace: 'nowrap'
-                }}
-              />
-            )}
-          </Form.Item>
-          <Form.Item {...is_language} label={formatMessage({ id: 'teamAdd.create.form.k8s_component_name' })}>
-            {getFieldDecorator('k8s_component_name', {
-              initialValue: this.generateEnglishName(form.getFieldValue('service_cname')),
-              rules: getK8sComponentNameRules()
-            })(
-              <Input
-                style={((language === false) && (isService === true)) ? {
-                  display: 'inline-block',
-                  width: 200,
-                  marginRight: 15,
-                  textOverflow: 'ellipsis',
-                  overflow: 'hidden',
-                  whiteSpace: 'nowrap'
-                } : {
-                  display: 'inline-block',
-                  width: 350,
-                  marginRight: 15,
-                  textOverflow: 'ellipsis',
-                  overflow: 'hidden',
-                  whiteSpace: 'nowrap'
-                }}
-                placeholder={formatMessage({ id: 'placeholder.k8s_component_name' })}
-              />
-            )}
-          </Form.Item>
+          <div className="rbd-form-section">
+            <div className="rbd-form-section-head">
+              <div className="rbd-form-section-title-group">
+                <h3 className="rbd-form-section-title">基本信息</h3>
+                <p className="rbd-form-section-desc">设置第三方组件显示名称与集群英文标识</p>
+              </div>
+            </div>
+            <div className="rbd-form-grid-2">
+              <Form.Item {...is_language} label={formatMessage({ id: 'teamAdd.create.form.service_cname' })}>
+                {getFieldDecorator('service_cname', {
+                  initialValue: data.service_cname || '',
+                  rules: getServiceNameRules()
+                })(
+                  <Input
+                    placeholder={formatMessage({ id: 'placeholder.component_cname' })}
+                  />
+                )}
+              </Form.Item>
+              <Form.Item {...is_language} label={formatMessage({ id: 'teamAdd.create.form.k8s_component_name' })}>
+                {getFieldDecorator('k8s_component_name', {
+                  initialValue: this.generateEnglishName(form.getFieldValue('service_cname')),
+                  rules: getK8sComponentNameRules()
+                })(
+                  <Input
+                    placeholder={formatMessage({ id: 'placeholder.k8s_component_name' })}
+                  />
+                )}
+              </Form.Item>
+            </div>
+          </div>
 
-          <FormItem {...is_language} label={formatMessage({ id: 'teamAdd.create.third.componentRegister' })}>
-            {getFieldDecorator('endpoints_type', {
-              rules: getEndpointsTypeRules(),
-              initialValue: this.state.endpointsType
-            })(
-              <RadioGroup
-                onChange={this.handleChangeEndpointsType}
-              >
-                <Radio value="static">{formatMessage({ id: 'teamAdd.create.third.staticRegister' })}</Radio>
-                <Radio value="kubernetes">Kubernetes</Radio>
-              </RadioGroup>
-            )}
-          </FormItem>
+          <div className="rbd-form-section">
+            <div className="rbd-form-section-head">
+              <div className="rbd-form-section-title-group">
+                <h3 className="rbd-form-section-title">注册方式与服务地址</h3>
+                <p className="rbd-form-section-desc">将集群外部服务或 Kubernetes Service 接入统一治理</p>
+              </div>
+            </div>
+            <FormItem {...is_language} label={formatMessage({ id: 'teamAdd.create.third.componentRegister' })}>
+              {getFieldDecorator('endpoints_type', {
+                rules: getEndpointsTypeRules(),
+                initialValue: this.state.endpointsType
+              })(
+                <RadioGroup
+                  onChange={this.handleChangeEndpointsType}
+                >
+                  <Radio.Button value="static">{formatMessage({ id: 'teamAdd.create.third.staticRegister' })}</Radio.Button>
+                  <Radio.Button value="kubernetes">Kubernetes</Radio.Button>
+                </RadioGroup>
+              )}
+            </FormItem>
 
           {endpointsType === 'static' && (
             <FormItem
@@ -417,70 +404,43 @@ export default class Index extends PureComponent {
                 rules: [{ validator: this.validAttrName }],
                 initialValue: ''
               })(
-                <div>
-                  {staticList.map((item, index) => {
-                    return (
-                      <Row style={language && isService ? { width: 370, lineHeight: '40px' } : { width: 280, lineHeight: '40px' }} key={index}>
-                        <Col span={18} style={{ marginBottom: '12px' }}>
-                          <Input
-                            onChange={this.onKeyChange.bind(
-                              this,
-                              index,
-                              'static'
-                            )}
-                            value={item}
-                            placeholder={formatMessage({ id: "placeholder.componentAddress" })}
-                          />
-                        </Col>
-                        <Col span={4} style={{ textAlign: 'center' }}>
-                          {index === 0 ? (
-                            <Icon
-                              type="plus-circle"
-                              onClick={() => {
-                                this.add('static');
-                              }}
-                              style={{ fontSize: '20px' }}
-                            />
-                          ) : (
-                            <Icon
-                              type="minus-circle"
-                              style={{ fontSize: '20px' }}
-                              onClick={this.remove.bind(this, index, 'static')}
-                            />
-                          )}
-                        </Col>
-                      </Row>
-                    );
-                  })}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                  {staticList.map((item, index) => (
+                    <div key={index} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <Input
+                        onChange={this.onKeyChange.bind(this, index, 'static')}
+                        value={item}
+                        placeholder={formatMessage({ id: "placeholder.componentAddress" })}
+                        style={{ flex: 1 }}
+                      />
+                      {index === 0 ? (
+                        <Button
+                          icon="plus"
+                          onClick={() => {
+                            this.add('static');
+                          }}
+                        />
+                      ) : (
+                        <Button
+                          icon="minus"
+                          onClick={this.remove.bind(this, index, 'static')}
+                        />
+                      )}
+                    </div>
+                  ))}
                 </div>
               )}
             </FormItem>
           )}
 
           {endpointsType === 'kubernetes' && (
-            <div>
+            <div className="rbd-form-grid-2">
               <FormItem {...is_language} label="Namespace">
                 {getFieldDecorator('namespace', {
                   rules: getNamespaceRules(),
                   initialValue: ''
                 })(
                   <Input
-                    style={((language === false) && (isService === true)) ? {
-                      display: 'inline-block',
-                      width: 200,
-                      marginRight: 15,
-                      textOverflow: 'ellipsis',
-                      overflow: 'hidden',
-                      whiteSpace: 'nowrap'
-                    } : {
-                      display: 'inline-block',
-                      width: 350,
-                      marginRight: 15,
-                      textOverflow: 'ellipsis',
-                      overflow: 'hidden',
-                      whiteSpace: 'nowrap'
-                    }
-                    }
                     placeholder={formatMessage({ id: "placeholder.nameSpace" })}
                   />
                 )}
@@ -491,92 +451,59 @@ export default class Index extends PureComponent {
                   initialValue: ''
                 })(
                   <Input
-                    style={((language === false) && (isService === true)) ? {
-                      display: 'inline-block',
-                      width: 200,
-                      marginRight: 15,
-                      textOverflow: 'ellipsis',
-                      overflow: 'hidden',
-                      whiteSpace: 'nowrap'
-                    } : {
-                      display: 'inline-block',
-                      width: 350,
-                      marginRight: 15,
-                      textOverflow: 'ellipsis',
-                      overflow: 'hidden',
-                      whiteSpace: 'nowrap'
-                    }}
                     placeholder={formatMessage({ id: "placeholder.serviceName" })}
                   />
                 )}
               </FormItem>
             </div>
           )}
+          </div>
 
-          {!group_id && <div style={{ width: '100%' }}>
-            <div className="advanced-btn">
-              <Button
-                type="link"
-                style={{
-                  fontWeight: 500,
-                  fontSize: 14,
-                  padding: '0px 0',
-                  display: 'flex',
-                  alignItems: 'center',
-                  // color: '#1890ff'
-                }}
+          {!group_id && (
+            <div className="rbd-form-accordion">
+              <button
+                type="button"
+                className="rbd-form-accordion-trigger"
                 onClick={() => this.setState({ showAdvanced: !this.state.showAdvanced })}
               >
-                <Icon type={this.state.showAdvanced ? "up" : "down"}/>
-                {formatMessage({ id: 'kubeblocks.database.create.form.advanced.title' })}
-              </Button>
+                <span>
+                  <span className="rbd-form-accordion-title">
+                    {formatMessage({ id: 'kubeblocks.database.create.form.advanced.title' })}
+                  </span>
+                  <span className="rbd-form-accordion-sub">自定义所属应用名称与集群标识</span>
+                </span>
+                <Icon className="rbd-form-accordion-icon" type={this.state.showAdvanced ? "up" : "down"} />
+              </button>
+              {this.state.showAdvanced && (
+                <div className="rbd-form-accordion-body">
+                  <div className="rbd-form-grid-2">
+                    <Form.Item
+                      label={formatMessage({ id: 'popover.newApp.appName' })}
+                      colon={false}
+                      {...formItemLayout}
+                    >
+                      {getFieldDecorator('group_name', {
+                        initialValue: this.props.form.getFieldValue('service_cname') || '',
+                        rules: getGroupNameRules()
+                      })(<Input
+                          placeholder={formatMessage({ id: 'popover.newApp.appName.placeholder' })}
+                        />
+                        )}
+                    </Form.Item>
+                    <Form.Item {...formItemLayout} label={formatMessage({ id: 'teamAdd.create.form.k8s_app_name' })}>
+                      {getFieldDecorator('k8s_app', {
+                        initialValue: this.generateEnglishName(this.props.form.getFieldValue('group_name') || ''),
+                        rules: getK8sAppNameRules()
+                      })(<Input
+                            placeholder={formatMessage({ id: 'placeholder.appEngName' })}
+                          />
+                        )}
+                    </Form.Item>
+                  </div>
+                </div>
+              )}
             </div>
-            {this.state.showAdvanced && (
-              <div  
-              className="userpass-card">
-                <div className="advanced-divider" style={{ margin: '0 0 10px 0' }} />
-                <Form.Item
-                  label={formatMessage({ id: 'popover.newApp.appName' })}
-                  colon={false}
-                  {...formItemLayout}
-                  style={{ marginBottom: 18 }}
-                >
-                  {getFieldDecorator('group_name', {
-                    initialValue: this.props.form.getFieldValue('service_cname') || '',
-                    rules: getGroupNameRules()
-                  })(<Input 
-                      placeholder={formatMessage({ id: 'popover.newApp.appName.placeholder' })} 
-                      style={{
-                        borderRadius: 6,
-                        height: 40,
-                        fontSize: 15,
-                        boxShadow: '0 1px 3px #f0f1f2',
-                        border: '1px solid #e6e6e6',
-                        transition: 'border 0.2s, box-shadow 0.2s'
-                      }}
-                    />
-                    )}
-                </Form.Item>
-                <Form.Item {...formItemLayout} label={formatMessage({ id: 'teamAdd.create.form.k8s_app_name' })}>
-                  {getFieldDecorator('k8s_app', {
-                    initialValue: this.generateEnglishName(this.props.form.getFieldValue('group_name') || ''),
-                    rules: getK8sAppNameRules()
-                  })(<Input 
-                        placeholder={formatMessage({ id: 'placeholder.appEngName' })} 
-                         style={{
-                          borderRadius: 6,
-                          height: 40,
-                          fontSize: 15,
-                          boxShadow: '0 1px 3px #f0f1f2',
-                          border: '1px solid #e6e6e6',
-                          transition: 'border 0.2s, box-shadow 0.2s'
-                        }}
-                      />
-                    )}
-                </Form.Item>
-              </div>
-            )}
-          </div>}
+          )}
 
           {showSubmitBtn ? (
             <Form.Item

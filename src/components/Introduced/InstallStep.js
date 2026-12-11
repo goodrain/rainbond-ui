@@ -109,7 +109,7 @@ export default class InstallStep extends PureComponent {
                   title={
                     <span
                       style={{
-                        color: isCluster ? '#4D73B1' : '#000000A6',
+                        color: isCluster ? '#0071e3' : '#000000A6',
                         fontWeight: 'bold'
                       }}
                     >
@@ -136,7 +136,7 @@ export default class InstallStep extends PureComponent {
               <Steps direction="vertical" current={isCluster ? '2' : '1'}>
                 <Step
                   title={
-                    <span style={{ color: '#4D73B1', fontWeight: 'bold' }}>
+                    <span style={{ color: '#0071e3', fontWeight: 'bold' }}>
                       <FormattedMessage id='enterpriseOverview.overview.InstallStep.authorization'/>
                     </span>
                   }
@@ -157,7 +157,7 @@ export default class InstallStep extends PureComponent {
                     <span
                       style={{
                         color:
-                          isAuthorize && isCluster ? '#4D73B1' : '#000000A6',
+                          isAuthorize && isCluster ? '#0071e3' : '#000000A6',
                         fontWeight: 'bold'
                       }}
                     >

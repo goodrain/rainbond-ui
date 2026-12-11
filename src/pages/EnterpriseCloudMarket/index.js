@@ -191,7 +191,7 @@ export default class EnterpriseShared extends PureComponent {
                     {rainbondUtil.cloudMarketEnable(enterprise) && (
                       <span>
                     {formatMessage({id:'notification.market.hint.null_app3'})}
-                        <span style={{ color: '#1890ff' }}>
+                        <span style={{ color: '#0071e3' }}>
                     {formatMessage({id:'notification.market.hint.null_app4'})}
                         </span>
                       </span>
