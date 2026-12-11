@@ -21,13 +21,23 @@ function safeAgentReturnPath(path) {
   return /^\/(team|enterprise|explore|account)\/[\w\-/]+$/.test(value) ? value : '/redirect';
 }
 
-function buildAgentPagePath({ regionName, teamName, appId, returnTo } = {}) {
+function buildAgentPagePath({
+  regionName,
+  teamName,
+  appId,
+  componentId,
+  componentName,
+  returnTo
+} = {}) {
   const params = new URLSearchParams();
   if (teamName) params.set('teamName', teamName);
   if (appId) params.set('appId', appId);
-  params.set('returnTo', safeAgentReturnPath(returnTo));
+  if (componentId) params.set('componentId', componentId);
+  if (componentName) params.set('componentName', componentName);
+  if (returnTo) params.set('returnTo', safeAgentReturnPath(returnTo));
   const path = regionName ? `/agent/${encodeURIComponent(regionName)}` : '/agent';
-  return `${path}?${params.toString()}`;
+  const query = params.toString();
+  return query ? `${path}?${query}` : path;
 }
 
 function publicAgentUser(user = {}) {

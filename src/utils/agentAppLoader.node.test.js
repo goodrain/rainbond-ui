@@ -24,6 +24,31 @@ test('bridge strips user secrets and return navigation cannot leave the applicat
   assert.match(path, /^\/agent\/cluster-a\?/);
   assert.ok(!path.includes('secret'));
   assert.ok(!path.includes('token'));
+
+  const componentPath = buildAgentPagePath({
+    regionName: 'cluster-a',
+    teamName: 'team-a',
+    appId: '42',
+    componentId: 'svc-1',
+    componentName: '订单服务',
+    returnTo: '/team/team-a/region/cluster-a/apps/42/overview'
+  });
+  const componentQuery = new URLSearchParams(componentPath.split('?')[1]);
+  assert.equal(componentQuery.get('teamName'), 'team-a');
+  assert.equal(componentQuery.get('appId'), '42');
+  assert.equal(componentQuery.get('componentId'), 'svc-1');
+  assert.equal(componentQuery.get('componentName'), '订单服务');
+  assert.equal(componentQuery.get('returnTo'), '/team/team-a/region/cluster-a/apps/42/overview');
+
+  const clusterOnlyPath = buildAgentPagePath({
+    regionName: 'cluster-a',
+    teamName: '',
+    appId: undefined,
+    componentId: '',
+    componentName: undefined,
+    returnTo: ''
+  });
+  assert.equal(clusterOnlyPath, '/agent/cluster-a');
 });
 
 test('explicit AMD format, protocol contract and forced retry support SystemJS 0.20 and same-name upgrades', async () => {

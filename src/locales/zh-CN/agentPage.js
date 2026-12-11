@@ -18,6 +18,8 @@ export default {
   'agentPage.hidden.description': '平台管理员已关闭 AI 助手入口。',
   'agentPage.noRegion.title': '请先选择一个集群',
   'agentPage.noRegion.description': '返回控制台，进入目标集群后再打开 AI 助手。',
+  'agentPage.noTeam.title': '当前集群下暂无可用工作空间',
+  'agentPage.noTeam.description': '请在上方工作空间选择器中切换到其他有权限的集群工作空间，或联系管理员开通当前集群权限。',
   'agentPage.failed.title': '智能体页面加载失败',
   'agentPage.failed.description': '请检查当前集群与插件服务是否可用，然后重新加载。',
 };

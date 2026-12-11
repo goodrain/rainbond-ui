@@ -77,10 +77,19 @@ function resolveEnterpriseId(state) {
   );
 }
 
-function resolveComponentContext() {
-  const slideType = globalUtil.getSlidePanelType();
-  const queryComponentId = globalUtil.getSlidePanelComponentID();
-  const routeComponentId = globalUtil.getComponentID();
+export function resolveComponentContext() {
+  const slideType =
+    typeof globalUtil.getSlidePanelType === 'function'
+      ? globalUtil.getSlidePanelType()
+      : '';
+  const queryComponentId =
+    typeof globalUtil.getSlidePanelComponentID === 'function'
+      ? globalUtil.getSlidePanelComponentID()
+      : '';
+  const routeComponentId =
+    typeof globalUtil.getComponentID === 'function'
+      ? globalUtil.getComponentID()
+      : '';
 
   if (slideType === 'components' && queryComponentId) {
     return {
@@ -101,7 +110,7 @@ function resolveComponentContext() {
   return { componentId: '', componentAlias: '', componentSource: '' };
 }
 
-function resolveComponentRuntimeId(state = {}, fallbackComponentId = '') {
+export function resolveComponentRuntimeId(state = {}, fallbackComponentId = '') {
   if (!fallbackComponentId) {
     return '';
   }
@@ -139,6 +148,7 @@ export function isAgentRouteHidden(location = {}) {
   const pathname = normalizeRoutePath(getWindowRouteSignature(location));
 
   return (
+    /^\/agent(\/|$)/.test(pathname) ||
     /^\/user(\/|$)/.test(pathname) ||
     /^\/oauth(\/|$)/.test(pathname) ||
     /^\/enterprise\/[^/]+\/shell(\/|$)/.test(pathname) ||

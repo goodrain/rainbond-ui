@@ -1,12 +1,16 @@
 import { createAgentChatBridge } from '../../services/agentChatBridge';
 import React, { Component } from 'react';
-import { Button, Icon, Spin } from 'antd';
+import { Button, Icon, Layout, Spin } from 'antd';
 import { connect } from 'dva';
 import { routerRedux } from 'dva/router';
 import { formatMessage } from '@/utils/intl';
+import GlobalHeader from '../../components/GlobalHeader';
+import TeamHeader from '../../layouts/components/TeamHeader';
+import defaultLogo from '../../../public/logo-icon.png';
 import { SystemJS } from '../../utils/importPlugins';
 import { createAgentAppLoader } from '../../utils/agentAppLoader';
 import {
+  buildAgentPagePath,
   selectAgentPlugin,
   isEnabledAgentPlugin,
   publicAgentUser,
@@ -18,7 +22,9 @@ import {
   getInstalledAgentPagePlugins,
   createAgentUserReader
 } from '../../services/agentPage';
+import { fetchMyTeams } from '../../services/api';
 import globalUtil from '../../utils/global';
+import rainbondUtil from '../../utils/rainbond';
 import cookie from '../../utils/cookie';
 import styles from './index.less';
 
@@ -28,15 +34,17 @@ const text = (key) => formatMessage({ id: `agentPage.${key}` });
 @connect(({ user, global, agent }) => ({
   currentUser: user.currentUser,
   rainbondInfo: global.rainbondInfo,
+  enterprise: global.enterprise,
   initialDraft: agent && agent.draft
 }))
 export default class AgentPage extends Component {
-  state = { status: 'loading', plugin: null };
+  state = { status: 'loading', plugin: null, userTeams: [] };
 
   componentDidMount() {
     this.active = true;
     this.initialDraft = this.props.initialDraft || '';
     this.props.dispatch({ type: 'agent/hide' });
+    this.syncWorkspaceCookies(this.query().get('teamName') || '', this.regionName());
     this.load();
   }
 
@@ -48,13 +56,21 @@ export default class AgentPage extends Component {
       ) {
         this.initialDraft = '';
       }
+      this.resolvedDefaultTeam = null;
       this.load();
-    } else if (this.instance) {
-      try {
-        this.instance.update(this.options());
-      } catch (error) {
-        this.disposeInstance();
-        this.setState({ status: 'failed' });
+    } else {
+      const queryTeamName = this.query().get('teamName') || '';
+      if (queryTeamName) {
+        this.resolvedDefaultTeam = null;
+        this.syncWorkspaceCookies(queryTeamName, this.regionName());
+      }
+      if (this.instance) {
+        try {
+          this.instance.update(this.options());
+        } catch (error) {
+          this.disposeInstance();
+          this.setState({ status: 'failed' });
+        }
       }
     }
   }
@@ -67,6 +83,11 @@ export default class AgentPage extends Component {
 
   query = (props = this.props) =>
     new URLSearchParams((props.location && props.location.search) || '');
+
+  enterpriseId = (props = this.props) =>
+    (props.enterprise && props.enterprise.enterprise_id) ||
+    (props.currentUser && props.currentUser.enterprise_id) ||
+    '';
 
   regionName = (props = this.props) => {
     const user = props.currentUser || {};
@@ -82,10 +103,133 @@ export default class AgentPage extends Component {
     );
   };
 
+  teamName = (props = this.props) => {
+    const queryTeam = this.query(props).get('teamName') || '';
+    if (queryTeam) {
+      return queryTeam;
+    }
+    const region = this.regionName(props);
+    return (
+      (this.resolvedDefaultTeam &&
+        this.resolvedDefaultTeam.regionName === region &&
+        this.resolvedDefaultTeam.teamName) ||
+      ''
+    );
+  };
+
+  getAvailableTeams = () => {
+    const { currentUser } = this.props;
+    if (
+      currentUser &&
+      Array.isArray(currentUser.teams) &&
+      currentUser.teams.length > 0
+    ) {
+      return currentUser.teams;
+    }
+    return this.state.userTeams || [];
+  };
+
+  teamHasRegion = (team, regionName) => {
+    if (!team || !regionName) {
+      return false;
+    }
+    const regions = team.region_list || team.region || [];
+    return (Array.isArray(regions) ? regions : [regions]).some(
+      (region) =>
+        (typeof region === 'string'
+          ? region
+          : region && (region.team_region_name || region.region_name)) ===
+        regionName
+    );
+  };
+
+  syncWorkspaceCookies = (teamName, regionName) => {
+    if (teamName && regionName) {
+      cookie.set('team_name', teamName);
+      cookie.set('region_name', regionName);
+    }
+  };
+
+  handleHeaderTeamChange = (item) => {
+    if (item && item.teamName && item.regionName) {
+      this.syncWorkspaceCookies(item.teamName, item.regionName);
+    }
+  };
+
+  renderTeamHeader = () => {
+    const { enterprise } = this.props;
+    const regionName = this.regionName();
+    const teamName = this.teamName();
+    const enterpriseId = this.enterpriseId();
+    const teams = this.getAvailableTeams();
+    const matchedTeam = teamName
+      ? teams.find((item) => (item.team_name || item.tenant_name) === teamName)
+      : null;
+    const matchedRegions =
+      matchedTeam && (matchedTeam.region_list || matchedTeam.region);
+    const matchedRegion =
+      regionName && Array.isArray(matchedRegions)
+        ? matchedRegions.find(
+            (item) =>
+              (typeof item === 'string'
+                ? item
+                : item && (item.team_region_name || item.region_name)) ===
+              regionName
+          )
+        : null;
+
+    const currentEnterprise =
+      enterprise && enterprise.enterprise_id
+        ? enterprise
+        : enterpriseId
+        ? { enterprise_id: enterpriseId }
+        : {};
+    const currentTeam = teamName
+      ? {
+          ...(matchedTeam || {}),
+          team_name: teamName,
+          team_alias:
+            (matchedTeam &&
+              (matchedTeam.team_alias || matchedTeam.tenant_alias)) ||
+            teamName
+        }
+      : null;
+    const currentRegion = regionName
+      ? {
+          ...(matchedRegion && typeof matchedRegion === 'object'
+            ? matchedRegion
+            : {}),
+          team_region_name: regionName,
+          team_region_alias:
+            (matchedRegion &&
+              typeof matchedRegion === 'object' &&
+              (matchedRegion.team_region_alias || matchedRegion.region_alias)) ||
+            regionName
+        }
+      : null;
+
+    return (
+      <TeamHeader
+        teamName={teamName}
+        currentEnterprise={currentEnterprise}
+        currentTeam={currentTeam}
+        currentRegion={currentRegion}
+        changeTeam={this.handleHeaderTeamChange}
+        getTeamLink={(item) =>
+          buildAgentPagePath({
+            regionName: item.regionName,
+            teamName: item.teamName,
+            returnTo: this.query().get('returnTo')
+          })
+        }
+      />
+    );
+  };
+
   scopeKey = (props) =>
     JSON.stringify([
       props.currentUser && props.currentUser.user_id,
-      props.currentUser && props.currentUser.enterprise_id,
+      this.enterpriseId(props),
       this.regionName(props),
       isRainbondInfoAgentEnabled(props.rainbondInfo)
     ]);
@@ -95,11 +239,12 @@ export default class AgentPage extends Component {
     const query = this.query();
     return {
       user,
-      enterpriseId: user.enterprise_id,
+      enterpriseId: this.enterpriseId() || user.enterprise_id,
       regionName: this.regionName(),
-      teamName: query.get('teamName') || '',
+      teamName: this.teamName(),
       appId: query.get('appId') || '',
-      sessionId: query.get('sessionId') || '',
+      componentId: query.get('componentId') || '',
+      componentName: query.get('componentName') || '',
       locale: cookie.get('language') || 'zh-CN',
       theme: { primaryColor: globalUtil.getPublicColor('primary-color') },
       initialDraft: this.initialDraft || ''
@@ -122,17 +267,31 @@ export default class AgentPage extends Component {
             this.active &&
             this.generation === generation &&
             scope === this.scopeKey(this.props),
-          onSelect: (value) => {
+          onSelect: (value = {}) => {
             const query = this.query();
-            ['teamName', 'appId', 'sessionId'].forEach((key) => {
-              if (value[key]) query.set(key, value[key]);
-              else query.delete(key);
-            });
+            const currentAppId = query.get('appId') || '';
+            const nextAppId = value.appId || '';
+            ['teamName', 'appId', 'componentId', 'componentName'].forEach(
+              (key) => {
+                if (value[key]) query.set(key, value[key]);
+                else query.delete(key);
+              }
+            );
+            if (nextAppId !== currentAppId && !value.componentId) {
+              query.delete('componentId');
+              query.delete('componentName');
+            }
+            query.delete('sessionId');
+            const regionName = this.regionName();
+            if (value.teamName && regionName) {
+              this.syncWorkspaceCookies(value.teamName, regionName);
+            }
+            const nextSearch = query.toString();
             this.props.dispatch(
               routerRedux.replace(
-                `/agent/${encodeURIComponent(
-                  this.regionName()
-                )}?${query.toString()}`
+                `/agent/${encodeURIComponent(regionName)}${
+                  nextSearch ? `?${nextSearch}` : ''
+                }`
               )
             );
           }
@@ -211,6 +370,7 @@ export default class AgentPage extends Component {
       this.active &&
       this.generation === generation &&
       scope === this.scopeKey(this.props);
+    this.resolvedDefaultTeam = null;
     this.disposeInstance();
     this.setState({ status: 'loading', plugin: null });
     try {
@@ -222,6 +382,49 @@ export default class AgentPage extends Component {
       if (!enterpriseId || !regionName) {
         this.setState({ status: 'noRegion' });
         return;
+      }
+      let activeTeamName = this.query().get('teamName') || '';
+      if (!activeTeamName) {
+        const userTeams =
+          this.props.currentUser && this.props.currentUser.teams;
+        let teams =
+          Array.isArray(userTeams) && userTeams.length > 0 ? userTeams : null;
+        if (!teams && typeof fetchMyTeams === 'function') {
+          try {
+            const teamRes = await fetchMyTeams({
+              enterprise_id: enterpriseId,
+              page: 1,
+              page_size: 100
+            });
+            if (!isCurrent()) return;
+            teams = Array.isArray(teamRes && teamRes.list) ? teamRes.list : [];
+            this.setState({ userTeams: teams });
+          } catch (error) {
+            if (!isCurrent()) return;
+            teams = [];
+          }
+        }
+        const matchedTeam = (teams || []).find((team) =>
+          this.teamHasRegion(team, regionName)
+        );
+        activeTeamName =
+          (matchedTeam && (matchedTeam.team_name || matchedTeam.tenant_name)) ||
+          '';
+        if (!activeTeamName) {
+          this.setState({ status: 'noTeam' });
+          return;
+        }
+        this.resolvedDefaultTeam = { regionName, teamName: activeTeamName };
+        this.syncWorkspaceCookies(activeTeamName, regionName);
+        const query = this.query();
+        query.set('teamName', activeTeamName);
+        this.props.dispatch(
+          routerRedux.replace(
+            `/agent/${encodeURIComponent(regionName)}?${query.toString()}`
+          )
+        );
+      } else {
+        this.syncWorkspaceCookies(activeTeamName, regionName);
       }
       const access = await getAgentPageAccess();
       if (!isCurrent()) return;
@@ -290,49 +493,64 @@ export default class AgentPage extends Component {
 
   render() {
     const { status } = this.state;
-    const admin =
-      this.props.currentUser && this.props.currentUser.is_enterprise_admin;
+    const { currentUser, rainbondInfo, enterprise } = this.props;
+    const enterpriseId = this.enterpriseId();
+    const fetchLogo =
+      rainbondUtil.fetchLogo(rainbondInfo, enterprise) || defaultLogo;
+    const admin = currentUser && currentUser.is_enterprise_admin;
     const installationState = ['missing', 'disabled', 'upgrade'].includes(
       status
     );
     return (
-      <main className={styles.page} aria-label={text('title')}>
-        <div
-          className={styles.slot}
-          ref={(node) => {
-            this.slot = node;
-          }}
-          aria-hidden={status !== 'ready'}
+      <Layout className={styles.layout}>
+        <GlobalHeader
+          eid={enterpriseId}
+          logo={fetchLogo}
+          currentUser={currentUser}
+          collapsed={false}
+          isMobile={false}
+          customHeader={this.renderTeamHeader}
         />
-        {status !== 'ready' && (
-          <section className={styles.status} role="status" aria-live="polite">
-            {status === 'loading' ? (
-              <Spin size="large" />
-            ) : (
-              <Icon
-                className={styles.statusIcon}
-                type={installationState ? 'appstore' : 'info-circle'}
-              />
-            )}
-            <h1>{text(`${status}.title`)}</h1>
-            <p>{text(`${status}.description`)}</p>
-            {installationState && !admin && <p>{text('contactAdmin')}</p>}
-            <div className={styles.actions}>
-              <Button onClick={this.back}>{text('back')}</Button>
-              {installationState && admin && (
-                <Button type="primary" onClick={this.openExtension}>
-                  {text('extension')}
-                </Button>
+        <main className={styles.page} aria-label={text('title')}>
+          <div
+            className={styles.slot}
+            ref={(node) => {
+              this.slot = node;
+            }}
+            aria-hidden={status !== 'ready'}
+          />
+          {status !== 'ready' && (
+            <section className={styles.status} role="status" aria-live="polite">
+              {status === 'loading' ? (
+                <Spin size="large" />
+              ) : (
+                <Icon
+                  className={styles.statusIcon}
+                  type={installationState ? 'appstore' : 'info-circle'}
+                />
               )}
-              {['failed', 'upgrade', 'missing', 'disabled'].includes(
-                status
-              ) && (
-                <Button onClick={() => this.load(true)}>{text('retry')}</Button>
-              )}
-            </div>
-          </section>
-        )}
-      </main>
+              <h1>{text(`${status}.title`)}</h1>
+              <p>{text(`${status}.description`)}</p>
+              {installationState && !admin && <p>{text('contactAdmin')}</p>}
+              <div className={styles.actions}>
+                <Button onClick={this.back}>{text('back')}</Button>
+                {installationState && admin && (
+                  <Button type="primary" onClick={this.openExtension}>
+                    {text('extension')}
+                  </Button>
+                )}
+                {['failed', 'upgrade', 'missing', 'disabled'].includes(
+                  status
+                ) && (
+                  <Button onClick={() => this.load(true)}>
+                    {text('retry')}
+                  </Button>
+                )}
+              </div>
+            </section>
+          )}
+        </main>
+      </Layout>
     );
   }
 }

@@ -118,4 +118,28 @@ assert.strictEqual(
   'component context should keep the selected component alias for navigation'
 );
 
+const { isAgentRouteHidden } = loadAgentContextModule(
+  globalUtil,
+  '#/agent/rainbond?teamName=demo'
+);
+assert.strictEqual(
+  isAgentRouteHidden(),
+  true,
+  'AI assistant entry button should be hidden on /agent/:regionName routes'
+);
+assert.strictEqual(
+  isAgentRouteHidden({ pathname: '/agent' }),
+  true,
+  'AI assistant entry button should be hidden on /agent route'
+);
+const { isAgentRouteHidden: isHiddenOnTeam } = loadAgentContextModule(
+  globalUtil,
+  '#/team/demo/region/test/index'
+);
+assert.strictEqual(
+  isHiddenOnTeam(),
+  false,
+  'AI assistant entry button should remain visible on team workspace routes'
+);
+
 console.log('agent context tests passed');

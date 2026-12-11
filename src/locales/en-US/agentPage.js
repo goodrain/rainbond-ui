@@ -18,6 +18,8 @@ export default {
   'agentPage.hidden.description': 'Your platform administrator has turned off the AI Assistant entry.',
   'agentPage.noRegion.title': 'Select a cluster first',
   'agentPage.noRegion.description': 'Return to the console and open AI Assistant from the intended cluster.',
+  'agentPage.noTeam.title': 'No workspace available in this cluster',
+  'agentPage.noTeam.description': 'Switch to a workspace in another cluster using the header selector above, or ask an administrator for workspace access.',
   'agentPage.failed.title': 'Could not load the agent page',
   'agentPage.failed.description': 'Check that the cluster and plugin service are available, then reload.',
 };

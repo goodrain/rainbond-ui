@@ -20,12 +20,32 @@ const deferred = () => {
 const tick = () => new Promise(resolve => setImmediate(resolve));
 
 function harness(overrides = {}) {
-  const calls = { access: 0, plugins: 0, imports: 0, mounts: 0, disposals: 0, updates: [], dispatches: [] };
+  const calls = { access: 0, plugins: 0, imports: 0, mounts: 0, disposals: 0, updates: [], dispatches: [], cookies: {} };
+  const box = ({ children }) => React.createElement('div', null, children);
+  const { props: propOverrides, ...sandboxOverrides } = overrides;
   const sandbox = {
     module: { exports: {} }, React, Component: React.Component, URLSearchParams, ...policy, isRainbondInfoAgentEnabled,
     document: { createElement: () => ({ style: {}, remove() { this.removed = true; } }) },
-    cookie: { get: () => '' }, globalUtil: { getPublicColor: () => '#155aef' },
-    createAgentChatBridge: () => ({}),
+    cookie: {
+      get: key => calls.cookies[key] || '',
+      set: (key, value) => { calls.cookies[key] = value; }
+    },
+    globalUtil: { getPublicColor: () => '#155aef' },
+    rainbondUtil: { fetchLogo: () => 'logo.png' },
+    defaultLogo: 'default-logo.png',
+    Layout: box,
+    GlobalHeader: box,
+    TeamHeader: box,
+    Button: box,
+    Icon: box,
+    Spin: box,
+    styles: {},
+    text: key => key,
+    fetchMyTeams: async () => ({ list: [] }),
+    createAgentChatBridge: ({ onSelect } = {}) => {
+      calls.onSelect = onSelect;
+      return {};
+    },
     createAgentUserReader: readUser => async () => policy.publicAgentUser(readUser()),
     getAgentPageAccess: async () => { calls.access++; return { can_open_agent: true }; },
     getInstalledAgentPagePlugins: async () => { calls.plugins++; return [plugin]; },
@@ -34,12 +54,17 @@ function harness(overrides = {}) {
         update(options) { calls.updates.push(options); }, unmount() { calls.disposals++; },
       }; },
     }; },
-    routerRedux: { push: path => ({ type: 'navigate', path }) }, ...overrides,
+    routerRedux: {
+      push: path => ({ type: 'navigate', path }),
+      replace: path => ({ type: 'replace', path })
+    },
+    ...sandboxOverrides,
   };
   vm.runInNewContext(code, sandbox);
   const props = { currentUser: { user_id: 1, enterprise_id: 'e', nick_name: 'User', token: 'secret' },
     match: { params: { regionName: 'a' } }, location: { search: '?teamName=t&returnTo=%2Fteam%2Ft%2Fregion%2Fa%2Findex' },
     dispatch: value => { calls.dispatches.push(value); },
+    ...propOverrides,
   };
   const page = new sandbox.module.exports(props);
   page.active = true;
@@ -139,6 +164,9 @@ test('context refresh stays inside the existing root and logout does not leak us
   page.props = { ...page.props, location: { search: '?teamName=other' } };
   page.componentDidUpdate(previous);
   assert.equal(calls.updates[0].context.teamName, 'other');
+  assert.equal(calls.cookies.team_name, 'other');
+  assert.equal(calls.cookies.region_name, 'a');
+  assert.equal(calls.mounts, 1);
   const beforeLogout = page.props;
   page.props = { ...page.props, currentUser: null };
   page.componentDidUpdate(beforeLogout);
@@ -147,4 +175,108 @@ test('context refresh stays inside the existing root and logout does not leak us
   assert.equal(page.state.status, 'noRegion');
   assert.equal(calls.disposals, 1);
   assert.equal(page.buildContext().user.token, undefined);
+});
+
+test('cluster entry without teamName resolves first workspace, syncs URL & cookies, and handles empty cluster teams', async () => {
+  // 1. Resolves from currentUser.teams when present
+  let mountedContext;
+  const fromUserTeams = harness({
+    props: {
+      currentUser: {
+        user_id: 1,
+        enterprise_id: 'e',
+        teams: [
+          { team_name: 'other-cluster-team', region: [{ team_region_name: 'b' }] },
+          { team_name: 'target-team', team_alias: 'Target Team', region: [{ team_region_name: 'a', team_region_alias: 'Cluster A' }] }
+        ]
+      },
+      match: { params: { regionName: 'a' } },
+      location: { search: '?returnTo=%2Fenterprise%2Fe%2Fclusters' }
+    },
+    loadAgentApp: async () => ({
+      mount(_node, options) {
+        mountedContext = options.context;
+        return { update() {}, unmount() {} };
+      }
+    })
+  });
+  await fromUserTeams.page.load();
+  assert.equal(fromUserTeams.page.state.status, 'ready');
+  assert.equal(mountedContext.teamName, 'target-team');
+  assert.equal(fromUserTeams.calls.cookies.team_name, 'target-team');
+  assert.equal(fromUserTeams.calls.cookies.region_name, 'a');
+  const replaceAction = fromUserTeams.calls.dispatches.find(d => d.type === 'replace');
+  assert.match(replaceAction.path, /^\/agent\/a\?/);
+  assert.match(replaceAction.path, /teamName=target-team/);
+
+  // 2. Falls back to fetchMyTeams when currentUser.teams is empty
+  const fromApi = harness({
+    props: {
+      currentUser: { user_id: 1, enterprise_id: 'e', teams: [] },
+      match: { params: { regionName: 'a' } },
+      location: { search: '' }
+    },
+    fetchMyTeams: async () => ({
+      list: [{ team_name: 'api-team', region_list: ['a'] }]
+    })
+  });
+  await fromApi.page.load();
+  assert.equal(fromApi.page.state.status, 'ready');
+  assert.equal(fromApi.calls.cookies.team_name, 'api-team');
+  assert.ok(fromApi.calls.dispatches.some(d => d.type === 'replace' && /teamName=api-team/.test(d.path)));
+
+  // 3. Shows noTeam state when cluster has zero workspaces for user
+  const emptyCluster = harness({
+    props: {
+      currentUser: {
+        user_id: 1,
+        enterprise_id: 'e',
+        teams: [{ team_name: 'other-team', region: [{ team_region_name: 'b' }] }]
+      },
+      match: { params: { regionName: 'a' } },
+      location: { search: '' }
+    }
+  });
+  await emptyCluster.page.load();
+  assert.equal(emptyCluster.page.state.status, 'noTeam');
+  assert.equal(emptyCluster.calls.mounts, 0);
+  const teamHeader = emptyCluster.page.renderTeamHeader();
+  assert.equal(
+    teamHeader.props.getTeamLink({ teamName: 'other-team', regionName: 'b' }),
+    '/agent/b?teamName=other-team'
+  );
+});
+
+test('buildContext and onSelect pass componentId/componentName and omit sessionId', async () => {
+  const { page, calls } = harness({
+    props: {
+      location: { search: '?teamName=t&appId=8&componentId=svc-1&componentName=API%E6%9C%8D%E5%8A%A1&sessionId=legacy&returnTo=%2Fteam%2Ft%2Fregion%2Fa%2Fapps%2F8%2Foverview' }
+    }
+  });
+  const ctx = page.buildContext();
+  assert.equal(ctx.teamName, 't');
+  assert.equal(ctx.appId, '8');
+  assert.equal(ctx.componentId, 'svc-1');
+  assert.equal(ctx.componentName, 'API服务');
+  assert.equal('sessionId' in ctx, false);
+
+  await page.load();
+  // Switch app without componentId: deletes componentId, componentName, and sessionId
+  calls.onSelect({ teamName: 't', appId: '9', sessionId: 's-new' });
+  const appSwitch = calls.dispatches.filter(d => d.type === 'replace').at(-1);
+  const appParams = new URLSearchParams(appSwitch.path.split('?')[1]);
+  assert.equal(appParams.get('teamName'), 't');
+  assert.equal(appParams.get('appId'), '9');
+  assert.equal(appParams.get('componentId'), null);
+  assert.equal(appParams.get('componentName'), null);
+  assert.equal(appParams.get('sessionId'), null);
+
+  // Explicit component selection preserves componentId & componentName
+  calls.onSelect({ teamName: 't2', appId: '9', componentId: 'svc-2', componentName: 'Worker' });
+  const compSwitch = calls.dispatches.filter(d => d.type === 'replace').at(-1);
+  const compParams = new URLSearchParams(compSwitch.path.split('?')[1]);
+  assert.equal(compParams.get('teamName'), 't2');
+  assert.equal(compParams.get('componentId'), 'svc-2');
+  assert.equal(compParams.get('componentName'), 'Worker');
+  assert.equal(calls.cookies.team_name, 't2');
 });

@@ -43,15 +43,24 @@ export default class SelectTeam extends PureComponent {
     });
   };
   loadUserTeams = () => {
+    const { dispatch, currentEnterprise, currentUser } = this.props;
+    const { page, page_size, queryName } = this.state;
+    const enterpriseId =
+      (currentEnterprise && currentEnterprise.enterprise_id) ||
+      (currentUser && currentUser.enterprise_id);
+    if (!enterpriseId) {
+      if (this._isMounted) {
+        this.setState({ loading: false });
+      }
+      return;
+    }
     if (this._isMounted) {
       this.setState({ loading: true });
     }
-    const { dispatch, currentEnterprise } = this.props;
-    const { page, page_size, queryName } = this.state;
     dispatch({
       type: 'global/fetchMyTeams',
       payload: {
-        enterprise_id: currentEnterprise.enterprise_id,
+        enterprise_id: enterpriseId,
         name: queryName,
         page,
         page_size
@@ -100,11 +109,20 @@ export default class SelectTeam extends PureComponent {
     }
   }
   getTeamRegionItems = teams => {
-    const { currentUser, currentTeam, currentRegion } = this.props;
+    const { currentUser, currentTeam, currentRegion, getTeamLink } = this.props;
     const { queryName } = this.state;
     const currentTeamName = currentTeam && currentTeam.team_name;
     const currentRegionName = currentRegion && currentRegion.team_region_name;
     const items = [];
+    const resolveTeamLink = item =>
+      typeof getTeamLink === 'function'
+        ? getTeamLink({
+            teamName: item.teamName,
+            teamAlias: item.teamAlias,
+            regionName: item.regionName,
+            regionAlias: item.regionAlias
+          })
+        : `/team/${item.teamName}/region/${item.regionName}/index`;
 
     const addTeamRegions = team => {
       if (!team || !team.team_name) {
@@ -121,11 +139,11 @@ export default class SelectTeam extends PureComponent {
           teamName: team.team_name,
           teamAlias: team.team_alias || teamInfo.team_alias || team.team_name,
           regionName: region.team_region_name,
-          regionAlias: region.team_region_alias || region.team_region_name,
-          link: `/team/${team.team_name}/region/${region.team_region_name}/index`
+          regionAlias: region.team_region_alias || region.team_region_name
         };
         items.push({
           ...item,
+          link: resolveTeamLink(item),
           isCurrent:
             item.teamName === currentTeamName &&
             item.regionName === currentRegionName
@@ -144,7 +162,7 @@ export default class SelectTeam extends PureComponent {
           region => region.team_region_name === currentRegionName
         ) || currentRegion;
 
-      items.unshift({
+      const currentItem = {
         key: `${currentTeamName}-${currentRegionName}`,
         teamName: currentTeamName,
         teamAlias:
@@ -155,8 +173,11 @@ export default class SelectTeam extends PureComponent {
         regionAlias:
           (currentRegionInfo && currentRegionInfo.team_region_alias) ||
           currentRegionName,
-        link: `/team/${currentTeamName}/region/${currentRegionName}/index`,
         isCurrent: true
+      };
+      items.unshift({
+        ...currentItem,
+        link: resolveTeamLink(currentItem)
       });
     }
 
@@ -178,7 +199,11 @@ export default class SelectTeam extends PureComponent {
     // 从最新的 userTeamList 中获取当前团队的最新名称
     const updatedCurrentTeam = userTeamList.find(team => team.team_name === currentTeam?.team_name);
     const currentUserTeam = userUtil.getTeamByTeamName(currentUser, currentTeam?.team_name);
-    const displayTeamAlias = updatedCurrentTeam?.team_alias || currentUserTeam?.team_alias || currentTeam?.team_alias;
+    const displayTeamAlias =
+      updatedCurrentTeam?.team_alias ||
+      currentUserTeam?.team_alias ||
+      currentTeam?.team_alias ||
+      formatMessage({ id: 'header.team.select', defaultMessage: '选择工作空间' });
     const items = this.getTeamRegionItems(userTeamList || []);
     const dropdown = (
       <div className={style.dropBox}>
@@ -204,7 +229,10 @@ export default class SelectTeam extends PureComponent {
                           to={item.link}
                           title={`${item.teamAlias} | ${item.regionAlias}`}
                           aria-current={item.isCurrent ? 'page' : undefined}
-                          onClick={()=>{changeTeam && changeTeam()}}
+                          onClick={() => {
+                            this.handleOut();
+                            changeTeam && changeTeam(item);
+                          }}
                           className={`${style.teamItem} ${item.isCurrent ? style.teamItemCurrent : ''}`}
                         >
                           <div className={style.teamItemContent}>

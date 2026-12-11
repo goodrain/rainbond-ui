@@ -28,7 +28,10 @@ test('real React 16 mount reaches ready while React owns the reserved context pr
     const sandbox = {
       module: { exports: {} }, React, Component: React.Component, URLSearchParams,
       document: dom.window.document, ...policy, isRainbondInfoAgentEnabled,
-      cookie: { get: () => '' }, globalUtil: { getPublicColor: () => '#155aef' },
+      cookie: { get: () => '', set: () => {} }, globalUtil: { getPublicColor: () => '#155aef' },
+      rainbondUtil: { fetchLogo: () => 'logo.png' }, defaultLogo: 'default-logo.png',
+      Layout: box, GlobalHeader: box, TeamHeader: box,
+      fetchMyTeams: async () => ({ list: [{ team_name: 't', team_alias: 'T', region: [{ team_region_name: 'r', team_region_alias: 'R' }] }] }),
       text: key => key, styles: {}, Button: box, Icon: box, Spin: box,
       createAgentChatBridge: () => ({}),
       createAgentUserReader: read => async () => policy.publicAgentUser(read()),
@@ -38,7 +41,7 @@ test('real React 16 mount reaches ready while React owns the reserved context pr
         node.textContent = `${options.page}:${options.context.regionName}`;
         return { update() {}, unmount() { node.textContent = ''; disposed++; } };
       } }),
-      routerRedux: { push: path => path },
+      routerRedux: { push: path => path, replace: path => path },
     };
     vm.runInNewContext(code, sandbox);
     let instance;

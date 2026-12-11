@@ -13,7 +13,8 @@ export default function TeamHeader(props) {
     currentRegion,
     nobleIcon,
     upDataHeader,
-    changeTeam
+    changeTeam,
+    getTeamLink
   } = props;
   return (
     <div className={headerStype.itemBox}>
@@ -33,6 +34,7 @@ export default function TeamHeader(props) {
             currentTeam={currentTeam}
             currentRegion={currentRegion}
             changeTeam={changeTeam}
+            getTeamLink={getTeamLink}
           />
         </div>
       )}

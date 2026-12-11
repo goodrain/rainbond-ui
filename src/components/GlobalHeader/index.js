@@ -22,7 +22,12 @@ import ProductServiceDrawer from '../ProductServiceDrawer';
 import styles from './index.less';
 import cookie from '../../utils/cookie';
 import globalUtil from '../../utils/global';
-import { isAgentRouteHidden } from '../../utils/agentContext';
+import {
+  getAgentRouteSignature,
+  isAgentRouteHidden,
+  resolveComponentContext,
+  resolveComponentRuntimeId
+} from '../../utils/agentContext';
 import { isPluginBaseId, shouldFetchUserBalanceForPlugins } from '../../utils/pluginArchUtils';
 import { isRainbondInfoAgentEnabled } from '../../utils/agentVisibility';
 import { buildPortalSsoUrl } from '../../utils/portal';
@@ -268,10 +273,12 @@ class GlobalHeader extends PureComponent {
    * 获取当前激活的视图索引
    */
   getActiveViewIndex = () => {
-    const currentPath = window.location.hash || window.location.pathname;
-    if (currentPath.includes('/team/')) return 0;
-    if (currentPath.includes('/explore/')) return 1;
-    if (currentPath.includes('/enterprise/')) return 2;
+    const route = getAgentRouteSignature();
+    const pathname = route.split('?')[0] || '/';
+    if (/^\/agent(\/|$)/.test(pathname)) return -1;
+    if (pathname.includes('/team/')) return 0;
+    if (pathname.includes('/explore/')) return 1;
+    if (pathname.includes('/enterprise/')) return 2;
     return 0; // 默认工作空间
   };
 
@@ -289,6 +296,17 @@ class GlobalHeader extends PureComponent {
 
       // 如果激活索引没变，不更新
       if (this.lastActiveIndex === activeIndex) {
+        return;
+      }
+
+      if (activeIndex < 0) {
+        this.lastActiveIndex = activeIndex;
+        this.setState({
+          sliderStyle: {
+            left: 3,
+            width: 0
+          }
+        });
         return;
       }
 
@@ -566,6 +584,7 @@ class GlobalHeader extends PureComponent {
       if (regionsSettled || !isCurrent()) return;
       regionsSettled = true;
       const valid = isSuccessfulPluginResponse(res);
+      this.enterpriseClusters = valid && Array.isArray(res.list) ? res.list : [];
       if (valid && res.list.length === 0) {
         loadByRegions([], true);
         return;
@@ -1014,17 +1033,134 @@ class GlobalHeader extends PureComponent {
     this.navigateToAgentPage();
   };
 
+  resolveClusterRegionName = (value) => {
+    if (!value) {
+      return '';
+    }
+    const target = String(value);
+    const clusters = Array.isArray(this.enterpriseClusters) ? this.enterpriseClusters : [];
+    const matchedCluster = clusters.find(
+      item => item && (item.region_name === target || String(item.region_id) === target)
+    );
+    if (matchedCluster && matchedCluster.region_name) {
+      return matchedCluster.region_name;
+    }
+    const teams = (this.props.currentUser && this.props.currentUser.teams) || [];
+    for (let i = 0; i < teams.length; i += 1) {
+      const regions = (teams[i] && (teams[i].region_list || teams[i].region)) || [];
+      const list = Array.isArray(regions) ? regions : [regions];
+      const matched = list.find(
+        item =>
+          item &&
+          typeof item === 'object' &&
+          ((item.team_region_name || item.region_name) === target ||
+            (item.region_id !== undefined && String(item.region_id) === target))
+      );
+      if (matched) {
+        return matched.team_region_name || matched.region_name || target;
+      }
+    }
+    return target;
+  };
+
   navigateToAgentPage = () => {
-    const regionName = globalUtil.getCurrRegionName() || cookie.get('region_name') || this.getFallbackPluginRegionName();
-    const currentPath = (window.location.hash || window.location.pathname).replace(/^#/, '');
+    const rawRoute = getAgentRouteSignature();
+    const [pathname, search = ''] = rawRoute.split('?');
+    const routeQuery = new URLSearchParams(search);
+    const queryRegionName = routeQuery.get('regionName') || '';
+    let regionName = '';
+    let teamName = '';
+    let appId = '';
+    let componentId = '';
+    let componentName = '';
+
+    if (/^\/enterprise(\/|$)/.test(pathname)) {
+      const enterpriseRegionMatch = pathname.match(/^\/enterprise\/[^/]+\/region\/([^/]+)/);
+      const clusterManageMatch = pathname.match(
+        /^\/enterprise\/[^/]+\/clusters\/(?:ClustersMGT|NodeMGT)\/([^/]+)/
+      );
+      const clusterDashboardMatch = pathname.match(
+        /^\/enterprise\/[^/]+\/clusters\/([^/]+)\/dashboard/
+      );
+      const pluginRegionMatch = pathname.match(
+        /^\/enterprise\/[^/]+\/plugins\/([^/]+)\/[^/]+/
+      );
+      const rawRegionOrCluster =
+        (enterpriseRegionMatch && decodeURIComponent(enterpriseRegionMatch[1])) ||
+        (clusterManageMatch && decodeURIComponent(clusterManageMatch[1])) ||
+        (clusterDashboardMatch && decodeURIComponent(clusterDashboardMatch[1])) ||
+        (pluginRegionMatch && decodeURIComponent(pluginRegionMatch[1])) ||
+        queryRegionName;
+      regionName =
+        this.resolveClusterRegionName(rawRegionOrCluster) ||
+        cookie.get('region_name') ||
+        this.getFallbackPluginRegionName();
+    } else if (/^\/team\/([^/]+)\/region\/([^/]+)(\/|$)/.test(pathname)) {
+      const teamMatch = pathname.match(/^\/team\/([^/]+)\/region\/([^/]+)/);
+      teamName = (teamMatch && decodeURIComponent(teamMatch[1])) || globalUtil.getCurrTeamName();
+      regionName = (teamMatch && decodeURIComponent(teamMatch[2])) || globalUtil.getCurrRegionName();
+
+      const resolvedComponent = resolveComponentContext();
+      const queryComponentId =
+        routeQuery.get('type') === 'components' ? routeQuery.get('componentID') || '' : '';
+      const routeComponentMatch = pathname.match(/\/components\/([^/]+)/);
+      const rawComponentId =
+        (resolvedComponent && resolvedComponent.componentId) ||
+        queryComponentId ||
+        (routeComponentMatch ? decodeURIComponent(routeComponentMatch[1]) : '');
+      const service = this.props.appDetail && this.props.appDetail.service;
+      const serviceAliases = service
+        ? [
+            service.service_alias,
+            service.service_cname,
+            service.service_id,
+            service.service_key
+          ].filter(Boolean)
+        : [];
+      const serviceMatches =
+        !!rawComponentId &&
+        !!service &&
+        (serviceAliases.length === 0 || serviceAliases.indexOf(rawComponentId) > -1);
+
+      appId =
+        globalUtil.getAppID(rawRoute) ||
+        routeQuery.get('group_id') ||
+        routeQuery.get('appId') ||
+        routeQuery.get('appID') ||
+        (serviceMatches && service.group_id ? String(service.group_id) : '') ||
+        '';
+
+      if (rawComponentId) {
+        componentId = resolveComponentRuntimeId(
+          { appControl: { appDetail: this.props.appDetail } },
+          rawComponentId
+        );
+        if (serviceMatches && service.service_cname) {
+          componentName = service.service_cname;
+        }
+      }
+    } else {
+      regionName =
+        queryRegionName ||
+        globalUtil.getCurrRegionName() ||
+        cookie.get('region_name') ||
+        this.getFallbackPluginRegionName();
+    }
+
     this.props.dispatch({ type: 'agent/hide' });
     this.setState({ checkingAgentAccess: false });
-    this.props.dispatch(routerRedux.push(buildAgentPagePath({
-      regionName,
-      teamName: globalUtil.getCurrTeamName(),
-      appId: globalUtil.getAppID(),
-      returnTo: currentPath,
-    })));
+    this.props.dispatch(
+      routerRedux.push(
+        buildAgentPagePath({
+          regionName,
+          teamName,
+          appId,
+          componentId,
+          componentName,
+          returnTo: rawRoute
+        })
+      )
+    );
   };
 
   openAgentPage = () => {
@@ -1079,14 +1215,59 @@ class GlobalHeader extends PureComponent {
     });
   };
 
+  resolveWorkspaceTarget = () => {
+    const { currentUser } = this.props;
+    const teams = Array.isArray(currentUser?.teams) ? currentUser.teams : [];
+    const route = getAgentRouteSignature();
+    const [pathname, search = ''] = route.split('?');
+    const routeQuery = new URLSearchParams(search);
+    const agentMatch = pathname.match(/^\/agent(?:\/([^/?#]+))?/);
+    const agentRegionName = agentMatch && agentMatch[1] ? decodeURIComponent(agentMatch[1]) : '';
+    const agentTeamName = agentMatch ? routeQuery.get('teamName') || '' : '';
+
+    const currTeam = globalUtil.getCurrTeamName();
+    const currRegion = globalUtil.getCurrRegionName();
+    if (currTeam && currRegion) {
+      return { teamName: currTeam, regionName: currRegion };
+    }
+    if (agentTeamName && agentRegionName) {
+      return { teamName: agentTeamName, regionName: agentRegionName };
+    }
+
+    const cookieTeam = cookie.get('team_name');
+    const cookieRegion = cookie.get('region_name');
+    if (cookieTeam && cookieRegion) {
+      if (teams.length === 0) {
+        return { teamName: cookieTeam, regionName: cookieRegion };
+      }
+      const matchedTeam = teams.find(t => (t.team_name || t.tenant_name) === cookieTeam);
+      const regions = (matchedTeam && (matchedTeam.region_list || matchedTeam.region)) || [];
+      const hasMatchedRegion = (Array.isArray(regions) ? regions : [regions]).some(
+        r => (typeof r === 'string' ? r : r && (r.team_region_name || r.region_name)) === cookieRegion
+      );
+      if (hasMatchedRegion) {
+        return { teamName: cookieTeam, regionName: cookieRegion };
+      }
+    }
+
+    const firstTeam = teams[0];
+    const firstRegions = (firstTeam && (firstTeam.region_list || firstTeam.region)) || [];
+    const firstRegionObj = Array.isArray(firstRegions) ? firstRegions[0] : firstRegions;
+    return {
+      teamName: (firstTeam && (firstTeam.team_name || firstTeam.tenant_name)) || '',
+      regionName:
+        (typeof firstRegionObj === 'string'
+          ? firstRegionObj
+          : firstRegionObj && (firstRegionObj.team_region_name || firstRegionObj.region_name)) || ''
+    };
+  };
+
   /**
    * 切换到工作空间
    */
   handleSwitchToWorkspace = () => {
-    const { dispatch, currentUser } = this.props;
-    const teamName = globalUtil.getCurrTeamName() || currentUser?.teams?.[0]?.team_name;
-    const regionName = globalUtil.getCurrRegionName() || currentUser?.teams?.[0]?.region?.[0]?.team_region_name;
-
+    const { dispatch } = this.props;
+    const { teamName, regionName } = this.resolveWorkspaceTarget();
 
     if (teamName && regionName) {
       const path = `/team/${teamName}/region/${regionName}/index`;
@@ -1100,9 +1281,8 @@ class GlobalHeader extends PureComponent {
    * 切换到平台管理
    */
   handleSwitchToPlatform = () => {
-    const { dispatch, currentUser } = this.props;
-    const eid = currentUser?.enterprise_id;
-
+    const { dispatch } = this.props;
+    const eid = this.getEnterpriseId();
 
     if (eid) {
       const path = `/enterprise/${eid}/index`;
@@ -1116,15 +1296,15 @@ class GlobalHeader extends PureComponent {
    * 切换到探索视图
    */
   handleSwitchToExplore = () => {
-    const { dispatch, currentUser } = this.props;
-    const eid = currentUser?.enterprise_id;
-    const teamName = globalUtil.getCurrTeamName();
+    const { dispatch } = this.props;
+    const eid = this.getEnterpriseId();
+    const { teamName } = this.resolveWorkspaceTarget();
 
     if (eid) {
       let path = `/explore/${eid}/index`;
       // 如果在工作空间视图下，携带 teamName 参数
       if (teamName) {
-        path = `${path}?teamName=${teamName}`;
+        path = `${path}?teamName=${encodeURIComponent(teamName)}`;
       }
       dispatch(routerRedux.push(path));
     }
@@ -1134,13 +1314,15 @@ class GlobalHeader extends PureComponent {
    * 渲染视图切换器
    */
   renderViewSwitcher = () => {
-    const { sliderStyle, showBill } = this.state;
+    const { sliderStyle } = this.state;
     const { currentUser } = this.props;
     // 直接基于 URL 判断当前视图（支持 hash 路由）
-    const currentPath = window.location.hash || window.location.pathname;
-    const isExplore = currentPath.includes('/explore/');
-    const isTeam = currentPath.includes('/team/');
-    const isPlatform = currentPath.includes('/enterprise/');
+    const route = getAgentRouteSignature();
+    const pathname = route.split('?')[0] || '/';
+    const isAgent = /^\/agent(\/|$)/.test(pathname);
+    const isExplore = !isAgent && pathname.includes('/explore/');
+    const isTeam = !isAgent && pathname.includes('/team/');
+    const isPlatform = !isAgent && pathname.includes('/enterprise/');
 
     return (
       <div className={styles.viewSwitcher}>
@@ -1190,7 +1372,8 @@ class GlobalHeader extends PureComponent {
             className={styles.switcherSlider}
             style={{
               left: sliderStyle.left,
-              width: sliderStyle.width
+              width: sliderStyle.width,
+              opacity: sliderStyle.width > 0 ? 1 : 0
             }}
           />
         </div>
@@ -1453,7 +1636,7 @@ class GlobalHeader extends PureComponent {
   }
 }
 
-export default connect(({ user, global, agent, teamControl }) => ({
+export default connect(({ user, global, agent, teamControl, appControl }) => ({
   rainbondInfo: global.rainbondInfo,
   currentUser: user.currentUser,
   enterprise: global.enterprise,
@@ -1463,5 +1646,6 @@ export default connect(({ user, global, agent, teamControl }) => ({
   agentEntryGate: (agent && agent.entryGate) || null,
   agentEntryRequest: (agent && agent.entryRequest) || null,
   pluginsList: teamControl.pluginsList,
-  pluginsLoaded: teamControl.pluginsLoaded
+  pluginsLoaded: teamControl.pluginsLoaded,
+  appDetail: (appControl && appControl.appDetail) || null
 }))(GlobalHeader);
