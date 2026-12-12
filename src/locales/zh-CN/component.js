@@ -1286,6 +1286,7 @@ const componentOverview = {
     'componentOverview.body.CodeBuildConfig.type': '构建方式',
     'componentOverview.body.CodeBuildConfig.default': '默认构建',
     'componentOverview.body.CodeBuildConfig.dockerfile': 'Dockerfie构建',
+    'componentOverview.body.CodeBuildConfig.cnb_warning_title': '构建环境暂未就绪',
     // tabs栏>Resource>ChangeBuildSource
     'componentOverview.body.ChangeBuildSource.Illegal': '非法仓库地址',
     'componentOverview.body.ChangeBuildSource.git_branch': '分支',

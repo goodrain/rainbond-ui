@@ -1,5 +1,6 @@
 const assert = require('assert');
 const {
+  getCnbWarningMessage,
   hasNodePackageManagerPrefix,
   isBuildEnvTruthy,
   mergeCreateRuntimeInfo,
@@ -177,4 +178,76 @@ assert.deepStrictEqual(
     CNB_FRAMEWORK: 'other-static'
   },
   'should drop stale node start commands when the framework switches to a static target'
+);
+
+assert.deepStrictEqual(
+  mergeRuntimeBuildEnvs(
+    {
+      CNB_NODE_VERSION: '24.13.0',
+      build_strategy: 'cnb',
+      cnb_version_policy: { nodejs: { node: { visible_versions: ['24.13.0'] } } },
+      cnb_runtime: {
+        state: 'unavailable',
+        ready: false,
+        message: 'build environment is preparing'
+      },
+      cnb_warning: 'build environment is preparing'
+    },
+    {
+      CNB_BUILD_SCRIPT: 'build',
+      cnb_runtime: { state: 'unavailable', ready: false, message: 'stale' },
+      cnb_warning: 'stale'
+    }
+  ),
+  {
+    CNB_NODE_VERSION: '24.13.0',
+    CNB_BUILD_SCRIPT: 'build'
+  },
+  'should strip read-only cnb_runtime and cnb_warning metadata before saving build envs'
+);
+
+assert.strictEqual(
+  getCnbWarningMessage(
+    {
+      cnb_warning: '  build environment is preparing  ',
+      cnb_runtime: { state: 'unavailable', ready: false, message: 'fallback' }
+    },
+    { cnb_warning: 'source warning' }
+  ),
+  'build environment is preparing',
+  'should prefer trimmed runtimeInfo cnb_warning when present'
+);
+
+assert.strictEqual(
+  getCnbWarningMessage(
+    {
+      cnb_warning: '   ',
+      cnb_runtime: { state: 'unavailable', ready: false, message: 'pulling builder image' }
+    },
+    {}
+  ),
+  'pulling builder image',
+  'should fall back to unavailable cnb_runtime.message when cnb_warning is blank'
+);
+
+assert.strictEqual(
+  getCnbWarningMessage(
+    {},
+    {
+      cnb_warning: 'cluster build environment unavailable'
+    }
+  ),
+  'cluster build environment unavailable',
+  'should fall back to buildSource cnb_warning when runtimeInfo has no warning'
+);
+
+assert.strictEqual(
+  getCnbWarningMessage(
+    {
+      cnb_runtime: { state: 'verified', ready: true, message: 'ok' }
+    },
+    {}
+  ),
+  '',
+  'should return empty string when cnb_runtime is ready and no cnb_warning is set'
 );
