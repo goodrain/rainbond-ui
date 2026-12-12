@@ -9,6 +9,8 @@ const META_FIELDS = [
   'runtime_info',
   'build_strategy',
   'cnb_version_policy',
+  'cnb_runtime',
+  'cnb_warning',
   'JDK_TYPE',
   ...START_MODE_FIELDS
 ];
@@ -88,7 +90,32 @@ const mergeRuntimeBuildEnvs = (existingEnvs = {}, fieldsValue = {}) => {
   return mergedValues;
 };
 
+const extractUnavailableCnbMessage = source => {
+  if (!source || typeof source !== 'object') {
+    return '';
+  }
+  if (typeof source.cnb_warning === 'string' && source.cnb_warning.trim()) {
+    return source.cnb_warning.trim();
+  }
+  const runtime = source.cnb_runtime;
+  if (
+    runtime &&
+    typeof runtime === 'object' &&
+    (runtime.ready === false || runtime.state === 'unavailable') &&
+    typeof runtime.message === 'string' &&
+    runtime.message.trim()
+  ) {
+    return runtime.message.trim();
+  }
+  return '';
+};
+
+const getCnbWarningMessage = (runtimeInfo = {}, buildSource = {}) =>
+  extractUnavailableCnbMessage(runtimeInfo) ||
+  extractUnavailableCnbMessage(buildSource);
+
 module.exports = {
+  getCnbWarningMessage,
   hasNodePackageManagerPrefix,
   isBuildEnvTruthy,
   mergeCreateRuntimeInfo,

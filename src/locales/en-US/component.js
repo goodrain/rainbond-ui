@@ -1273,6 +1273,7 @@ const componentOverview = {
     'componentOverview.body.CodeBuildConfig.type': 'Construction mode',
     'componentOverview.body.CodeBuildConfig.default': 'Default build',
     'componentOverview.body.CodeBuildConfig.dockerfile': 'Dockerfie build',
+    'componentOverview.body.CodeBuildConfig.cnb_warning_title': 'Build environment not ready',
     // tabs栏>Resource>ChangeBuildSource
     'componentOverview.body.ChangeBuildSource.Illegal': 'Illegal Repo address',
     'componentOverview.body.ChangeBuildSource.git_branch': 'Branch',

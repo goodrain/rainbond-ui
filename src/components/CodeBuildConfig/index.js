@@ -1,4 +1,4 @@
-import { Button, Card, Col, Form, Modal, Row } from 'antd';
+import { Alert, Button, Card, Col, Form, Modal, Row } from 'antd';
 import { connect } from 'dva';
 import React, { PureComponent } from 'react';
 import handleAPIError from '../../utils/error';
@@ -33,7 +33,7 @@ import {
 } from './buildStrategy';
 import buildEnvHelpers from './buildEnvHelpers';
 
-const { mergeRuntimeBuildEnvs } = buildEnvHelpers;
+const { getCnbWarningMessage, mergeRuntimeBuildEnvs } = buildEnvHelpers;
 
 const { confirm } = Modal;
 
@@ -293,6 +293,9 @@ class CodeBuildConfig extends PureComponent {
       appDetail: this.props.appDetail,
       isCreate: this.props.isCreate
     });
+    const cnbWarning = isCNB
+      ? getCnbWarningMessage(runtimeInfo, this.props.buildSource)
+      : '';
     const formItemLayout = {
       labelCol: {
         xs: {
@@ -317,6 +320,17 @@ class CodeBuildConfig extends PureComponent {
     if (buildSourceLoading) { return null }
     return (
       <Card title={<FormattedMessage id='componentOverview.body.CodeBuildConfig.card_title'/>}>
+        {cnbWarning && (
+          <Alert
+            type="warning"
+            showIcon
+            style={{ marginBottom: 16 }}
+            message={formatMessage({
+              id: 'componentOverview.body.CodeBuildConfig.cnb_warning_title'
+            })}
+            description={cnbWarning}
+          />
+        )}
 
         {/* ========== CNB 构建：由后端 runtime_info 驱动 ========== */}
         {isCNB && languageType === 'static' && (
