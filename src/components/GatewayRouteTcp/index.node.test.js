@@ -62,7 +62,8 @@ for (const protocol of ['tcp', 'udp', 'tcp+udp']) {
       validateFieldsAndScroll: callback => callback(null, {
         service_id: 'mixed-svc:53',
         ingressPort: '30053',
-        protocol
+        protocol,
+        preserveClientIP: true
       })
     },
     onOk: gateway.addOrEditApiGateway
@@ -75,6 +76,7 @@ for (const protocol of ['tcp', 'udp', 'tcp+udp']) {
   assert.strictEqual(url.searchParams.get('action'), 'create');
   assert.strictEqual(request.options.method, 'post');
   assert.strictEqual(request.options.data.protocol, protocol);
+  assert.strictEqual(request.options.data.externalTrafficPolicy, 'Local');
   assert.strictEqual(request.options.data.backend.serviceName, 'mixed-svc');
   assert.strictEqual(request.options.data.backend.servicePort, 53);
   assert.strictEqual(request.options.data.match.ingressPort, 30053);

@@ -833,3 +833,17 @@ export async function deleteLoadBalancer(params, handleError) {
     }
   );
 }
+
+// Persist the client IP policy for an existing TCP mapping.
+export function configureTCPClientIP(params, handleError) {
+  return request(
+    `${apiconfig.baseUrl}/console/v2/proxy-pass/gateway/${params.teamName}/routes/tcp/${encodeURIComponent(params.name)}/traffic-policy`,
+    {
+      method: 'post',
+      showMessage: false,
+      params: { appID: params.appID, region_name: params.region_name },
+      data: { externalTrafficPolicy: params.externalTrafficPolicy },
+      handleError
+    }
+  );
+}

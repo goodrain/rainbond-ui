@@ -18,6 +18,7 @@ import { Link } from 'dva/router';
 import React, { PureComponent } from 'react';
 import { CopyToClipboard } from 'react-copy-to-clipboard';
 import appPortUtil from '../../utils/appPort-util';
+import TCPClientIP from '../TCPClientIP';
 import globalUtil from '../../utils/global';
 import styles from './index.less';
 import { FormattedMessage } from 'umi';
@@ -512,8 +513,9 @@ export default class Index extends PureComponent {
                       }
 
                       return (
-                        <div>
-                          <p>
+                        <div key={domain.name || domain.end_point}>
+                          {domain.name && <TCPClientIP showLabel record={domain} appID={globalUtil.getAppID()} onSaved={this.props.onTrafficPolicySaved} />}
+                          {domain.externalTrafficPolicy !== 'Local' && domain.configuredExternalTrafficPolicy !== 'Local' && <p>
                             {domain.protocol == 'http' ||
                             domain.protocol == 'https' ? (
                               <a
@@ -530,7 +532,7 @@ export default class Index extends PureComponent {
                                 {domain.end_point}
                               </a>
                             )}
-                          </p>
+                          </p>}
                         </div>
                       );
                     })}

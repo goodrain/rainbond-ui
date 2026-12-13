@@ -537,7 +537,7 @@ const teamManage = {
   'teamManage.tabs.exitTeam':'Delete team',
   'teamManage.tabs.deleteTeam':'Quit team',
   'teamManage.tabs.setting':'Team set up',
-  
+
   // 动态 dynamic
   'teamManage.tabs.dynamic':'Dynamic',
   'teamManage.tabs.dynamic.notDynamic':'No dynamic',
@@ -630,7 +630,7 @@ const teamManage = {
   'teamManage.tabs.image.table.btn.add':'Add',
   'teamManage.tabs.image.table.btn.edit':'Edit',
   'teamManage.tabs.image.table.btn.delete':'Delete',
-  
+
 }
 const teamOther = {
   'teamOther.AddThirdParty.start':'Start with third-party components',
@@ -911,7 +911,7 @@ const gatewayplugin = {
   'gatewayplugin.extra_config': 'Advanced JSON configuration is merged directly into the plugin config. Use it for APISIX plugin fields not covered by this form. The value must be a valid JSON object, for example {"cache_segment":"team-a"}.',
   'gatewayplugin.extra_config_input': 'Enter a valid JSON object, for example {"cache_segment":"team-a"}',
   'gatewayplugin.extra_config.invalid': 'The advanced JSON configuration is invalid. Please check it and try again.',
-  
+
   // limit-req
   'gatewayplugin.limit-req.null': 'Null',
   'gatewayplugin.limit-req.Notempty': 'Notempty',
@@ -989,7 +989,7 @@ const gatewayplugin = {
   'gatewayplugin.limit-count.inputpolicy': 'Please fill in policy',
   'gatewayplugin.limit-count.show_limit_quota_header_label': 'Show Quota Headers',
   'gatewayplugin.limit-count.show_limit_quota_header': 'When set to true, the X-RateLimit-Limit (the total number of requests restricted) and X-RateLimit-Remaining (the number of requests remaining to be sent) fields are displayed in the response header. The default value is true',
-  // proxy-rewrite 
+  // proxy-rewrite
   'gatewayplugin.proxy-rewrite.uri_label': 'Target URI',
   'gatewayplugin.proxy-rewrite.uri':' Forwards to the new uri address upstream. Support for NGINX variables. ',
   'gatewayplugin.proxy-rewrite.uri_input':' Please enter a uri',
@@ -1146,7 +1146,7 @@ const gatewayplugin = {
   'gatewayplugin.redirect.uri_label': 'Redirect URI',
   'gatewayplugin.redirect.uri': 'URI to redirect to. Can contain Nginx variables. For example, /test/index.html, $uri/index.html, ${uri}/index.html, https://example.com/foo/bar. If you refer to a variable name that doesn\'t exist, instead, it will be replaced with an empty string.',
   'gatewayplugin.redirect.regex_uri_label': 'Regex Redirect URI',
-  'gatewayplugin.redirect.regex_uri': 'Match the URL from client with a regular expression and redirect. If it doesn\'t match, the request will be forwarded to the Upstream. Only either of uri or regex_uri can be used at a time. For example, [" ^/iresty/(.)/(.)/(.*)", "/$1-$2-$3"], where the first element is the regular expression to match and the second element is the URI to redirect to. APISIX only support one regex_uri currently, so the length of the regex_uri array is 2.',   
+  'gatewayplugin.redirect.regex_uri': 'Match the URL from client with a regular expression and redirect. If it doesn\'t match, the request will be forwarded to the Upstream. Only either of uri or regex_uri can be used at a time. For example, [" ^/iresty/(.)/(.)/(.*)", "/$1-$2-$3"], where the first element is the regular expression to match and the second element is the URI to redirect to. APISIX only support one regex_uri currently, so the length of the regex_uri array is 2.',
   'gatewayplugin.redirect.ret_code_label': 'Redirect Status Code',
   'gatewayplugin.redirect.ret_code': 'HTTP response code.',
   'gatewayplugin.redirect.encode_uri_label': 'Encode URI',
@@ -1166,4 +1166,27 @@ const CustomerFloat = {
   'CustomerFloat.community_desc': 'Join the user discussion group!',
 }
 
-export default Object.assign({}, teamOverview, teamApply, teamAdd, teamGateway, teamPlugin, teamManage, teamOther, Vm, gatewayplugin, CustomerFloat);   
+export default Object.assign({
+  'tcpClientIP.creationAddress': 'After saving, view ingress nodes and use a node with a ready backend.',
+  'tcpClientIP.label': "Preserve client IP",
+  'tcpClientIP.enabled': "Enabled",
+  'tcpClientIP.disabled': "Disabled",
+  'tcpClientIP.settings': "Access settings",
+  'tcpClientIP.nodes': "Ingress nodes",
+  'tcpClientIP.nodesUnavailable': "Node information unavailable. Refresh to retry.",
+  'tcpClientIP.noReadyNodes': "No ready ingress nodes",
+  'tcpClientIP.externalAddress': "External address",
+  'tcpClientIP.internalAddress': "Internal address",
+  'tcpClientIP.nodeHint': "Node addresses must be reachable from the client. Refresh after Pod rescheduling.",
+  'tcpClientIP.saved': "Access settings saved",
+  'tcpClientIP.saveFailed': "Save failed. Refresh the actual status before retrying.",
+  'tcpClientIP.policyUnavailable': "Saved policy unavailable. Refresh to retry.",
+  'tcpClientIP.unmanaged': "Manually configured. Save once to persist in Rainbond.",
+  'tcpClientIP.pending': "Policy saved but not applied. Save again to retry.",
+  'tcpClientIP.mapping': "External mapping",
+  'tcpClientIP.save': "Save",
+  'tcpClientIP.cancel': "Cancel",
+  'tcpClientIP.vmDefault': "Virtual machines preserve client IP by default.",
+  'tcpClientIP.hint': "Only nodes with ready backends accept connections. Upstream proxies and load balancers must also preserve source IP.",
+  'tcpClientIP.refresh': "Refresh",
+}, teamOverview, teamApply, teamAdd, teamGateway, teamPlugin, teamManage, teamOther, Vm, gatewayplugin, CustomerFloat);

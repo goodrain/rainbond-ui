@@ -1,0 +1,35 @@
+@import '~antd/lib/style/themes/default.less';
+
+.root {
+  margin-bottom: @padding-xs;
+}
+
+.control {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: @padding-md;
+}
+
+.hint {
+  margin-top: @padding-xs;
+  color: @text-color-secondary;
+}
+
+.warning {
+  color: @warning-color;
+}
+
+.nodes {
+  max-width: 100%;
+  margin-top: @padding-sm;
+  overflow-wrap: anywhere;
+
+  > div + div {
+    margin-top: @padding-xs;
+  }
+}
+
+.error {
+  margin-bottom: @padding-md;
+}

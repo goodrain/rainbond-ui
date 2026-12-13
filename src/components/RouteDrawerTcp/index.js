@@ -66,6 +66,9 @@ export default class index extends Component {
                 const data = {}
                 const serviceInfo = comList.find(item => item.service_name === this.extractPreviousCharacters(values.service_id));
                 data.protocol = values.protocol
+                data.externalTrafficPolicy = values.preserveClientIP ? 'Local' : 'Cluster'
+                if (serviceInfo && serviceInfo.extend_method === 'vm') data.externalTrafficPolicy = 'Local'
+
                 data.match = {
                     host: values.host,
                     ingressPort: Number(values.ingressPort)
@@ -126,6 +129,10 @@ export default class index extends Component {
         })
     }
 
+    onBackendChange = value => {
+        const selected = this.state.comList.find(item => item.service_name === this.extractPreviousCharacters(value || ''));
+        this.props.form.setFieldsValue({ preserveClientIP: !!(selected && selected.extend_method === 'vm') });
+    }
     handleService = (data, type) => {
         return
     }
@@ -138,6 +145,7 @@ export default class index extends Component {
         const bool = Number(port) >= 30000 && Number(port) <= 32000
         const arr = comList.filter(item => `${item.service_name}:${item.port}` == str)
         if (str && port && bool) {
+            if (getFieldValue('preserveClientIP') || (arr[0] && arr[0].extend_method === 'vm')) return formatMessage({ id: 'tcpClientIP.creationAddress' });
             return `访问地址：${outer_url}:${port}` || ''
         } else {
             return ''
@@ -146,7 +154,9 @@ export default class index extends Component {
     }
 
     render() {
-        const { getFieldDecorator } = this.props.form;
+        const { getFieldDecorator, getFieldValue } = this.props.form;
+        const selectedBackend = this.state.comList.find(item => item.service_name === this.extractPreviousCharacters(getFieldValue('service_id') || ''));
+
         const {
             visible,
             groups,
@@ -213,6 +223,7 @@ export default class index extends Component {
                                 initialValue: (Object.keys(editInfo).length ? `${editInfo.name}:${editInfo.port}` : undefined)
                             })(<Select
                                 placeholder={formatMessage({ id: 'teamNewGateway.NewGateway.TCP.selectService' })}
+                                onChange={this.onBackendChange}
                                 allowClear
                             >
                                 {
@@ -256,6 +267,12 @@ export default class index extends Component {
                         </Form.Item>
                     </Skeleton>
 
+                    <Form.Item {...formItemLayout} label={formatMessage({ id: 'tcpClientIP.label' })}>
+                        {getFieldDecorator('preserveClientIP', { valuePropName: 'checked', initialValue: false })(
+                            <Switch disabled={selectedBackend && (selectedBackend.extend_method === 'vm' || selectedBackend.traffic_policy_supported === false)} />
+                        )}
+                        <p>{formatMessage({ id: 'tcpClientIP.hint' })}</p>
+                    </Form.Item>
                 </Form>
                 <div
                     style={{
