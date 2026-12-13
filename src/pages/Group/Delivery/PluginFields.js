@@ -6,19 +6,21 @@ import { normalizePlatformPluginPositionsForSelection } from '../components/appS
 import styles from './index.less';
 
 export const defaultPlugin = () => ({ plugin_id: '', plugin_name: '', plugin_type: 'JSInject', frontend_component: '',
-  entry_path: '/static/main.js', inject_position: ['NoInject'], menu_title: '', route_path: '' });
+  entry_path: '/static/main.js', inject_position: ['NoInject'], menu_title: '', route_path: '', min_rainbond_version: '' });
 const label = name => formatMessage({ id: `appPublish.btn.record.list.label.${name}` });
 
 export default class PluginFields extends PureComponent {
   render() {
     const { enabled, value, onEnabledChange, onChange, components, errors, disabled } = this.props;
     const field = (name, control, required = false) => <Form.Item key={name} label={label(name)} required={required}
-      htmlFor={`delivery-plugin-${name}`} validateStatus={errors[name] ? 'error' : undefined} help={errors[name]}>{control}</Form.Item>;
+      htmlFor={`delivery-plugin-${name}`} validateStatus={errors[name] ? 'error' : undefined} help={errors[name]}
+      extra={name === 'min_rainbond_version' ? formatMessage({ id: 'platformPlugin.minimumVersion.help' }) : undefined}>{control}</Form.Item>;
     const input = (name, required = false, props = {}) => field(name, <Input id={`delivery-plugin-${name}`} value={value[name]}
       disabled={disabled} onChange={event => onChange(name, event.target.value)} {...props} />, required);
     return <section className={styles.pluginSection}>
       <Checkbox checked={enabled} disabled={disabled} onChange={event => onEnabledChange(event.target.checked)}>{t('deliveryAsPlatformPlugin')}</Checkbox>
       {enabled && <div className={styles.fields}>
+        {input('min_rainbond_version', false, { placeholder: '6.11.0', maxLength: 128 })}
         {input('plugin_id', true, { placeholder: 'rainbond-my-plugin' })}{input('plugin_name', true)}
         {field('plugin_type', <Select id="delivery-plugin-plugin_type" value={value.plugin_type} disabled={disabled} onChange={type => onChange('plugin_type', type)}>
           <Select.Option value="JSInject">JSInject</Select.Option><Select.Option value="Iframe">Iframe</Select.Option></Select>, true)}
