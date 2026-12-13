@@ -361,14 +361,20 @@ test('selecting another snapshot or closing detail invalidates an older detail r
   h.panel.componentWillUnmount();
 });
 
-test('hide, polling disable and unmount stop timers and invalidate in-flight work; visible resume reads afresh', async () => {
-  const h = harness(); await h.mount(); assert.equal(h.listeners.size, 1);
+test('hide pauses timers without wiping loaded state while discarding stale work; visible resume refreshes cleanly', async () => {
+  const h = harness(); await h.mount(); await h.settleCapability(); assert.equal(h.listeners.size, 1);
+  const loadedCapability = h.panel.state.capability;
+  h.panel.select(true, h.panel.state.items[0]); await h.settle();
   const old = deferred(); h.request = () => old.promise;
   const pending = h.panel.read('list');
   h.hide(true);
   old.resolve(list([item('old-point')])); await pending;
-  assert.equal(h.panel.state.items, null); assert.equal(h.timers.size, 0);
-  h.request = async () => list([item('visible-point')]); h.hide(false); await h.settle();
+  assert.equal(h.panel.state.items[0].snapshot_name, 'point-a', 'loaded items are preserved on hide');
+  assert.equal(h.panel.state.selectedName, 'point-a', 'expanded selection is preserved on hide');
+  assert.equal(h.panel.state.capability, loadedCapability, 'capability is preserved on hide');
+  assert.equal(h.timers.size, 0);
+  h.request = async url => url.includes('/vm-snapshots/') ? ok(item('point-a')) : list([item('visible-point')]);
+  h.hide(false); await h.settle();
   assert.equal(h.panel.state.items[0].snapshot_name, 'visible-point');
   await h.update({ pollingEnabled: false });
   assert.equal(h.timers.size, 0); assert.equal(h.panel.state.items, null);
@@ -649,17 +655,25 @@ test('a late GET from another component cannot authorize a restore POST in the c
   h.panel.componentWillUnmount();
 });
 
-test('capability errors use compact messages, keep creation closed, and can be refreshed', async () => {
+test('capability errors render VMStorageSnapshotHint with retry, stop create button spinner, and can be refreshed', async () => {
   const h = harness(); await h.mount();
-  for (const [status, code, expected] of [[403, 'vm_snapshot_forbidden', 'failed'], [404, 'vm_snapshot_not_found', 'unknown'],
-    [422, 'vm_snapshot_incomplete', 'unsupported'], [503, 'vm_snapshot_dependency_unavailable', 'failed']]) {
+  for (const [status, code, expected, expectedKey] of [
+    [403, 'vm_snapshot_forbidden', 'failed', 'error.forbidden'],
+    [404, 'vm_snapshot_not_found', 'unknown', 'component.unknown'],
+    [422, 'vm_snapshot_incomplete', 'unsupported', 'component.unsupported'],
+    [503, 'vm_snapshot_dependency_unavailable', 'failed', 'component.failed']
+  ]) {
     h.capabilityRequest = async () => ({ status_code: status, business_code: status, bean: { error: { code, retryable: status === 503 } } });
     await h.panel.readCapability();
     assert.equal(h.panel.state.capabilityStatus, expected);
-    const view = h.panel.renderCapability(); const serialized = JSON.stringify(view);
+    const view = h.panel.renderCapability();
+    const hint = elements(view).find(node => typeof node.type === 'function');
+    const serialized = JSON.stringify(hint ? hint.type(hint.props) : view);
     assert.equal(serialized.includes(code), false, 'internal error codes are not displayed');
-    assert.ok(serialized.includes(status === 403 ? 'error.forbidden' : 'component.checkUnavailable'));
-    assert.equal(elements(h.panel.render()).find(value => value.type === 'SnapshotCreate').props.capabilityReady, false);
+    assert.ok(serialized.includes(expectedKey));
+    const create = elements(h.panel.render()).find(value => value.type === 'SnapshotCreate');
+    assert.equal(create.props.capabilityReady, false);
+    assert.equal(create.props.capabilityChecking, false, 'failed capability read must not leave create button spinning');
     assert.equal(h.panel.state.listStatus, 'ready');
     const requests = h.requests.length; const count = h.capabilityRequests.length;
     await h.panel.read('list');
@@ -708,5 +722,63 @@ test('restore configuration changes retain the safe 422 code and never retry aut
   assert.equal(h.panel.timers.restore, null);
   assert.equal(h.requests.filter(value => value.url.includes('/restore')).length, 1);
   assert.equal(JSON.stringify(h.panel.renderRestoreStatus()).includes('PRIVATE_RESTORE_CONFIGURATION_SENTINEL'), false);
+  h.panel.componentWillUnmount();
+});
+
+test('restore error codes include provider/outcome/native failures and render from restore.error_code too', async () => {
+  for (const code of ['vm_restore_provider_not_qualified', 'vm_restore_outcome_unknown', 'vm_restore_native_failed']) {
+    const parsed = helpers.snapshotReadError({ response: { status: 422, data: { data: { bean: { error: { code } } } } } });
+    assert.equal(parsed.code, code);
+  }
+  const h = harness();
+  await h.mount();
+  h.panel.setState({ restoreStatus: 'failed', restoreSnapshot: 'point-a', restoreError: null,
+    restore: { error_code: 'vm_restore_native_failed' } });
+  const markup = ReactDOMServer.renderToStaticMarkup(h.panel.renderRestoreStatus().props.message);
+  assert.ok(markup.includes('errorCode.vm_restore_native_failed'));
+  h.panel.componentWillUnmount();
+});
+
+test('changePage does not cancel active restore polling and restore success triggers onRestoreSucceeded', async () => {
+  const h = harness();
+  let restoreRefreshes = 0;
+  h.panel.props = { ...h.panel.props, onRestoreSucceeded: () => { restoreRefreshes += 1; } };
+  const ready = readySnapshot();
+  let restoreGets = 0;
+  h.request = async (url, options) => {
+    if (!url.includes('/restore')) return list([ready], { page: options.params.page || 1, total: 25 });
+    if (options.method === 'post') return restoreResponse(options, url);
+    restoreGets += 1;
+    return restoreResponse(options, url, { phase: 'succeeded', complete: true });
+  };
+  await h.mount();
+  h.panel.confirmRestore(ready); await h.settle();
+  assert.ok(h.panel.timers.restore !== null, 'restore polling timer is armed');
+  const restoreTimerId = h.panel.timers.restore;
+  h.panel.changePage(2, 20); await h.settle();
+  assert.equal(h.panel.timers.restore, restoreTimerId, 'pagination must not cancel active restore polling');
+  await tickRestore(h);
+  assert.equal(restoreGets, 1);
+  assert.equal(h.panel.state.restoreStatus, 'succeeded');
+  assert.equal(restoreRefreshes, 1);
+  h.panel.componentWillUnmount();
+});
+
+test('unsupported capability renders VMStorageSnapshotHint with blocking disks and retry on failure', async () => {
+  const h = harness();
+  h.capabilityRequest = async () => ok(currentCapability({
+    supported: false, status: 'unsupported', complete: true, reason_code: 'storage_unsupported',
+    volumes: [
+      { key: 'root', disk_key: 'root', role: 'root', read_only: false, supported: true, status: 'supported', reason_code: 'ready', message: 'ok', storage_class: 'fast' },
+      { key: 'data-1', disk_key: 'data-disk', role: 'data', read_only: false, supported: false, status: 'unsupported', reason_code: 'no_csi', message: 'unsupported', storage_class: 'nfs' }
+    ]
+  }));
+  await h.mount(); await h.settleCapability();
+  const view = h.panel.renderCapability();
+  const hint = elements(view).find(node => typeof node.type === 'function');
+  assert.ok(hint);
+  assert.equal(hint.props.mode, 'component');
+  assert.equal(hint.props.state, 'unsupported');
+  assert.deepEqual(hint.props.blockingDisks, ['data-disk']);
   h.panel.componentWillUnmount();
 });

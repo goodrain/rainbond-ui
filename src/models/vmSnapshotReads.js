@@ -17,6 +17,9 @@ function* enqueue(action, { call }, readback = false, retry = false) {
       if (active()) failure = snapshotPrepareError(error);
     }, active);
     if (!active()) return;
+    if (!failure && readback && response && [404, 422].includes(Number(response.status_code))) {
+      failure = snapshotPrepareError(response);
+    }
     if (!failure) data = (readback ? readSnapshotJob : readSnapshotEnqueue)(response, action.payload);
   } catch (_) { failure = { kind: 'unknown', retryable: false }; }
   if (!active()) return;

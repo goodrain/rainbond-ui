@@ -11,6 +11,7 @@ export default {
   'delivery.vmCancelTitle': '取消虚拟机镜像准备？',
   'delivery.vmCancelHelp': '后台会先停止系统盘读取并清理导出资源，再解除虚拟机操作限制。此任务不会生成交付版本。',
   'delivery.vmStatusUnavailable': '无法获取镜像准备状态，请刷新后重试',
+  'delivery.vmActionFailed': '操作请求失败，请稍后重试',
   "delivery.snapshotPublishRecords": "模板发布记录",
   "delivery.snapshotPublishRecordsHelp": "查看此应用以往发布到本地应用市场和在线商店的模板记录。",
   "delivery.snapshotPublishRecordsEmpty": "暂无模板发布记录",

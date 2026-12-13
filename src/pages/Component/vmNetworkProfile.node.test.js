@@ -25,8 +25,12 @@ function panelHarness() {
   let timerId = 0;
   const api = {
     ports: async () => ({ status_code: 200, list: [{ is_inner_service: true, k8s_service_name: 'internal-service' }] }),
-    service: async () => ({ status_code: 200, bean: { spec: { clusterIP: '10.43.12.9' } } })
+    service: async () => ({ status_code: 200, bean: { spec: { clusterIP: '10.43.12.9' } } }),
+    fixedIP: async () => ({ status_code: 200 }),
+    capabilities: async () => ({ status_code: 200, bean: { gpu_supported: true, usb_supported: false, gpu_resources: ['nvidia.com/gpu'], usb_resources: [] } }),
+    kubernetes: async () => ({ status_code: 200, list: [] })
   };
+  const notifications = { success: [], warning: [], error: [] };
   const exported = {};
   vm.runInNewContext(code, {
     exports: exported,
@@ -45,11 +49,21 @@ function panelHarness() {
         Form: { create: () => Component => Component },
         Select: { Option: 'Option' },
         Alert: 'Alert', Button: 'Button', Card: 'Card', Col: 'Col', Icon: 'Icon', InputNumber: 'InputNumber',
-        Modal: { confirm: options => confirmations.push(options) }, Row: 'Row', Switch: 'Switch', Tag: 'Tag', Tooltip: 'Tooltip', notification: {}
+        Modal: { confirm: options => confirmations.push(options) }, Row: 'Row', Switch: 'Switch', Tag: 'Tag', Tooltip: 'Tooltip',
+        notification: {
+          success: value => notifications.success.push(value),
+          warning: value => notifications.warning.push(value),
+          error: value => notifications.error.push(value)
+        }
       };
       if (name === '@/utils/intl') return { formatMessage: ({ id }) => id };
       if (name.endsWith('/services/app')) return {
-        getPorts: options => { calls.push({ method: 'ports', options }); return api.ports(options); }
+        getPorts: options => { calls.push({ method: 'ports', options }); return api.ports(options); },
+        setVMFixedPodIP: (options, onErr) => { calls.push({ method: 'fixedIP', options }); return api.fixedIP(options, onErr); },
+        getKubernetes: options => { calls.push({ method: 'kubernetes', options }); return api.kubernetes(options); }
+      };
+      if (name.endsWith('/services/createApp')) return {
+        getVMCapabilities: options => { calls.push({ method: 'capabilities', options }); return api.capabilities(options); }
       };
       if (name.endsWith('/services/teamResource')) return {
         getNsResource: options => { calls.push({ method: 'service', options }); return api.service(options); }
@@ -87,7 +101,7 @@ function panelHarness() {
     await timer.callback();
     return timer.delay;
   };
-  return { panel, current, api, calls, actions, confirmations, timers, runNextTimer,
+  return { panel, current, api, calls, actions, confirmations, notifications, timers, runNextTimer,
     settleNetworkRead: () => latestNetworkRead };
 }
 
@@ -520,4 +534,57 @@ test('configure navigates to the current component port page without any service
     target: '/team/team-a/region/region-a/apps/868/overview?type=components&componentID=vm-a&tab=port&refresh=read-1'
   }]);
   assert.equal(h.calls.length, 0);
+});
+
+test('submitFixedIPChange verifies API response before showing success toast and handleEdit requires both requests to succeed', async () => {
+  const h = panelHarness();
+  let refreshes = 0;
+  h.panel.props = { ...h.panel.props, onRefresh: async () => { refreshes += 1; }, form: { setFieldsValue: () => {} } };
+  h.api.fixedIP = async () => undefined;
+  await h.panel.submitFixedIPChange(true);
+  assert.equal(h.notifications.success.length, 0);
+  assert.equal(refreshes, 0);
+  h.api.fixedIP = async () => ({ status_code: 500 });
+  await h.panel.submitFixedIPChange(true);
+  assert.equal(h.notifications.success.length, 0);
+  h.api.fixedIP = async () => ({ status_code: 200 });
+  await h.panel.submitFixedIPChange(true);
+  assert.equal(h.notifications.success.length, 1);
+  assert.equal(refreshes, 1);
+
+  h.api.capabilities = async () => undefined;
+  await h.panel.handleEdit();
+  assert.equal(h.panel.state.editing, false);
+  assert.equal(h.panel.state.loadingEditor, false);
+  h.api.capabilities = async () => ({ status_code: 200, bean: { gpu_supported: true, usb_supported: false, gpu_resources: ['gpu'], usb_resources: [] } });
+  h.api.kubernetes = async () => ({ status_code: 500 });
+  await h.panel.handleEdit();
+  assert.equal(h.panel.state.editing, false);
+  h.api.kubernetes = async () => ({ status_code: 200, list: [] });
+  await h.panel.handleEdit();
+  assert.equal(h.panel.state.editing, true);
+});
+
+test('read-only componentPermissions gate Fixed IP switch and GPU/USB edit action, and VNC links set rel noopener noreferrer', () => {
+  const h = panelHarness();
+  h.panel.props = {
+    ...h.panel.props,
+    section: 'network',
+    includeConnections: true,
+    vncUrl: 'https://console.invalid/vnc',
+    componentPermissions: { isEdit: false, isPort: false, isTelescopic: false, isOtherSetting: false },
+    vmProfile: { network: { current_pod_ip: '10.42.0.9' }, connections: { vnc_url: 'javascript:alert(1)' }, runtime: {} }
+  };
+  const netView = h.panel.render();
+  const sw = elements(netView).find(el => el.type === 'Switch');
+  assert.equal(sw.props.disabled, true);
+  h.panel.handleFixedIPChange(true);
+  assert.equal(h.confirmations.length, 0);
+  const vncBtn = elements(netView).find(el => el.type === 'Button' && el.props.href);
+  assert.equal(vncBtn.props.href, 'https://console.invalid/vnc');
+  assert.equal(vncBtn.props.rel, 'noopener noreferrer');
+
+  h.panel.props = { ...h.panel.props, section: 'acceleration' };
+  const accelView = h.panel.render();
+  assert.equal(accelView.props.extra, null);
 });

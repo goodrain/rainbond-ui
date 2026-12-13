@@ -74,6 +74,7 @@ export default class Index extends PureComponent {
       vmDiskDraft: [],
       vmDiskChanged: false,
       vmDiskSaving: false,
+      vmDisksLoading: props.method === 'vm',
       DirectoryPersistenceShow: false,
       language: cookie.get('language') === 'zh-CN'
     };
@@ -218,6 +219,7 @@ export default class Index extends PureComponent {
     this.volumeRequestKey = requestKey;
     const generation = ++this.volumeRequestGeneration;
     const shouldApply = () => !this.unmounted && generation === this.volumeRequestGeneration && requestKey === this.getVolumeRequestKey();
+    this.setState({ vmDisksLoading: true });
     dispatch({
       type: 'appControl/fetchVMDiskLayout',
       payload: { team_name: globalUtil.getCurrTeamName(), app_alias: appAlias },
@@ -236,13 +238,19 @@ export default class Index extends PureComponent {
             return updated;
           };
           return {
+            vmDisksLoading: false,
             vmDiskDraft: current.vmDiskChanged ? current.vmDiskDraft.map(refresh) : disks,
             ...(current.editor ? { editor: refresh(current.editor), showAddVar: refresh(current.showAddVar) } : {})
           };
         });
         this.scheduleVolumeExpansionPolling(disks, shouldApply);
       },
-      handleError: err => { if (shouldApply()) handleAPIError(err); }
+      handleError: err => {
+        if (shouldApply()) {
+          this.setState({ vmDisksLoading: false });
+          handleAPIError(err);
+        }
+      }
     });
   };
 
@@ -261,7 +269,12 @@ export default class Index extends PureComponent {
           this.setState({ volumeOpts: data.list || [], volumeOptsLoaded: true });
         }
       },
-      handleError: err => handleAPIError(err)
+      handleError: err => {
+        if (!this.unmounted && requestKey === this.getVolumeRequestKey()) {
+          this.setState({ volumeOptsLoaded: true });
+        }
+        handleAPIError(err);
+      }
     });
   };
 
@@ -697,7 +710,7 @@ export default class Index extends PureComponent {
     {
       title: formatMessage({ id: 'Vm.createVm.Storagename' }),
       dataIndex: 'disk_name',
-      width: '20%',
+      width: 150,
       render: (text, record) => (
         <span>
           {text}
@@ -712,18 +725,19 @@ export default class Index extends PureComponent {
     {
       title: formatMessage({ id: 'Vm.createVm.Storagetype' }),
       dataIndex: 'volume_path',
-      width: '10%',
+      width: 80,
       render: (_, data) => <span>{this.handleMountFormat(this.getVmDiskDevicePath(data))}</span>
     },
     {
       title: formatMessage({ id: 'componentOverview.body.mnt.vmDiskSource' }),
       dataIndex: 'source_kind',
-      width: '14%',
+      width: 110,
       render: text => <span>{this.handleVmDiskSource(text)}</span>
     },
     {
       title: formatMessage({ id: 'componentOverview.body.AddVolumes.image' }),
       dataIndex: 'image',
+      width: 240,
       render: text => text ? (
         <Tooltip title={text}>
           <span className={styles.vmDiskImage}>{text}</span>
@@ -733,13 +747,13 @@ export default class Index extends PureComponent {
     {
       title: formatMessage({ id: 'componentOverview.body.mnt.vmDiskOrder' }),
       dataIndex: 'order_index',
-      width: 88,
+      width: 72,
       render: (_, __, index) => <span>{index + 1}</span>
     },
     {
       title: formatMessage({ id: 'Vm.createVm.capacity' }),
       dataIndex: 'volume_capacity',
-      width: '10%',
+      width: 110,
       render: (text, record) => {
         if (record.source_kind === 'container_disk' || record.source_kind === 'installer_media') {
           return <span>-</span>;
@@ -751,45 +765,51 @@ export default class Index extends PureComponent {
       title: formatMessage({ id: 'Vm.createVm.handle' }),
       dataIndex: 'action',
       width: 150,
-      render: (_, data, index) => (
-        <div className={styles.vmDiskActions}>
-          <a
-            onClick={() => this.moveVmDisk(index, -1)}
-            href="javascript:;"
-            style={{ marginRight: 8, color: index === 0 ? '#999' : '' }}
-          >
-            ↑
-          </a>
-          <a
-            onClick={() => this.moveVmDisk(index, 1)}
-            href="javascript:;"
-            style={{
-              marginRight: 8,
-              color: index === this.getVmDiskDraft().length - 1 ? '#999' : ''
-            }}
-          >
-            ↓
-          </a>
-          {data.source_kind === 'volume' && data.disk_role !== 'root' && data.disk_key !== 'disk' && (data.volume_id || data.ID) ? (
-            <a onClick={() => this.onEditVolume({ ...data, ID: data.volume_id || data.ID })} href="javascript:;" style={{ marginRight: 8 }}>
-              {formatMessage({ id: 'componentOverview.body.mnt.edit' })}
-            </a>
-          ) : null}
-          {data.source_kind === 'installer_media' ? (
-            <a onClick={() => this.removeInstallerDisk(data.disk_key)} href="javascript:;">
-              {formatMessage({ id: 'componentOverview.body.mnt.deldete' })}
-            </a>
-          ) : (
-            <Fragment>
-              {data.deletable ? (
-                <a onClick={() => this.onDeleteVolume({ ...data, ID: data.volume_id || data.ID })} href="javascript:;">
-                  {formatMessage({ id: 'componentOverview.body.mnt.deldete' })}
-                </a>
-              ) : null}
-            </Fragment>
-          )}
-        </div>
-      )
+      render: (_, data, index) => {
+        const rows = this.getVmDiskDraft().length > 0 ? this.getVmDiskDraft() : (this.props.vmDisks || []);
+        const isFirst = index === 0;
+        const isLast = index >= rows.length - 1;
+        return (
+          <div className={styles.vmDiskActions}>
+            <Button
+              type="link"
+              size="small"
+              disabled={isFirst}
+              onClick={() => !isFirst && this.moveVmDisk(index, -1)}
+              style={{ padding: 0, marginRight: 8 }}
+            >
+              ↑
+            </Button>
+            <Button
+              type="link"
+              size="small"
+              disabled={isLast}
+              onClick={() => !isLast && this.moveVmDisk(index, 1)}
+              style={{ padding: 0, marginRight: 8 }}
+            >
+              ↓
+            </Button>
+            {data.source_kind === 'volume' && data.disk_role !== 'root' && data.disk_key !== 'disk' && (data.volume_id || data.ID) ? (
+              <a onClick={() => this.onEditVolume({ ...data, ID: data.volume_id || data.ID })} href="javascript:;" style={{ marginRight: 8 }}>
+                {formatMessage({ id: 'componentOverview.body.mnt.edit' })}
+              </a>
+            ) : null}
+            {data.source_kind === 'installer_media' ? (
+              <a onClick={() => this.removeInstallerDisk(data.disk_key)} href="javascript:;">
+                {formatMessage({ id: 'componentOverview.body.mnt.deldete' })}
+              </a>
+            ) : (
+              <Fragment>
+                {data.deletable ? (
+                  <a onClick={() => this.onDeleteVolume({ ...data, ID: data.volume_id || data.ID })} href="javascript:;">
+                    {formatMessage({ id: 'componentOverview.body.mnt.deldete' })}
+                  </a>
+                ) : null}
+              </Fragment>
+            )}
+          </div>
+        );
+      }
     }
   ];
 
@@ -881,7 +901,7 @@ export default class Index extends PureComponent {
     const {
       mntList, relyComponent, relyComponentList, DirectoryPersistenceShow,
       volume_path, hostPath, isType, volumeName, page, pageSize, mntPage, mntPageSize, mntTotal,
-      vmDiskChanged, vmDiskSaving
+      vmDiskChanged, vmDiskSaving, vmDisksLoading, volumeOptsLoaded
     } = this.state;
     const { volumes, vmDisks, method, appDetail, appAlias } = this.props;
     const vmAddVolumeOpts = this.state.volumeOpts;
@@ -1061,11 +1081,12 @@ export default class Index extends PureComponent {
               type="info"
               style={{ marginBottom: 16 }}
             />
-            <ScrollerX sm={650}>
+            <ScrollerX sm={920}>
               <Table
                 className={styles.vmDiskTable}
                 rowKey={(_, index) => index}
                 pagination={false}
+                loading={vmDisksLoading || !volumeOptsLoaded}
                 dataSource={this.getVmDiskDraft().length > 0 ? this.getVmDiskDraft() : vmDisks}
                 columns={this.getVmColumns()}
               />

@@ -2,31 +2,65 @@ import React, { PureComponent } from 'react';
 import { Alert, Button, Form, Input, Modal, Select } from 'antd';
 import { formatMessage } from '@/utils/intl';
 import { snapshotFieldErrors, validateSnapshotPrepare, snapshotAttemptKey, loadSnapshotAttempt, saveSnapshotAttempt,
-  newSnapshotRequestId } from '../../utils/vmSnapshotCreate';
+  newSnapshotRequestId, isTerminalSnapshotJobFailure, isNonRetryableSnapshotJobError } from '../../utils/vmSnapshotCreate';
 
 const text = key => formatMessage({ id: `componentOverview.vmWorkspace.snapshotCreate.${key}` });
+const SNAPSHOT_POLL_INTERVAL_MS = 3000;
+const STATUS_KEYS = ['pending', 'reading', 'accepted', 'unknown', 'rejected', 'unsupported', 'workerUnavailable',
+  'completed', 'failed', 'rolledBack', 'cancelled', 'unavailable', 'invalid', 'checkingActive', 'activeUnavailable', 'otherOperation'];
 
 export class VmSnapshotCreate extends PureComponent {
   state = { visible: false, name: '', description: '', power: 'previous', status: 'idle', attempt: null, job: null,
     fieldErrors: {}, formError: '' };
   mounted = false;
   sequence = 0;
+  pollTimer = null;
   key = () => snapshotAttemptKey(this.props.context, this.props.actorId);
   storage = () => this.props.storage || (typeof window !== 'undefined' ? window.sessionStorage : null);
   active = () => this.mounted && this.props.enabled === true && !!this.key();
+  clearPollTimer = () => {
+    if (this.pollTimer !== null) {
+      if (typeof clearTimeout === 'function') clearTimeout(this.pollTimer);
+      this.pollTimer = null;
+    }
+  };
+  schedulePoll = () => {
+    this.clearPollTimer();
+    if (typeof setTimeout !== 'function' || !this.active() || !this.state.attempt || this.state.status !== 'accepted') return;
+    if (this.state.job?.error_code === 'CONFLICT' || isTerminalSnapshotJobFailure(this.state.job)) return;
+    const key = this.key();
+    const requestId = this.state.attempt.request_id;
+    const id = this.sequence;
+    const delay = Number.isInteger(this.props.pollIntervalMs) && this.props.pollIntervalMs > 0
+      ? this.props.pollIntervalMs : SNAPSHOT_POLL_INTERVAL_MS;
+    this.pollTimer = setTimeout(() => {
+      this.pollTimer = null;
+      if (!this.active() || this.key() !== key || this.sequence !== id || this.state.attempt?.request_id !== requestId) return;
+      this.readback();
+    }, delay);
+  };
   componentDidMount() { this.mounted = true; this.restore(); }
   componentDidUpdate(previous) {
     if (snapshotAttemptKey(previous.context, previous.actorId) !== this.key() || previous.enabled !== this.props.enabled) {
-      this.sequence += 1; this.restore();
+      this.sequence += 1; this.clearPollTimer(); this.restore();
     }
   }
-  componentWillUnmount() { this.mounted = false; this.sequence += 1; }
+  componentWillUnmount() { this.mounted = false; this.sequence += 1; this.clearPollTimer(); }
   restore = () => {
+    this.clearPollTimer();
     try {
       const attempt = loadSnapshotAttempt(this.storage(), this.key());
       this.setState({ visible: false, attempt, status: attempt ? 'unknown' : 'idle', job: null, name: '', description: '',
         fieldErrors: {}, formError: '' });
     } catch (_) { this.setState({ visible: false, attempt: null, status: 'unavailable', job: null }); }
+  };
+  dismiss = () => {
+    if (!this.active() || !this.state.attempt || this.state.status !== 'unknown') return;
+    const key = this.key();
+    this.clearPollTimer();
+    this.sequence += 1;
+    try { this.storage().removeItem(key); } catch (_) { this.setState({ status: 'unavailable' }); return; }
+    this.setState({ status: 'idle', attempt: null, job: null, fieldErrors: {}, formError: '' });
   };
   open = () => {
     if (!this.active() || !this.props.capabilityReady || this.state.attempt || this.state.status === 'checkingActive') return;
@@ -40,9 +74,18 @@ export class VmSnapshotCreate extends PureComponent {
       finished = true;
       if (error) { this.setState({ status: 'activeUnavailable' }); return; }
       if (data.snapshot) {
+        if (isTerminalSnapshotJobFailure(data.snapshot.job)) {
+          const phase = data.snapshot.job.phase;
+          this.setState({
+            attempt: null,
+            job: data.snapshot.job,
+            status: phase === 'cancelled' ? 'cancelled' : phase === 'rolled_back' ? 'rolledBack' : 'failed'
+          });
+          return;
+        }
         try { saveSnapshotAttempt(this.storage(), key, data.snapshot.selection); }
         catch (_) { this.setState({ status: 'unavailable' }); return; }
-        this.setState({ attempt: data.snapshot.selection, job: data.snapshot.job, status: 'accepted' });
+        this.setState({ attempt: data.snapshot.selection, job: data.snapshot.job, status: 'accepted' }, this.schedulePoll);
       } else this.setState({ status: data.blocked ? 'otherOperation' : 'idle', visible: !data.blocked, fieldErrors: {}, formError: '' });
     };
     try {
@@ -69,6 +112,7 @@ export class VmSnapshotCreate extends PureComponent {
     } catch (_) { this.setState({ formError: 'unavailable' }); return undefined; }
     const id = ++this.sequence;
     const current = () => this.active() && this.key() === key && this.sequence === id;
+    this.clearPollTimer();
     this.setState({ visible: false, attempt: payload, status: 'pending' });
     let finished = false;
     const finish = (data, error) => {
@@ -80,7 +124,7 @@ export class VmSnapshotCreate extends PureComponent {
           this.setState({ status: error.code === 'vm_snapshot_worker_unavailable' ? 'workerUnavailable' : error.status === 422 ? 'unsupported' : 'rejected', attempt: null, job: null });
         } else this.setState({ status: 'unknown' });
       } else {
-        this.setState({ status: 'accepted', job: data.job });
+        this.setState({ status: 'accepted', job: data.job }, this.schedulePoll);
         if (this.props.onAccepted) this.props.onAccepted();
       }
     };
@@ -111,6 +155,7 @@ export class VmSnapshotCreate extends PureComponent {
     const key = this.key(); const id = ++this.sequence;
     const current = () => this.active() && this.key() === key && this.sequence === id;
     const attempt = this.state.attempt;
+    this.clearPollTimer();
     this.setState({ status: 'reading' });
     let finished = false;
     const finish = (data, error) => {
@@ -119,7 +164,22 @@ export class VmSnapshotCreate extends PureComponent {
       if (!error && data.complete) {
         try { this.storage().removeItem(key); } catch (_) { this.setState({ status: 'unknown' }); return; }
         this.setState({ status: 'completed', attempt: null, job: data });
-      } else this.setState({ status: error ? 'unknown' : 'accepted', job: error ? null : retry === true ? data.job : data });
+      } else if (!error) {
+        const nextJob = retry === true ? data.job : data;
+        if (isTerminalSnapshotJobFailure(nextJob)) {
+          try { this.storage().removeItem(key); } catch (_) { this.setState({ status: 'unknown' }); return; }
+          const nextStatus = nextJob.phase === 'cancelled' ? 'cancelled'
+            : nextJob.phase === 'rolled_back' ? 'rolledBack' : 'failed';
+          this.setState({ status: nextStatus, attempt: null, job: nextJob });
+        } else {
+          this.setState({ status: 'accepted', job: nextJob }, this.schedulePoll);
+        }
+      } else if (isNonRetryableSnapshotJobError(error)) {
+        try { this.storage().removeItem(key); } catch (_) { this.setState({ status: 'unknown' }); return; }
+        this.setState({ status: error.status === 422 ? 'unsupported' : 'failed', attempt: null, job: null });
+      } else {
+        this.setState({ status: 'unknown', job: null });
+      }
       // Complete comes only from the same scoped durable job, never native flags or a by-name snapshot.
       if (!error && this.props.onAccepted) this.props.onAccepted();
     };
@@ -139,17 +199,21 @@ export class VmSnapshotCreate extends PureComponent {
     const enabled = this.active();
     const jobError = { CONFLICT: 'conflict', DEPENDENCY_PENDING: 'dependencyPending', REGION_UNKNOWN: 'regionUnknown',
       RETRY_EXHAUSTED: 'retryExhausted' }[job?.error_code];
+    const alertType = status === 'completed' ? 'success'
+      : ['failed', 'rolledBack', 'rejected', 'unsupported', 'unavailable'].includes(status) ? 'error'
+        : ['pending', 'reading', 'checkingActive'].includes(status) || (status === 'accepted' && !jobError) ? 'info' : 'warning';
     const trigger = <Button type="primary" size="small" icon="plus"
         disabled={!enabled || !this.props.capabilityReady || !!attempt || status === 'unavailable'}
-        loading={this.props.capabilityChecking || status === 'checkingActive'}
+        loading={Boolean(this.props.capabilityChecking) || status === 'checkingActive'}
         onClick={this.open}>{text('title')}</Button>;
     const feedback = <section className={this.props.className} aria-label={text('title')}>
-      {status !== 'idle' && <Alert type={status === 'completed' ? 'success' : status === 'accepted' && !jobError ? 'info' : 'warning'} showIcon
-        message={text(status === 'accepted' && jobError ? jobError : ['pending', 'reading', 'accepted', 'unknown', 'rejected', 'unsupported', 'workerUnavailable', 'completed', 'unavailable', 'invalid', 'checkingActive', 'activeUnavailable', 'otherOperation'].includes(status) ? status : 'unknown')}
+      {status !== 'idle' && <Alert type={alertType} showIcon
+        message={text(status === 'accepted' && jobError ? jobError : STATUS_KEYS.includes(status) ? status : 'unknown')}
         description={attempt ? <span>{attempt.name} <Button disabled={!enabled || ['pending', 'reading'].includes(status)}
           loading={status === 'reading'} onClick={() => this.readback()}>{text('readback')}</Button>
           {job?.error_code === 'CONFLICT' && <Button disabled={!enabled || ['pending', 'reading'].includes(status)}
             onClick={this.confirmRetry}>{text('retry')}</Button>}
+          {status === 'unknown' && <Button disabled={!enabled} onClick={this.dismiss}>{text('dismiss')}</Button>}
         </span> : undefined} />}
       <Modal visible={visible && enabled} title={text('title')} okText={text('submit')} cancelText={text('cancel')}
         okButtonProps={{ disabled: !this.props.capabilityReady || !!attempt || status === 'pending' }}

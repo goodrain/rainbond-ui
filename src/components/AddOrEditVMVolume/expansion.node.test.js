@@ -127,3 +127,44 @@ test('expansion submission preserves the existing indexed disk path', () => {
   assert.equal(submitted.volume_path, '/disk/1');
   assert.equal(submitted.volume_capacity, 3);
 });
+
+test('VM disk capacity validation allows up to 2048 GiB and omits broken min string-length rule', () => {
+  const h = form({ volume_name: 'data', allow_expansion: true, actual_capacity: 50, requested_capacity: 50 });
+  const rules = h.fields.volume_capacity.options.rules;
+  assert.equal(rules.some(rule => Object.prototype.hasOwnProperty.call(rule, 'min')), false);
+  let err;
+  h.editor.checkVolumeCapacity({}, 1500, value => { err = value; });
+  assert.equal(err, undefined);
+  h.editor.checkVolumeCapacity({}, 2048, value => { err = value; });
+  assert.equal(err, undefined);
+  h.editor.checkVolumeCapacity({}, 2049, value => { err = value; });
+  assert.equal(err, 'componentOverview.body.AddVolumes.vmMax');
+});
+
+test('Hardware VM disk table shows loading while fetching, disables boundary reorder arrows, and sizes image column', () => {
+  const Page = load('../../pages/Component/mnt.js', {
+    './mntNoticeHelpers': require('../../pages/Component/mntNoticeHelpers'),
+    './vmDiskDraftHelpers': require('../../pages/Component/vmDiskDraftHelpers'),
+    '../../utils/global': { getCurrTeamName: () => 'team-a', getCurrRegionName: () => 'region-a' },
+    '@/utils/cookie': { get: () => 'zh-CN' }
+  });
+  const page = new Page({ method: 'vm', appAlias: 'vm-a', componentPermissions: { isStorage: true }, dispatch: () => {} });
+  page.setState = update => { page.state = { ...page.state, ...(typeof update === 'function' ? update(page.state) : update) }; };
+  assert.equal(page.state.vmDisksLoading, true);
+  assert.equal(page.state.volumeOptsLoaded, false);
+  const disks = [
+    { disk_key: 'disk', source_kind: 'volume', disk_role: 'root', volume_capacity: 40 },
+    { disk_key: 'data-1', source_kind: 'volume', disk_role: 'data', volume_capacity: 80 }
+  ];
+  page.state.vmDiskDraft = disks;
+  const cols = page.getVmColumns();
+  const imageCol = cols.find(col => col.dataIndex === 'image');
+  assert.ok(imageCol.width >= 200);
+  const actionCol = cols.find(col => col.dataIndex === 'action');
+  const firstButtons = nodes(actionCol.render(null, disks[0], 0)).filter(n => n.type === 'Button');
+  assert.equal(firstButtons[0].props.disabled, true);
+  assert.equal(firstButtons[1].props.disabled, false);
+  const lastButtons = nodes(actionCol.render(null, disks[1], 1)).filter(n => n.type === 'Button');
+  assert.equal(lastButtons[0].props.disabled, false);
+  assert.equal(lastButtons[1].props.disabled, true);
+});

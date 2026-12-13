@@ -267,6 +267,7 @@ export default {
     // 应用的持久化路径
     volumes: [],
     vmDisks: [],
+    vmDisksServiceAlias: '',
     // 应用当前时间在线人数
     onlineNumber: {},
     // 应用一段时间内在线人数
@@ -1107,7 +1108,10 @@ export default {
       if (response && (!shouldApply || shouldApply())) {
         yield put({
           type: 'saveVMDiskLayout',
-          payload: response.list || []
+          payload: {
+            list: response.list || [],
+            serviceAlias: payload?.app_alias || ''
+          }
         });
         if (callback && (!shouldApply || shouldApply())) {
           callback(response);
@@ -1721,7 +1725,8 @@ export default {
     clearVMDiskLayout(state) {
       return {
         ...state,
-        vmDisks: []
+        vmDisks: [],
+        vmDisksServiceAlias: ''
       };
     },
     saveVolumes(state, action) {
@@ -1731,9 +1736,17 @@ export default {
       };
     },
     saveVMDiskLayout(state, action) {
+      const payload = action.payload;
+      if (Array.isArray(payload)) {
+        return {
+          ...state,
+          vmDisks: payload
+        };
+      }
       return {
         ...state,
-        vmDisks: action.payload
+        vmDisks: (payload && payload.list) || [],
+        vmDisksServiceAlias: (payload && payload.serviceAlias) || ''
       };
     },
     saveCertificates(state, action) {

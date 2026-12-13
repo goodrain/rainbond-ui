@@ -8,6 +8,7 @@ import globalUtil from '@/utils/global';
 import { snapshotContextKey, validSnapshotName } from '../../utils/vmSnapshotRead';
 import { newVMRestoreRequestId, vmRestoreAttemptKey, loadVMRestoreAttempt, saveVMRestoreAttempt,
   clearVMRestoreAttempt } from '../../utils/vmSnapshotRestore';
+import VMStorageSnapshotHint from '../../components/VMStorageSnapshotHint';
 import { createComponentPollingGuard, getComponentPollingDelay } from './componentPolling';
 import styles from './VmSnapshots.less';
 
@@ -63,7 +64,39 @@ export class VmSnapshots extends PureComponent {
     if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', this.visibilityChanged);
     this.invalidate();
   }
-  visibilityChanged = () => this.reset();
+  visibilityChanged = () => {
+    if (!this.mounted) return;
+    if (!this.enabled()) {
+      this.clearTimer('list');
+      this.clearTimer('detail');
+      this.clearTimer('restore');
+      this.listGuard.invalidate();
+      this.detailGuard.invalidate();
+      this.restoreGuard.invalidate();
+      if (this.state.capabilityRefreshing) {
+        this.capabilityGuard.invalidate();
+      }
+      this.setState({
+        listRefreshing: false,
+        detailRefreshing: false,
+        capabilityRefreshing: false
+      });
+      return;
+    }
+    if (this.state.contextKey !== this.identity()) {
+      this.reset();
+      return;
+    }
+    this.read('list', this.state.items !== null);
+    if (this.state.selectedName) this.read('detail', this.state.detail !== null);
+    if (this.state.capabilityStatus === 'loading' || (!this.state.capability && this.state.capabilityStatus !== 'ready')) {
+      this.readCapability();
+    }
+    if (['submitting', 'pending'].includes(this.state.restoreStatus) &&
+        this.state.restoreSnapshot && this.state.restoreRequestId) {
+      this.requestRestore(true);
+    }
+  };
   clearTimer = flow => {
     if (this.timers[flow] !== null) clearTimeout(this.timers[flow]);
     this.timers[flow] = null;
@@ -137,7 +170,11 @@ export class VmSnapshots extends PureComponent {
       if (pending?.then) pending.then(() => { if (!finished) finish(null, failedRead); }, () => finish(null, failedRead));
       if (flow === 'list' && !automatic) this.readCapability();
       return pending;
-    } catch (_) { finish(null, failedRead); return undefined; }
+    } catch (_) {
+      finish(null, failedRead);
+      if (flow === 'list' && !automatic) this.readCapability();
+      return undefined;
+    }
   };
   readCapability = () => {
     if (!this.enabled()) return undefined;
@@ -168,12 +205,33 @@ export class VmSnapshots extends PureComponent {
     const current = this.state.contextKey === this.identity() && this.enabled();
     if (!current || capabilityRefreshing || capabilityStatus === 'loading' ||
         (capabilityStatus === 'ready' && capability?.supported === true && capability?.complete === true)) return null;
+    if (capabilityError?.kind === 'forbidden') {
+      return <p className={styles.capabilityNotice} role="alert">{text('error.forbidden')}</p>;
+    }
     const busy = capabilityStatus === 'ready' && capability?.reason_code === 'component_operation_in_progress';
-    const message = capabilityError?.kind === 'forbidden' ? text('error.forbidden')
-      : busy ? capText('component.busy')
-        : capabilityStatus === 'ready' && capability?.status === 'unsupported' ? capText('component.unsupportedShort')
-          : capText('component.checkUnavailable');
-    return <p className={styles.capabilityNotice} role={capabilityError ? 'alert' : 'status'}>{message}</p>;
+    if (busy) {
+      return <p className={styles.capabilityNotice} role="status">{capText('component.busy')}</p>;
+    }
+    const hintState = capabilityStatus === 'ready'
+      ? (capability?.status === 'unsupported' ? 'unsupported' : 'unknown')
+      : capabilityStatus === 'unsupported' ? 'unsupported'
+        : capabilityStatus === 'unknown' ? 'unknown' : 'failed';
+    const blockingDisks = Array.isArray(capability?.volumes)
+      ? capability.volumes
+        .filter(volume => volume && volume.supported === false)
+        .map(volume => volume.disk_key || volume.key)
+        .filter(Boolean)
+      : [];
+    const showRetry = Boolean(capabilityError) || ['failed', 'unknown'].includes(hintState);
+    return <div className={styles.capabilityNotice} role={capabilityError ? 'alert' : 'status'}>
+      <VMStorageSnapshotHint
+        mode="component"
+        state={hintState}
+        blockingDisks={blockingDisks}
+        onRetry={showRetry ? this.readCapability : undefined}
+        refreshing={capabilityRefreshing}
+      />
+    </div>;
   };
   select = (expanded, item) => {
     if (!this.enabled() || this.state.contextKey !== this.identity() ||
@@ -183,7 +241,11 @@ export class VmSnapshots extends PureComponent {
       detailStatus: expanded ? 'loading' : 'idle', detailRefreshing: false }, () => { if (expanded) this.read('detail'); });
   };
   changePage = (page, pageSize) => {
-    this.invalidate();
+    this.clearTimer('list');
+    this.clearTimer('detail');
+    this.listGuard.invalidate();
+    this.detailGuard.invalidate();
+    this.failures = { list: 0, detail: 0 };
     this.setState({ page, pageSize, items: null, listStatus: 'loading', listError: null, listRefreshing: false,
       selectedName: '', detail: null, detailStatus: 'idle', detailError: null, detailRefreshing: false }, () => this.read('list'));
   };
@@ -252,6 +314,7 @@ export class VmSnapshots extends PureComponent {
         if (status === 'succeeded') {
           this.read('list');
           if (this.state.selectedName === data.snapshot_name) this.read('detail');
+          if (typeof this.props.onRestoreSucceeded === 'function') this.props.onRestoreSucceeded();
         }
       });
     };
@@ -272,12 +335,13 @@ export class VmSnapshots extends PureComponent {
     }, getComponentPollingDelay({ status: 'restoring' }));
   };
   renderRestoreStatus = () => {
-    const { restoreStatus, restoreError, restoreSnapshot } = this.state;
+    const { restoreStatus, restore, restoreError, restoreSnapshot } = this.state;
     if (restoreStatus === 'idle') return null;
     const type = restoreStatus === 'succeeded' ? 'success' : restoreStatus === 'failed' ? 'error' : 'info';
-    const key = restoreStatus === 'failed' && restoreError?.code ? `errorCode.${restoreError.code}` : `restore.${restoreStatus}`;
+    const errorCode = restoreError?.code || restore?.error_code;
+    const key = restoreStatus === 'failed' && errorCode ? `errorCode.${errorCode}` : `restore.${restoreStatus}`;
     return <Alert className={styles.restoreFeedback} type={type} showIcon
-      closable={restoreStatus === 'succeeded'} onClose={() => this.setState({ restoreStatus: 'idle' })}
+      closable={restoreStatus === 'succeeded' || restoreStatus === 'failed'} onClose={() => this.setState({ restoreStatus: 'idle' })}
       message={<span className={styles.restoreMessage}><span>{text(key)}</span><span className={styles.restoreSnapshot}>{restoreSnapshot}</span></span>} />;
   };
   renderError = (error, flow) => <Alert type={error?.kind === 'unsupported' ? 'info' : 'warning'} showIcon
@@ -326,7 +390,7 @@ export class VmSnapshots extends PureComponent {
     const current = this.state.contextKey === this.identity() && this.enabled();
     return <VmSnapshotCreate context={this.props.context} actorId={this.props.snapshotActorId} enabled={current}
         className={styles.feedback}
-        capabilityChecking={current && (this.state.capabilityRefreshing || this.state.capabilityStatus === 'loading')}
+        capabilityChecking={current && this.state.capabilityRefreshing}
         capabilityReady={current && !this.state.capabilityRefreshing && this.state.capabilityStatus === 'ready' &&
           this.state.capability?.supported === true && this.state.capability?.complete === true}
         dispatch={this.props.dispatch} onAccepted={() => this.read('list')}>

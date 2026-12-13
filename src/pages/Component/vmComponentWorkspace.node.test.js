@@ -476,3 +476,34 @@ test('the connected workspace retains Main getWrappedInstance and real action-lo
     });
   }
 });
+
+test('workspace reflects expanded root disk from vmDisks, enables VNC only when running with sanitized URL, and passes onRestoreSucceeded', () => {
+  const runningView = presenter('overview', {
+    status: { status: 'running' },
+    vmDisks: [{ disk_role: 'root', volume_capacity: 120 }],
+    vmDisksServiceAlias: 'gr-real',
+    appDetail: { ...realDetail, vm_profile: { ...realDetail.vm_profile, connections: { vnc_url: 'https://vnc.invalid/session' } } }
+  });
+  const runningHtml = ReactDOMServer.renderToStaticMarkup(runningView.render());
+  assert.ok(runningHtml.includes('120 GiB'));
+  const runningProfile = treeElements(runningView.render()).find(n => n.type === modules.VMProfilePanel && n.props.section === 'network');
+  assert.equal(runningProfile.props.vncUrl, 'https://vnc.invalid/session');
+
+  const startingView = presenter('overview', {
+    status: { status: 'starting' },
+    appDetail: { ...realDetail, vm_profile: { ...realDetail.vm_profile, connections: { vnc_url: 'https://vnc.invalid/session' } } }
+  });
+  const startingProfile = treeElements(startingView.render()).find(n => n.type === modules.VMProfilePanel && n.props.section === 'network');
+  assert.equal(startingProfile.props.vncUrl, null);
+
+  const unsafeVncView = presenter('overview', {
+    status: { status: 'running' },
+    appDetail: { ...realDetail, vm_profile: { ...realDetail.vm_profile, connections: { vnc_url: 'javascript:alert(1)' } } }
+  });
+  const unsafeProfile = treeElements(unsafeVncView.render()).find(n => n.type === modules.VMProfilePanel && n.props.section === 'network');
+  assert.equal(unsafeProfile.props.vncUrl, null);
+
+  const snapView = presenter('snapshots');
+  const snapPanel = treeElements(snapView.render()).find(n => n.type === modules.VmSnapshots);
+  assert.equal(snapPanel.props.onRestoreSucceeded, snapView.refreshProfile);
+});

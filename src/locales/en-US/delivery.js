@@ -11,6 +11,7 @@ export default {
   'delivery.vmCancelTitle': 'Cancel VM image preparation?',
   'delivery.vmCancelHelp': 'The background task stops disk readers and cleans up exports before releasing VM operation restrictions. No delivery version will be created.',
   'delivery.vmStatusUnavailable': 'Image preparation status is unavailable. Refresh to retry.',
+  'delivery.vmActionFailed': 'Operation failed. Please try again.',
   "delivery.snapshotPublishRecords": "Template publication history",
   "delivery.snapshotPublishRecordsHelp": "View this application's previous template publications to the local market and online stores.",
   "delivery.snapshotPublishRecordsEmpty": "No template publication records",

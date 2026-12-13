@@ -158,6 +158,7 @@ const CreateComponentModal = ({ visible, onCancel, dispatch, currentEnterprise, 
   const [currentFormType, setCurrentFormType] = useState(''); // 'docker', 'docker-compose' 等
   const [localImageList, setLocalImageList] = useState([]);
   const [archInfo, setArchInfo] = useState([]);
+  const [archLoading, setArchLoading] = useState(true);
   const [showAddImageRegistry, setShowAddImageRegistry] = useState(false);
   const [clusters, setClusters] = useState([]);
   const [imageHubLoading, setImageHubLoading] = useState(false);
@@ -1241,9 +1242,11 @@ const CreateComponentModal = ({ visible, onCancel, dispatch, currentEnterprise, 
 
     // 如果无法获取 region 或 team 信息,不执行 API 调用
     if (!regionName || !teamName) {
+      setArchLoading(false);
       return;
     }
 
+    setArchLoading(true);
     dispatch({
       type: 'index/fetchArchOverview',
       payload: {
@@ -1251,12 +1254,14 @@ const CreateComponentModal = ({ visible, onCancel, dispatch, currentEnterprise, 
         team_name: teamName
       },
       callback: res => {
+        setArchLoading(false);
         if (res && res.bean) {
           setArchInfo(res.list || []);
         }
       },
       handleError: err => {
         // 设置默认值,避免阻塞用户操作
+        setArchLoading(false);
         setArchInfo([]);
         handleAPIError(err);
       }
@@ -3377,6 +3382,8 @@ const CreateComponentModal = ({ visible, onCancel, dispatch, currentEnterprise, 
                 initialSourceType={initialVmSource}
                 dispatch={dispatch}
                 archInfo={archInfo}
+                archLoading={archLoading}
+                isHardwareStepOpen={vmHardwareOpen}
                 virtualMachineImage={virtualMachineImages}
                 onRefreshVirtualMachineImage={fetchVirtualMachineImages}
                 showSubmitBtn={false}

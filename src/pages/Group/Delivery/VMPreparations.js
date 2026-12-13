@@ -1,6 +1,6 @@
 import React, { PureComponent } from 'react';
 import { connect } from 'dva';
-import { Alert, Button, Card, List, Modal, Spin, Tag } from 'antd';
+import { Alert, Button, Card, List, Modal, Spin, Tag, notification } from 'antd';
 import { t } from './common';
 
 const running = task => ['queued', 'running'].includes(task.status);
@@ -36,17 +36,25 @@ export default class VMPreparations extends PureComponent {
     this.setState({ busy: task.id });
     this.props.dispatch({ type: 'templateDelivery/vmPreparation', payload: { scope: this.props.scope, operation, taskId: task.id },
       callback: () => { if (this.active(generation)) this.setState({ busy: '' }, this.refresh); },
-      onError: () => { if (this.active(generation)) this.setState({ busy: '', failed: true }); } });
+      onError: () => {
+        if (!this.active(generation)) return;
+        this.setState({ busy: '' });
+        if (typeof notification !== 'undefined' && typeof notification.error === 'function') {
+          notification.error({ message: typeof t === 'function' ? t('vmActionFailed') : 'Operation failed' });
+        }
+      } });
   };
   cancel = task => Modal.confirm({ title: t('vmCancelTitle'), content: t('vmCancelHelp'),
     okText: t('vmCancel'), cancelText: t('continueSync'), onOk: () => this.operate('cancel', task) });
   logs = (task, component) => {
     const generation = this.generation, ticket = (this.logTicket || 0) + 1;
     this.logTicket = ticket;
-    this.setState({ log: { name: component.name, lines: [] }, logLoading: true, logFailed: false });
+    this.setState({ log: { name: component.name, lines: [], task, component }, logLoading: true, logFailed: false });
     this.props.dispatch({ type: 'templateDelivery/synchronize', payload: { operation: 'logs', scope: this.props.scope,
       syncId: task.id, serviceId: component.service_id }, callback: result => {
-      if (this.active(generation) && ticket === this.logTicket) this.setState({ log: { name: component.name, lines: result.lines || [] }, logLoading: false });
+      if (this.active(generation) && ticket === this.logTicket) {
+        this.setState({ log: { name: component.name, lines: result.lines || [], task, component }, logLoading: false });
+      }
     }, onError: () => { if (this.active(generation) && ticket === this.logTicket) this.setState({ logLoading: false, logFailed: true }); } });
   };
   render() {
@@ -56,8 +64,8 @@ export default class VMPreparations extends PureComponent {
       {failed && <Alert type="warning" showIcon message={t('vmStatusUnavailable')}
         description={<Button onClick={this.refresh}>{t('retry')}</Button>} />}
       <List dataSource={tasks} renderItem={task => <List.Item key={task.id} extra={this.props.allowed && <React.Fragment>
-        {task.status === 'failed' && <Button disabled={!!busy || failed} loading={busy === task.id} onClick={() => this.operate('retry', task)}>{t('retry')}</Button>}
-        <Button disabled={!!busy || failed} onClick={() => this.cancel(task)}>{t('vmCancel')}</Button>
+        {task.status === 'failed' && <Button disabled={!!busy} loading={busy === task.id} onClick={() => this.operate('retry', task)}>{t('retry')}</Button>}
+        <Button disabled={!!busy} onClick={() => this.cancel(task)}>{t('vmCancel')}</Button>
       </React.Fragment>}>
         <List.Item.Meta title={`${t('version')} ${task.version}`} description={<React.Fragment>
           {task.error && <Alert type="error" message={task.error} />}
@@ -69,7 +77,9 @@ export default class VMPreparations extends PureComponent {
           </div>)}
         </React.Fragment>} />
       </List.Item>} />
-      {log && <Modal visible title={log.name} footer={null} onCancel={() => { this.logTicket += 1;this.setState({ log: null }); }}>
+      {log && <Modal visible title={log.name}
+        footer={<Button icon="reload" loading={logLoading} onClick={() => this.logs(log.task, log.component)}>{t('refresh')}</Button>}
+        onCancel={() => { this.logTicket += 1;this.setState({ log: null }); }}>
         <Spin spinning={logLoading}>{logFailed ? <Alert type="warning" message={t('syncLogsUnavailable')} /> :
           <pre>{log.lines.join('\n') || t('syncNoLogs')}</pre>}</Spin>
       </Modal>}

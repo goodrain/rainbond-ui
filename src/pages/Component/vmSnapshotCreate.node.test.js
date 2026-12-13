@@ -9,7 +9,7 @@ const create = require('../../utils/vmSnapshotCreate');
 const reads = require('../../utils/vmSnapshotRead');
 const restores = require('../../utils/vmSnapshotRestore');
 
-function load(relative, dependencies) {
+function load(relative, dependencies, globals = {}) {
   const filename = path.resolve(__dirname, '../..', relative);
   const code = babel.transformSync(fs.readFileSync(filename, 'utf8'), { filename, babelrc: false, configFile: false,
     presets: [[require('@umijs/deps/compiled/babel/preset-env').default, { targets: { node: 'current' } }],
@@ -19,7 +19,7 @@ function load(relative, dependencies) {
   vm.runInNewContext(code, { exports, require: name => {
     if (Object.hasOwn(dependencies, name)) return dependencies[name];
     throw new Error(`Unexpected dependency ${name}`);
-  } }, { filename });
+  }, ...globals }, { filename });
   return exports;
 }
 const attempt = () => ({ request_id: 'request-one', name: 'point-a', power_after: 'previous', description: 'Before update' });
@@ -47,9 +47,16 @@ function harness(extra = {}) {
   const model = load('models/vmSnapshotReads.js', { '../services/vmSnapshots': services,
     '../utils/vmSnapshotRead': reads, '../utils/vmSnapshotCreate': create, '../utils/vmSnapshotRestore': restores,
     '../utils/vmExistingSnapshotCapability': require('../../utils/vmExistingSnapshotCapability') }).default;
+  const timers = new Map();
+  let timerId = 0;
+  const timerGlobals = extra.enableTimers ? {
+    setTimeout(callback, delay) { const id = ++timerId; timers.set(id, { callback, delay }); return id; },
+    clearTimeout(id) { timers.delete(id); }
+  } : {};
   const Component = load('pages/Component/VmSnapshotCreate.js', { react: React,
     antd: { Alert: 'Alert', Button: 'Button', Form: { Item: 'FormItem' }, Input: { TextArea: 'TextArea' }, Modal: modal, Select: { Option: 'Option' } },
-    '@/utils/intl': { formatMessage: ({ id }) => id }, '../../utils/vmSnapshotCreate': create }).VmSnapshotCreate;
+    '@/utils/intl': { formatMessage: ({ id }) => id }, '../../utils/vmSnapshotCreate': create }, timerGlobals).VmSnapshotCreate;
+  h.timers = timers;
   const props = { context: { team: 'team-a', region: 'region-a', application: '42', alias: 'vm-a', serviceId: 'service-a' },
     actorId: 17, enabled: true, capabilityReady: true, storage: memory,
     requestId: () => 'request-one', onAccepted: () => {}, dispatch: action => execute(model.effects[action.type.split('/')[1]](action,
@@ -198,4 +205,64 @@ test('retry confirmation cannot apply after the component context changes', asyn
   h.panel.componentDidUpdate(previous);
   await h.confirmation.onOk();
   assert.equal(h.requests.length, 1);assert.equal(h.requests[0].options.method, 'get');
+});
+
+test('active snapshot job auto-polls every 3s and cleans up timer on unmount', async () => {
+  const h = harness({ enableTimers: true });
+  h.panel.setState({ name: 'point-a', description: 'Before update' });
+  await h.panel.submit();
+  assert.equal(h.panel.state.status, 'accepted');
+  assert.equal(h.timers.size, 1);
+  const firstTimer = h.timers.values().next().value;
+  assert.equal(firstTimer.delay, 3000);
+  h.response = () => matched({ phase: 'prepared' });
+  h.timers.clear();
+  await firstTimer.callback();
+  assert.equal(h.requests.length, 2);
+  assert.equal(h.panel.state.status, 'accepted');
+  assert.equal(h.timers.size, 1);
+  h.panel.componentWillUnmount();
+  assert.equal(h.timers.size, 0);
+});
+
+test('terminal failure, rollback, cancellation and 404/422 readback errors clear lockout and storage', async () => {
+  for (const [phase, expectedStatus] of [['failed', 'failed'], ['rolled_back', 'rolledBack'], ['cancelled', 'cancelled']]) {
+    const h = harness({ enableTimers: true });
+    h.panel.setState({ name: 'point-a' });
+    await h.panel.submit();
+    assert.equal(h.memory.map.size, 1);
+    h.response = () => matched({ phase, complete: false });
+    await h.panel.readback();
+    assert.equal(h.panel.state.status, expectedStatus);
+    assert.equal(h.panel.state.attempt, null);
+    assert.equal(h.memory.map.size, 0);
+    assert.equal(h.timers.size, 0);
+    h.panel.componentWillUnmount();
+  }
+  for (const [httpStatus, expectedStatus] of [[404, 'failed'], [422, 'unsupported']]) {
+    const h = harness();
+    h.panel.setState({ name: 'point-a' });
+    await h.panel.submit();
+    assert.equal(h.memory.map.size, 1);
+    h.response = (_url, options) => { options.handleError({ status_code: httpStatus }); return undefined; };
+    await h.panel.readback();
+    assert.equal(h.panel.state.status, expectedStatus);
+    assert.equal(h.panel.state.attempt, null);
+    assert.equal(h.memory.map.size, 0);
+  }
+});
+
+test('stuck unknown attempt exposes explicit dismiss/reset action that clears storage and unlocks creation', async () => {
+  const h = harness();
+  h.response = () => { throw new Error('network lost'); };
+  h.panel.setState({ name: 'point-a' });
+  await h.panel.submit();
+  assert.equal(h.panel.state.status, 'unknown');
+  assert.equal(h.memory.map.size, 1);
+  const rendered = JSON.stringify(h.panel.render());
+  assert.ok(rendered.includes('componentOverview.vmWorkspace.snapshotCreate.dismiss'));
+  h.panel.dismiss();
+  assert.equal(h.panel.state.status, 'idle');
+  assert.equal(h.panel.state.attempt, null);
+  assert.equal(h.memory.map.size, 0);
 });

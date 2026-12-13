@@ -213,6 +213,43 @@ function storageChoices(response) {
   return normalizeVmCreationStorageOptions(response.list);
 }
 
+function sanitizeVmErrorDetail(value, excluded = []) {
+  if (typeof value !== 'string') return '';
+  const trimmed = value.replace(/\s+/g, ' ').trim();
+  if (!trimmed || /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/.test(trimmed)) return '';
+  if (/PRIVATE[ _-]+KEY|ssh-(?:rsa|ed25519|dss)|ecdsa-sha2|login_password|ssh_public_key|-----BEGIN|-----END/i.test(trimmed)) {
+    return '';
+  }
+  for (const secret of excluded) {
+    if (typeof secret === 'string' && secret.trim().length >= 4 && trimmed.includes(secret.trim())) {
+      return '';
+    }
+  }
+  return trimmed.slice(0, 200);
+}
+
+function extractSanitizedBackendError(source, excluded = []) {
+  if (!source || typeof source !== 'object') return '';
+  const target = source.__vmRequestError || source;
+  if (!target || typeof target !== 'object' || target.name === 'SensitiveRequestError') return '';
+  const responseData = target.response?.data || target.response_data || target.data || target;
+  const bean = responseData?.data?.bean || responseData?.bean || target.bean || {};
+  const msgShow = sanitizeVmErrorDetail(
+    target.msg_show || responseData?.msg_show || bean?.error?.message,
+    excluded
+  );
+  const rawCode = bean?.error?.code || target.error_code || target.requestTelemetry?.error_code ||
+    (Number(target.business_code) >= 400 ? String(target.business_code) : '') ||
+    (Number(responseData?.code) >= 400 ? String(responseData.code) : '') ||
+    (Number(target.response?.status || target.status_code) >= 400 ? `HTTP ${target.response?.status || target.status_code}` : '');
+  const safeCode = typeof rawCode === 'string' && /^[A-Za-z0-9_.: -]{1,64}$/.test(rawCode.trim())
+    ? rawCode.trim() : '';
+  if (msgShow) {
+    return safeCode && !msgShow.includes(safeCode) ? `${msgShow} (${safeCode})` : msgShow;
+  }
+  return safeCode;
+}
+
 function snapshot(state, status) {
   return {
     ...(status ? { status } : {}),
@@ -224,8 +261,19 @@ function snapshot(state, status) {
     sshRequired: state.sshRequired,
     storageOptions: state.storageOptions.map(option => ({ value: option.value, label: option.label })),
     resources: { ...state.resources },
-    error: state.error
+    error: state.error,
+    ...(state.errorDetail ? { errorDetail: state.errorDetail } : {})
   };
+}
+
+const IMAGE_NAME_PATTERN = /^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$/;
+
+function resolveOrdinaryImageName(value) {
+  if (value === undefined || value === null) return createVmImageName();
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  if (!trimmed) return createVmImageName();
+  return IMAGE_NAME_PATTERN.test(trimmed) ? trimmed : null;
 }
 
 function ordinaryCreationPayload(payload) {
@@ -254,16 +302,20 @@ function ordinaryCreationPayload(payload) {
       if (!['http:', 'https:'].includes(url.protocol) || !url.hostname || url.username || url.password || payload.event_id)
         return null;
     } catch (_) { return null; }
+    const imageName = resolveOrdinaryImageName(payload.image_name);
+    if (!imageName) return null;
     creation.vm_url = payload.vm_url.trim();
-    creation.image_name = createVmImageName();
+    creation.image_name = imageName;
   } else if (payload.source_type === 'upload') {
     if (typeof payload.event_id !== 'string' || !/^[\w-]{1,128}$/.test(payload.event_id) || payload.vm_url)
       return null;
+    const imageName = resolveOrdinaryImageName(payload.image_name);
+    if (!imageName) return null;
     creation.event_id = payload.event_id;
-    creation.image_name = createVmImageName();
+    creation.image_name = imageName;
   } else {
     if (!/^[1-9]\d*$/.test(String(payload.asset_id || '')) ||
-      typeof payload.image_name !== 'string' || !/^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$/.test(payload.image_name) ||
+      typeof payload.image_name !== 'string' || !IMAGE_NAME_PATTERN.test(payload.image_name) ||
       payload.vm_url || payload.event_id) return null;
     creation.asset_id = payload.asset_id;
     creation.image_name = payload.image_name;
@@ -284,15 +336,18 @@ async function runCreationPipeline({ payload = {}, resume, onProgress } = {}, ap
     stage: 'create', serviceAlias: '', groupId,
     portConfigured: false, resourceConfigured: false,
     storageOptions: [], resources: validResources(resources) ? resources : { cpu: 4, memory: 8, disk: 80 },
-    sshRequired, error: ''
+    sshRequired, error: '', errorDetail: ''
   };
-  const fail = error => {
+  const excludedSecrets = [payload.ssh_public_key].filter(Boolean);
+  const fail = (error, source) => {
     state.error = error;
+    state.errorDetail = extractSanitizedBackendError(source, excludedSecrets);
     return snapshot(state, 'failed');
   };
   const progress = stage => {
     state.stage = stage;
     state.error = '';
+    state.errorDetail = '';
     if (typeof onProgress === 'function') {
       try { onProgress(snapshot(state)); } catch (_) { /* Observers cannot alter request order. */ }
     }
@@ -339,10 +394,10 @@ async function runCreationPipeline({ payload = {}, resume, onProgress } = {}, ap
       const created = await api.createVm(creation);
       const alias = created && created.bean && created.bean.service_alias;
       if (!successful(created) || typeof alias !== 'string' || !ALIAS_PATTERN.test(alias))
-        return fail('quickStartCreateFailed');
+        return fail('quickStartCreateFailed', created);
       state.serviceAlias = alias;
-    } catch (_) {
-      return fail('quickStartCreateFailed');
+    } catch (error) {
+      return fail('quickStartCreateFailed', error);
     }
   }
 
@@ -353,10 +408,10 @@ async function runCreationPipeline({ payload = {}, resume, onProgress } = {}, ap
       const response = await api.getPortDetail({ ...component, port: 22, sensitiveError: true });
       const port = response && response.bean && response.bean.port;
       if (!successful(response) || !port || port.container_port !== 22 || port.protocol !== 'tcp' ||
-        port.is_inner_service !== true || port.is_outer_service !== false) return fail('quickStartSshUnconfirmed');
+        port.is_inner_service !== true || port.is_outer_service !== false) return fail('quickStartSshUnconfirmed', response);
       state.portConfigured = true;
-    } catch (_) {
-      return fail('quickStartSshUnconfirmed');
+    } catch (error) {
+      return fail('quickStartSshUnconfirmed', error);
     }
   }
 
@@ -364,11 +419,11 @@ async function runCreationPipeline({ payload = {}, resume, onProgress } = {}, ap
     progress('storage');
     try {
       const response = await api.getVolumeOpts({ ...component, sensitiveError: true });
-      if (!successful(response)) return fail('quickStartStorageFailed');
+      if (!successful(response)) return fail('quickStartStorageFailed', response);
       state.storageOptions = storageChoices(response);
-      if (!state.storageOptions.length) return fail('quickStartStorageFailed');
-    } catch (_) {
-      return fail('quickStartStorageFailed');
+      if (!state.storageOptions.length) return fail('quickStartStorageFailed', response);
+    } catch (error) {
+      return fail('quickStartStorageFailed', error);
     }
     let selectedType = payload.disk_volume_type;
     if (!selectedType && state.storageOptions.length === 1) selectedType = state.storageOptions[0].value;
@@ -387,19 +442,19 @@ async function runCreationPipeline({ payload = {}, resume, onProgress } = {}, ap
         disk_volume_type: selectedType,
         sensitiveError: true
       });
-      if (!successful(response)) return fail('quickStartConfigureFailed');
+      if (!successful(response)) return fail('quickStartConfigureFailed', response);
       state.resourceConfigured = true;
-    } catch (_) {
-      return fail('quickStartConfigureFailed');
+    } catch (error) {
+      return fail('quickStartConfigureFailed', error);
     }
   }
 
   progress('build');
   try {
     const response = await api.build({ ...component, is_deploy: true, sensitiveError: true });
-    if (!successful(response)) return fail('quickStartBuildFailed');
-  } catch (_) {
-    return fail('quickStartBuildFailed');
+    if (!successful(response)) return fail('quickStartBuildFailed', response);
+  } catch (error) {
+    return fail('quickStartBuildFailed', error);
   }
   return snapshot(state, 'submitted');
 }
@@ -431,6 +486,8 @@ module.exports = {
   isLinuxQcow2QuickStart,
   getSshUsernameError,
   getSshPublicKeyError,
+  sanitizeVmErrorDetail,
+  extractSanitizedBackendError,
   runVmQuickStart,
   runVmCreation
 };
