@@ -643,7 +643,7 @@ export default class Index extends React.Component {
                 showIcon
                 type="info"
                 style={{ marginBottom: 16 }}
-                message="虚拟机配置文件会作为只读配置盘注入到 guest。这里配置的是配置盘文件名，不是 guest 内路径，也不再支持权限配置。"
+                message="虚拟机配置文件会挂载为只读配置盘，并在启动时自动同步到虚拟机内的目标文件路径（不支持单独权限设置）。"
               />
             ) : null}
             <ScrollerX sm={650}>
@@ -666,7 +666,7 @@ export default class Index extends React.Component {
                     dataIndex: 'volume_name'
                   },
                   {
-                    title: isVirtualMachine ? '配置盘文件名' : formatMessage({ id: 'componentOverview.body.tab.env.setting.volume_path' }),
+                    title: isVirtualMachine ? '虚拟机内文件路径' : formatMessage({ id: 'componentOverview.body.tab.env.setting.volume_path' }),
                     dataIndex: 'volume_path'
                   },
                   ...(!isVirtualMachine ? [{

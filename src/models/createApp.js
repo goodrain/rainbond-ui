@@ -106,7 +106,6 @@ function trackCreateFailed(actionType, payload, error, attemptId) {
 function* runVirtualMachineWorkflow({ payload, resume, onProgress, callback, isActive, readCredentials, passwordBootstrapSupported }, { call }, runner, actionType) {
   // Request credentials exist only in the effect scope, never model state or
   // demo persistence. All emitted progress/results are helper projections.
-  const ignoreError = () => {};
   const active = () => {
     try { return typeof isActive === 'function' ? Boolean(isActive()) : payload?.login_method !== 'password'; } catch (_) { return false; }
   };
@@ -116,7 +115,12 @@ function* runVirtualMachineWorkflow({ payload, resume, onProgress, callback, isA
       cancelled.name = 'VmCreationCancelled';
       throw cancelled;
     }
-    return service(body, ignoreError, options);
+    let capturedError;
+    const response = service(body, error => { capturedError = error; }, options);
+    const attachFailure = data => (data || !capturedError ? data : { __vmRequestError: capturedError });
+    return response && typeof response.then === 'function'
+      ? response.then(attachFailure)
+      : attachFailure(response);
   };
 
   let result;
@@ -142,7 +146,7 @@ function* runVirtualMachineWorkflow({ payload, resume, onProgress, callback, isA
     result = yield call(runner, { payload, resume, onProgress: reportProgress }, {
       createVm: body => {
         const bindCreatedAttempt = data => {
-          if (data && !isRequestFailure(data)) {
+          if (data && !isRequestFailure(data) && !data.__vmRequestError) {
             bindServiceAttempt(
               { team_name: body.team_name, service_alias: data.bean && data.bean.service_alias },
               attemptId,

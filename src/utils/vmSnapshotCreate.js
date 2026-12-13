@@ -1,5 +1,15 @@
 const { validSnapshotName, snapshotReadError } = require('./vmSnapshotRead');
 
+const TERMINAL_SNAPSHOT_FAILURE_PHASES = ['failed', 'rolled_back', 'cancelled'];
+
+function isTerminalSnapshotJobFailure(job) {
+  return !!(job && TERMINAL_SNAPSHOT_FAILURE_PHASES.includes(job.phase));
+}
+
+function isNonRetryableSnapshotJobError(error) {
+  return !!(error && error.kind === 'rejected' && [404, 422].includes(Number(error.status)));
+}
+
 function invalid() { throw new Error('Invalid snapshot Prepare request or result'); }
 function validRequestId(value) { return typeof value === 'string' && /^[a-z0-9][a-z0-9-]{0,62}$/.test(value); }
 function snapshotFieldErrors(value = {}) {
@@ -109,4 +119,5 @@ function snapshotPrepareError(error) {
     status, code: workerUnavailable ? code : '', retryable: false };
 }
 module.exports = { validRequestId, snapshotFieldErrors, validateSnapshotPrepare, snapshotAttemptKey, loadSnapshotAttempt, saveSnapshotAttempt,
-  newSnapshotRequestId, readSnapshotEnqueue, readSnapshotJob, readActiveSnapshot, snapshotPrepareError };
+  newSnapshotRequestId, readSnapshotEnqueue, readSnapshotJob, readActiveSnapshot, snapshotPrepareError,
+  TERMINAL_SNAPSHOT_FAILURE_PHASES, isTerminalSnapshotJobFailure, isNonRetryableSnapshotJobError };

@@ -114,6 +114,7 @@ export class VmComponentWorkspace extends PureComponent {
   renderOverview = data => {
     const profileProps = { ...this.props, vmProfile: this.props.appDetail?.vm_profile || {},
       serviceAlias: this.currentContext().alias, onRefresh: this.refreshProfile,
+      vncUrl: data.powerStatus === 'running' ? data.vncUrl : null,
       ...(['closed', 'stopped', 'undeploy'].includes(data.powerStatus) ? { connectionUnavailableMessage: text('consoleStopped') } : {}) };
     const stateKey = POWER_STATUSES.includes(data.powerStatus) ? data.powerStatus : 'unknown';
     const badgeStatus = stateKey === 'running' ? 'success' : ['failure', 'failed', 'unusual', 'abnormal', 'build_fail'].includes(stateKey) ? 'error' : 'default';
@@ -167,11 +168,12 @@ export class VmComponentWorkspace extends PureComponent {
   };
 
   render() {
-    const { appDetail, status, componentPermissions = {}, vmWorkspacePlugins = [] } = this.props;
+    const { appDetail, status, componentPermissions = {}, vmWorkspacePlugins = [], vmDisks, vmDisksServiceAlias } = this.props;
     if (appDetail?.service?.service_alias && this.currentContext().alias !== appDetail.service.service_alias) return <Spin />;
-    const data = deriveVmWorkspaceData({ appDetail, status, guestObservationFailed: this.state.refreshFailed });
+    const data = deriveVmWorkspaceData({ appDetail, status, vmDisks, vmDisksServiceAlias, guestObservationFailed: this.state.refreshFailed });
     const profileProps = { ...this.props, vmProfile: appDetail?.vm_profile || {},
       serviceAlias: this.currentContext().alias, onRefresh: this.refreshProfile,
+      vncUrl: data.powerStatus === 'running' ? data.vncUrl : null,
       ...(['closed', 'stopped', 'undeploy'].includes(data.powerStatus) ? { connectionUnavailableMessage: text('consoleStopped') } : {}) };
     const tab = normalizeVmComponentWorkspaceTab(this.props.vmWorkspaceTab || this.props.type || globalUtil.getSlidePanelTab(), globalUtil.getSlidePanelSubTab());
     let content;
@@ -203,6 +205,7 @@ export class VmComponentWorkspace extends PureComponent {
           .map(disk => JSON.stringify([disk.volume_id, disk.disk_key, disk.volume_name, disk.read_only, disk.device_type])).sort(),
         (Array.isArray(appDetail?.volumes) ? appDetail.volumes : [])
           .map(disk => JSON.stringify([disk.volume_id, disk.volume_name, disk.volume_type, disk.volume_capacity])).sort()])}
+      onRestoreSucceeded={this.refreshProfile}
       pollingEnabled={this.props.pollingEnabled} dispatch={this.props.dispatch} />;
     else if (tab === 'advancedSettings') content = this.renderAdvanced();
     else if (tab === 'rainbond-vm') content = vmWorkspacePlugins.some(plugin => isPluginBaseId(plugin, 'rainbond-vm'))
@@ -215,4 +218,7 @@ export class VmComponentWorkspace extends PureComponent {
   }
 }
 
-export default connect(null, null, null, { withRef: true })(VmComponentWorkspace);
+export default connect(({ appControl }) => ({
+  vmDisks: appControl?.vmDisks,
+  vmDisksServiceAlias: appControl?.vmDisksServiceAlias
+}), null, null, { withRef: true })(VmComponentWorkspace);

@@ -810,3 +810,56 @@ test('raw and img gzip preserve their transport in URL requests and never gain a
     assert.equal(calls[0].body.vm_url, `https://images.invalid/system.${format}?download=1`);
   }
 });
+
+test('ordinary URL and upload creation respect trimmed validated image_name and fall back when blank', async () => {
+  for (const source of [
+    { source_type: 'url', vm_url: 'https://images.invalid/windows.iso' },
+    { source_type: 'upload', event_id: 'upload-evt-1' }
+  ]) {
+    const kept = fakeApi();
+    const okResult = await runVmCreation({ payload: {
+      team_name: 'team-a', group_id: 868, arch: 'amd64', image_name: '  my-custom.img_1  ', ...source
+    } }, kept.api);
+    assert.equal(okResult.status, 'submitted');
+    assert.equal(kept.calls[0].body.image_name, 'my-custom.img_1');
+
+    const blank = fakeApi();
+    const blankResult = await runVmCreation({ payload: {
+      team_name: 'team-a', group_id: 868, arch: 'amd64', image_name: '   ', ...source
+    } }, blank.api);
+    assert.equal(blankResult.status, 'submitted');
+    assert.match(blank.calls[0].body.image_name, /^vm-image-/);
+
+    const invalid = fakeApi();
+    const invalidResult = await runVmCreation({ payload: {
+      team_name: 'team-a', group_id: 868, arch: 'amd64', image_name: '../bad image', ...source
+    } }, invalid.api);
+    assert.equal(invalidResult.status, 'failed');
+    assert.equal(invalidResult.error, 'quickStartInvalidRequest');
+    assert.equal(invalid.calls.length, 0);
+  }
+});
+
+test('runCreationPipeline surfaces sanitized backend diagnostics on create, configure, and build failure', async () => {
+  const createFail = fakeApi({ createVm: { status_code: 400, business_code: 400, msg_show: '镜像名称已存在' } });
+  const createRes = await runVmCreation({ payload: {
+    team_name: 'team-a', group_id: 868, source_type: 'url', vm_url: 'https://images.invalid/a.qcow2', arch: 'amd64'
+  } }, createFail.api);
+  assert.equal(createRes.status, 'failed');
+  assert.equal(createRes.error, 'quickStartCreateFailed');
+  assert.equal(createRes.errorDetail, '镜像名称已存在 (400)');
+
+  const configureFail = fakeApi({ configure: { __vmRequestError: { response: { status: 422, data: { msg_show: '磁盘配额不足', data: { bean: { error: { code: 'quota_exceeded' } } } } } } } });
+  const configRes = await runVmCreation({ payload: {
+    team_name: 'team-a', group_id: 868, source_type: 'url', vm_url: 'https://images.invalid/a.qcow2', arch: 'amd64'
+  } }, configureFail.api);
+  assert.equal(configRes.status, 'failed');
+  assert.equal(configRes.error, 'quickStartConfigureFailed');
+  assert.equal(configRes.errorDetail, '磁盘配额不足 (quota_exceeded)');
+
+  const secretEcho = fakeApi({ createVm: { status_code: 400, msg_show: `rejected ${publicFixture}` } });
+  const secretRes = await runVmQuickStart({ payload: payload() }, secretEcho.api);
+  assert.equal(secretRes.status, 'failed');
+  assert.equal(secretRes.errorDetail, 'HTTP 400');
+  assert.equal(JSON.stringify(secretRes).includes(publicFixture), false);
+});

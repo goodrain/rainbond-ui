@@ -397,3 +397,20 @@ test('the dispatched workflow activity predicate rejects unmount and every chang
   assert.equal(JSON.stringify(h.instance.state), state);
   assert.equal(h.cleared.length, clears, 'late results cannot touch the next native form');
 });
+
+test('workflow projects sanitized backend errorDetail on failure without leaking credentials', () => {
+  const h = workflowHarness();
+  h.instance.runQuickStart({ source_type: 'url', resources: { cpu: 2, memory: 4, disk: 40 } });
+  h.actions[0].callback({
+    status: 'failed', stage: 'create', error: 'quickStartCreateFailed',
+    errorDetail: '镜像地址无法访问 (422)'
+  });
+  assert.equal(h.instance.state.quickStart.error, 'quickStartCreateFailed');
+  assert.equal(h.instance.state.quickStart.errorDetail, '镜像地址无法访问 (422)');
+  h.instance.runQuickStart({ source_type: 'url', resources: { cpu: 2, memory: 4, disk: 40 } });
+  h.actions[1].callback({
+    status: 'failed', stage: 'create', error: 'quickStartCreateFailed',
+    errorDetail: 'bad ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAA leaked'
+  });
+  assert.equal(h.instance.state.quickStart.errorDetail, '');
+});

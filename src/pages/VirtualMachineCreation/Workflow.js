@@ -5,7 +5,7 @@ import { routerRedux } from 'dva/router';
 import globalUtil from '@/utils/global';
 import roleUtil from '@/utils/newRole';
 import { normalizeVmTargetGroupId, vmCreationEntryPermissions } from '../Create/vmCreationEntry';
-import { isLinuxQcow2QuickStart } from '@/utils/vmQuickStart';
+import { isLinuxQcow2QuickStart, sanitizeVmErrorDetail } from '@/utils/vmQuickStart';
 import { assertNoVmPasswordPayload, resolveVmPasswordReaderOptions } from '@/utils/vmLoginCredentials';
 import { normalizeStorageChoice } from '../../utils/vmCreationStorage';
 import CreateVm from './CreateVm';
@@ -213,7 +213,7 @@ export class VmCreateWorkflow extends PureComponent {
     this.setState({
       quickStartSubmitting: true,
       ...(payload.disk_volume_type ? { selectedStorage: payload.disk_volume_type } : {}),
-      quickStart: { ...resume, status: 'processing', stage: resume?.stage || 'create', error: '', groupId: payload.group_id || context.application,
+      quickStart: { ...resume, status: 'processing', stage: resume?.stage || 'create', error: '', errorDetail: '', groupId: payload.group_id || context.application,
         sshRequired: resume?.sshRequired === true || isLinuxQcow2QuickStart(payload.source_type, payload.vm_url),
         resources: { cpu: payload.resources.cpu, memory: payload.resources.memory, disk: payload.resources.disk } }
     });
@@ -223,7 +223,8 @@ export class VmCreateWorkflow extends PureComponent {
       const errors = ['quickStartCreateFailed', 'quickStartSshUnconfirmed', 'quickStartStorageFailed', 'quickStartStorageRequired', 'quickStartConfigureFailed', 'quickStartBuildFailed', 'quickStartInvalidRequest'];
       const safe = {
         status: finished && ['failed', 'storage-required', 'submitted'].includes(result.status) ? result.status : finished ? 'failed' : 'processing',
-        error: finished ? errors.includes(result.error) ? result.error : result.status === 'submitted' ? '' : 'quickStartInvalidRequest' : ''
+        error: finished ? errors.includes(result.error) ? result.error : result.status === 'submitted' ? '' : 'quickStartInvalidRequest' : '',
+        errorDetail: finished && result.status === 'failed' ? sanitizeVmErrorDetail(result.errorDetail) : ''
       };
       if (stages.includes(result.stage)) safe.stage = result.stage;
       if (typeof result.serviceAlias === 'string' && /^[a-zA-Z0-9_-]{1,128}$/.test(result.serviceAlias)) safe.serviceAlias = result.serviceAlias;
@@ -286,13 +287,22 @@ export class VmCreateWorkflow extends PureComponent {
     const stages = ['create', ...(result.sshRequired ? ['ssh'] : []), 'storage', 'configure', 'build'];
     const current = result.status === 'submitted' ? stages.length - 1 : Math.max(0, stages.indexOf(result.stage));
     const storageRequired = result.status === 'storage-required';
+    const baseDescription = result.status === 'submitted'
+      ? t(result.sshRequired ? 'quickStartSubmittedHelp' : 'vmCreationSubmittedHelp')
+      : result.serviceAlias ? t('quickStartPartialHelp') : t('quickStartCreateBoundary');
+    const description = !loading && result.status === 'failed' && result.errorDetail ? (
+      <div>
+        <div>{result.errorDetail}</div>
+        <div>{baseDescription}</div>
+      </div>
+    ) : baseDescription;
     return <section className={styles.quickStartResult} aria-label={t('quickStartProgress')}>
-      <Steps current={current} size="small" status={result.status === 'failed' ? 'error' : 'process'}>
+      <Steps current={current} size="small" labelPlacement="vertical" status={result.status === 'failed' ? 'error' : 'process'}>
         {stages.map(stage => <Steps.Step key={stage} title={t(`quickStartStage.${stage}`)} />)}
       </Steps>
       <Alert showIcon type={loading ? 'info' : result.status === 'submitted' ? 'success' : storageRequired ? 'warning' : 'error'}
         message={loading ? t(`quickStartStage.${result.stage}`) : result.status === 'submitted' ? t('quickStartSubmitted') : t(result.error)}
-        description={result.status === 'submitted' ? t(result.sshRequired ? 'quickStartSubmittedHelp' : 'vmCreationSubmittedHelp') : result.serviceAlias ? t('quickStartPartialHelp') : t('quickStartCreateBoundary')} />
+        description={description} />
       {loading && <Spin className={styles.spaced} />}
       {result.serviceAlias && <Descriptions column={1} bordered size="small" className={styles.spaced}>
         <Descriptions.Item label={t('quickStartComponent')}>{result.serviceAlias}</Descriptions.Item>

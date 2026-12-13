@@ -141,8 +141,8 @@ export default class AddVolumes extends PureComponent {
         callback(formatMessage({ id: 'componentOverview.body.mnt.vmExpansionPositiveCapacity' }));
         return;
       }
-      if (capacity > 1000) {
-        callback(formatMessage({ id: 'componentOverview.body.AddVolumes.Max' }));
+      if (capacity > 2048) {
+        callback(formatMessage({ id: 'componentOverview.body.AddVolumes.vmMax' }));
         return;
       }
       const minimum = minimumExpansionCapacity(this.props.data || {});
@@ -350,10 +350,6 @@ export default class AddVolumes extends PureComponent {
                   rules: [
                     { required: true, message: formatMessage({ id: 'componentOverview.body.mnt.vmExpansionPositiveCapacity' }) },
                     {
-                      min: 0,
-                      message: formatMessage({ id: 'componentOverview.body.AddVolumes.min' })
-                    },
-                    {
                       validator: this.checkVolumeCapacity
                     }
                   ]
@@ -366,6 +362,7 @@ export default class AddVolumes extends PureComponent {
                         : formatMessage({ id: 'componentOverview.body.AddVolumes.input' })
                     }
                     min={editing ? minimumExpansionCapacity(data) || 1 : 1}
+                    max={2048}
                     disabled={editing && !capacityEditable}
                   />
                 )}

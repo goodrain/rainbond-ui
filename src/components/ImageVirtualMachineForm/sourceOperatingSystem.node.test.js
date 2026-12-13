@@ -502,3 +502,61 @@ test('actual exported root format wins over VMDK provenance during local selecti
   assert.equal(h.submissions[0].vm_url, undefined);
   assert.equal(h.submissions[0].login_method, undefined);
 });
+
+test('archLoading suppresses false amd64 unsupported card state and message', () => {
+  const h = mount({ archInfo: [], archLoading: true });
+  const btn = root.querySelector('[data-testid="vm-source-ubuntu-recommended"]');
+  assert.equal(btn.disabled, false);
+  assert.equal(root.textContent.includes('Vm.createVm.qcow2ExampleRequiresAmd64'), false);
+  h.render({ archInfo: ['arm64'], archLoading: false });
+  assert.equal(root.querySelector('[data-testid="vm-source-ubuntu-recommended"]').disabled, true);
+  assert.equal(root.textContent.includes('Vm.createVm.qcow2ExampleRequiresAmd64'), true);
+});
+
+test('existing asset selection syncs supported arch, disables unsupported arch, and local images modal translates status and widens arch column', () => {
+  const amdAsset = { id: 11, name: 'amd-img', status: 'ready', image_url: 'registry.invalid/a:1', arch: 'amd64', format: 'qcow2', os_name: 'Ubuntu 24.04' };
+  const armAsset = { id: 12, name: 'arm-img', status: 'ready', image_url: 'registry.invalid/b:1', arch: 'arm64', format: 'qcow2', os_name: 'Debian 12' };
+  const h = mount({ archInfo: ['amd64', 'arm64'], virtualMachineImage: [amdAsset, armAsset], initialSourceType: 'existing' });
+  act(() => h.instance.applyLocalImageSelection(armAsset));
+  assert.equal(h.instance.props.form.getFieldValue('arch'), 'arm64');
+  const statusEl = h.instance.renderAssetStatus(amdAsset);
+  assert.equal(statusEl.props.children, 'Vm.assetCatalog.statusReady');
+  const modalEl = h.instance.renderAssetCatalogModal();
+  const tableEl = modalEl.props.children;
+  const archCol = tableEl.props.columns.find(col => col.key === 'arch_format');
+  assert.ok(archCol.width >= 140);
+  h.render({ archInfo: ['amd64'] });
+  assert.equal(h.instance.isAssetArchSupported(amdAsset), true);
+  assert.equal(h.instance.isAssetArchSupported(armAsset), false);
+  act(() => h.instance.applyLocalImageSelection(amdAsset));
+  assert.equal(h.instance.props.form.getFieldValue('image_name'), 'amd-img');
+  act(() => h.instance.applyLocalImageSelection(armAsset));
+  assert.equal(h.instance.props.form.getFieldValue('image_name'), 'amd-img');
+});
+
+test('upload session initializes lazily only for upload source, slices single fileList, stops polling on leave/hardware step, and cleans server file onRemove', () => {
+  const h = mount();
+  assert.equal(h.requests.filter(action => action.type === 'createApp/createJarWarServices').length, 0);
+  act(() => h.instance.handleChangeImageSource({ target: { value: 'upload' } }));
+  assert.equal(h.requests.filter(action => action.type === 'createApp/createJarWarServices').length, 1);
+  startUploadSession(h, 'lazy-event');
+  assert.equal(h.instance.loop, false, 'no background polling loop before active upload');
+  const first = { uid: 'u1', name: 'a.qcow2', status: 'done' };
+  const second = { uid: 'u2', name: 'b.qcow2', status: 'uploading' };
+  act(() => {
+    h.instance.beforeUpload(first);
+    h.instance.beforeUpload(second);
+    h.instance.onChangeUpload({ file: second, fileList: [first, second] });
+  });
+  assert.equal(h.instance.state.fileList.length, 1);
+  assert.equal(h.instance.state.fileList[0].uid, 'u2');
+  assert.equal(h.instance.loop, true);
+  h.render({ isHardwareStepOpen: true });
+  assert.equal(h.instance.loop, false, 'opening hardware step stops upload polling');
+  h.render({ isHardwareStepOpen: false });
+  act(() => h.instance.setState({ existFileList: ['b.qcow2'] }));
+  act(() => h.instance.onRemove({ uid: 'u2', name: 'b.qcow2', status: 'done' }));
+  assert.equal(h.requests.filter(action => action.type === 'createApp/deleteJarWarUploadStatus').length, 1);
+  assert.equal(h.instance.state.fileList.length, 0);
+  assert.equal(h.instance.state.existFileList.length, 0);
+});

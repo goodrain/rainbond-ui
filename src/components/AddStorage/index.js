@@ -53,25 +53,18 @@ export default class AddVolumes extends PureComponent {
       callback();
       return;
     }
-    if (this.isVirtualMachine()) {
-      if (value.includes('/')) {
-        callback('请输入文件名，不要包含路径');
-        return;
-      }
-      callback();
-      return;
-    }
     if (!value.startsWith('/') || value.endsWith('/')) {
-      callback(formatMessage({ id: 'componentOverview.body.tab.AddStorage.full_file_path' }));
+      callback(
+        this.isVirtualMachine()
+          ? '请输入虚拟机内完整文件路径，例如 /etc/app.conf'
+          : formatMessage({ id: 'componentOverview.body.tab.AddStorage.full_file_path' })
+      );
       return;
     }
     callback();
   };
 
   getVolumeNameFromPath = value => {
-    if (this.isVirtualMachine()) {
-      return '';
-    }
     if (!value || !value.startsWith('/') || value.endsWith('/')) {
       return '';
     }
@@ -151,13 +144,13 @@ export default class AddVolumes extends PureComponent {
               />
             )}
           </FormItem>
-          <FormItem {...formItemLayout} label={isVirtualMachine ? '配置盘文件名' : <FormattedMessage id="componentOverview.body.tab.AddStorage.path" />}>
+          <FormItem {...formItemLayout} label={isVirtualMachine ? '虚拟机内文件路径' : <FormattedMessage id="componentOverview.body.tab.AddStorage.path" />}>
             {getFieldDecorator('volume_path', {
               initialValue: data.volume_path || '',
               rules: [
                 {
                   required: true,
-                  message: isVirtualMachine ? '请输入配置盘文件名' : formatMessage({ id: 'componentOverview.body.tab.AddStorage.full_file_path' })
+                  message: isVirtualMachine ? '请输入虚拟机内完整文件路径，例如 /etc/app.conf' : formatMessage({ id: 'componentOverview.body.tab.AddStorage.full_file_path' })
                 },
                 {
                   pattern: /^[^\s]*$/,
@@ -173,7 +166,7 @@ export default class AddVolumes extends PureComponent {
               ]
             })(
               <Input
-                placeholder={isVirtualMachine ? '例如 app.env 或 rainbond.env' : formatMessage({ id: 'componentOverview.body.tab.AddStorage.input_path' })}
+                placeholder={isVirtualMachine ? '例如：/etc/app.conf' : formatMessage({ id: 'componentOverview.body.tab.AddStorage.input_path' })}
                 onBlur={this.fillVolumeNameFromPath}
               />
             )}
@@ -212,7 +205,7 @@ export default class AddVolumes extends PureComponent {
               type="info"
               showIcon
               style={{ marginBottom: '20px' }}
-              message="虚拟机配置文件会作为只读配置盘注入到 guest。这里填写的是配置盘中的文件名，不表示 guest 内路径。"
+              message="虚拟机配置文件会挂载为只读配置盘，并在启动时自动同步到虚拟机内的目标文件路径。"
             />
           ) : null}
           <CodeMirrorForm

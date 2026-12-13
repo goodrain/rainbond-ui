@@ -12,7 +12,7 @@ export default function VMStorageSnapshotHint({ state = 'unknown', mode = 'creat
   const status = selected ? allowed.includes(state) ? state : 'unknown' : 'unselected';
   const component = mode === 'component';
   const type = status === 'unsupported' ? 'warning' : status === 'failed' ? 'warning' : status === 'supported' ? 'success' : 'info';
-  const blocked = status === 'unsupported' && component
+  const blocked = (status === 'unsupported' || status === 'unknown') && component
     ? blockingDisks.filter(value => typeof value === 'string' && value.length <= 128).join('、') : '';
   return <Alert type={type} showIcon message={text(`${component ? 'component' : 'creation'}.${status}`)}
     description={<span>

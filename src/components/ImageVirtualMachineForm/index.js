@@ -153,7 +153,9 @@ export default class Index extends PureComponent {
     this.initializeFreshRecommendation();
     this.fetchPipePipeline();
     this.fetchVMCapabilities();
-    this.handleJarWarUpload();
+    if (this.state.radioKey === 'upload') {
+      this.handleJarWarUpload();
+    }
     const fixedGroupId = this.getFixedGroupId();
     if (fixedGroupId) {
       this.setState({
@@ -170,6 +172,9 @@ export default class Index extends PureComponent {
   componentDidUpdate(previous) {
     this.refreshLoginScope();
     if (previous.archInfo !== this.props.archInfo) this.initializeFreshRecommendation();
+    if (this.props.isHardwareStepOpen && !previous.isHardwareStepOpen) {
+      this.stopUploadPolling();
+    }
   }
 
   initializeFreshRecommendation = () => {
@@ -201,6 +206,20 @@ export default class Index extends PureComponent {
 
   uploadFileOwners = new Map();
 
+  uploadPollTimer = null;
+
+  clearUploadPollTimer = () => {
+    if (this.uploadPollTimer !== null) {
+      if (typeof clearTimeout === 'function') clearTimeout(this.uploadPollTimer);
+      this.uploadPollTimer = null;
+    }
+  };
+
+  stopUploadPolling = () => {
+    this.loop = false;
+    this.clearUploadPollTimer();
+  };
+
   invalidateUploadSession = () => {
     this.uploadSessionGeneration += 1;
     this.uploadFormatGeneration += 1;
@@ -210,7 +229,7 @@ export default class Index extends PureComponent {
     this.currentUploadSelection = null;
     this.confirmedUploadEventId = null;
     this.uploadSelectionChanged = true;
-    this.loop = false;
+    this.stopUploadPolling();
   };
 
   getLoginScope = () => ({
@@ -241,7 +260,9 @@ export default class Index extends PureComponent {
       chunk_upload_supported: false, gpu_supported: false, usb_supported: false,
       gpu_resources: [], usb_resources: []
     }, event_id: '', record: null, fileList: [], existFileList: [] });
-    this.handleJarWarUpload();
+    if (this.state.radioKey === 'upload') {
+      this.handleJarWarUpload();
+    }
     if (refetch) this.fetchVMCapabilities();
     return false;
   };
@@ -392,8 +413,8 @@ export default class Index extends PureComponent {
             () => {
               if (!this.loginCredentialsMounted || generation !== this.uploadSessionGeneration ||
                   !this.isCurrentLoginScope(scope)) return;
-              if (res.bean.region !== '') {
-                this.loop = true;
+              if (res.bean.region !== '' && this.state.radioKey === 'upload' && !this.props.isHardwareStepOpen) {
+                this.loop = false;
                 this.handleJarWarUploadStatus();
               }
             }
@@ -431,7 +452,9 @@ export default class Index extends PureComponent {
     const session = this.uploadEventSession;
     const current = () => this.loginCredentialsMounted && session &&
       session === this.uploadEventSession && session.generation === this.uploadSessionGeneration &&
-      session.eventId === this.state.event_id && this.isCurrentLoginScope(session.scope);
+      session.eventId === this.state.event_id && this.isCurrentLoginScope(session.scope) &&
+      this.state.radioKey === 'upload' && !this.props.isHardwareStepOpen;
+    this.clearUploadPollTimer();
     if (!current()) return;
     dispatch({
       type: 'createApp/createJarWarUploadStatus',
@@ -447,21 +470,26 @@ export default class Index extends PureComponent {
           this.setState({
             existFileList: data.bean.package_name
           });
-          this.loop = false;
+          this.stopUploadPolling();
+          return;
         }
-        if (this.loop) {
-          setTimeout(() => {
-            if (current()) this.handleJarWarUploadStatus();
+        if (this.loop && typeof setTimeout === 'function') {
+          this.uploadPollTimer = setTimeout(() => {
+            this.uploadPollTimer = null;
+            if (current() && this.loop) this.handleJarWarUploadStatus();
           }, 3000);
         }
       },
       handleError: err => {
-        if (current()) handleAPIError(err);
+        if (current()) {
+          this.stopUploadPolling();
+          handleAPIError(err);
+        }
       }
     });
   };
 
-  handleJarWarUploadDelete = () => {
+  handleJarWarUploadDelete = (options = {}) => {
     const { event_id } = this.state;
     const { dispatch, form } = this.props;
     const session = this.uploadEventSession;
@@ -484,10 +512,14 @@ export default class Index extends PureComponent {
             fileList: []
           });
           form.setFieldsValue({ packageTarFile: [] });
-          notification.success({
-            message: formatMessage({ id: 'notification.success.delete_file' })
-          });
-          this.handleJarWarUpload();
+          if (options?.silent !== true) {
+            notification.success({
+              message: formatMessage({ id: 'notification.success.delete_file' })
+            });
+          }
+          if (this.state.radioKey === 'upload') {
+            this.handleJarWarUpload();
+          }
         }
       },
       handleError: err => {
@@ -601,6 +633,9 @@ export default class Index extends PureComponent {
             this.findAssetByName(selectedPublicVm.image_name)?.id || '';
         } else if (radioKey === 'url') {
           fieldsValue.source_type = 'url';
+          if (typeof fieldsValue.image_name === 'string') {
+            fieldsValue.image_name = fieldsValue.image_name.trim();
+          }
           delete fieldsValue.event_id;
           fieldsValue.format = this.inferSourceFormat(fieldsValue.vm_url, fieldsValue.image_name);
           fieldsValue.asset_id = '';
@@ -614,6 +649,9 @@ export default class Index extends PureComponent {
             return;
           }
           fieldsValue.source_type = 'upload';
+          if (typeof fieldsValue.image_name === 'string') {
+            fieldsValue.image_name = fieldsValue.image_name.trim();
+          }
           delete fieldsValue.vm_url;
           fieldsValue.format = header?.format || this.inferSourceFormat(
             uploadedFile.name,
@@ -700,9 +738,16 @@ export default class Index extends PureComponent {
     const { form } = this.props;
     this.sourceSelectionTouched = true;
     this.clearRecommendationMetadata();
+    if (radioKey !== 'upload') {
+      this.stopUploadPolling();
+    }
     this.setState({
       radioKey,
       urlChoice: 'custom'
+    }, () => {
+      if (radioKey === 'upload' && !this.uploadEventSession) {
+        this.handleJarWarUpload();
+      }
     });
     resetImageSourceFields(form, radioKey);
   };
@@ -798,7 +843,10 @@ export default class Index extends PureComponent {
   };
 
   fillUbuntuNobleQcow2Example = () => {
-    const { form, archInfo = [] } = this.props;
+    const { form, archInfo = [], archLoading = false } = this.props;
+    if (archLoading) {
+      return;
+    }
     if (!archInfo.includes('amd64')) {
       message.warning(formatMessage({ id: 'Vm.createVm.qcow2ExampleRequiresAmd64' }));
       return;
@@ -827,14 +875,37 @@ export default class Index extends PureComponent {
     return (virtualMachineImage || []).find(item => item.name === name);
   };
 
+  isAssetArchSupported = asset => {
+    const { archInfo = [] } = this.props;
+    if (!asset?.arch || !Array.isArray(archInfo) || archInfo.length === 0) {
+      return true;
+    }
+    return archInfo.includes(asset.arch);
+  };
+
   renderAssetOptionLabel = asset => {
-    return `${asset.display_name || asset.name}`;
+    const label = `${asset.display_name || asset.name}`;
+    if (!this.isAssetArchSupported(asset)) {
+      return (
+        <span>
+          {label}{' '}
+          <Tag color="red" style={{ marginLeft: 4 }}>
+            {formatMessage({ id: 'Vm.assetCatalog.archUnsupported' }, { arch: asset.arch })}
+          </Tag>
+        </span>
+      );
+    }
+    return label;
   };
 
   applyLocalImageSelection = asset => {
-    const { form } = this.props;
+    const { form, archInfo = [] } = this.props;
     if (!isVMAssetSelectable(asset)) {
       message.warning(formatMessage({ id: 'Vm.assetCatalog.useDisabled' }));
+      return;
+    }
+    if (!this.isAssetArchSupported(asset)) {
+      message.warning(t('architectureRequired'));
       return;
     }
     this.clearRecommendationMetadata();
@@ -847,6 +918,13 @@ export default class Index extends PureComponent {
       asset,
       runtimeSnapshot
     });
+    const shouldSyncArch = Boolean(
+      asset.arch &&
+      this.isAssetArchSupported(asset) &&
+      (archInfo.length === 2 ||
+        Object.prototype.hasOwnProperty.call(form.getFieldsValue ? form.getFieldsValue() : {}, 'arch') ||
+        typeof form.getFieldInstance !== 'function')
+    );
     this.setState(
       {
         radioKey: 'existing'
@@ -855,6 +933,7 @@ export default class Index extends PureComponent {
         form.setFieldsValue({
           image_name: asset.name,
           asset_id: asset.id,
+          ...(shouldSyncArch ? { arch: asset.arch } : {}),
           os_name: normalizeVmOperatingSystem(asset.os_name) || normalizeVmOperatingSystem(runtimeSnapshot.os_name) || undefined,
           boot_mode: sanitizedRuntimeSnapshot.boot_mode || undefined,
           gpu_enabled: !!sanitizedRuntimeSnapshot.gpu_enabled,
@@ -1037,7 +1116,7 @@ export default class Index extends PureComponent {
   };
 
   renderAssetStatus = asset => {
-    const status = (asset && asset.status) || formatMessage({ id: 'Vm.assetCatalog.statusUnknown' });
+    const rawStatus = asset && asset.status;
     const statusColorMap = {
       ready: 'green',
       importing: 'blue',
@@ -1045,7 +1124,17 @@ export default class Index extends PureComponent {
       failed: 'red',
       error: 'red'
     };
-    return <Tag color={statusColorMap[status] || 'default'}>{status}</Tag>;
+    const statusLabelMap = {
+      ready: 'Vm.assetCatalog.statusReady',
+      importing: 'Vm.assetCatalog.statusImporting',
+      pending: 'Vm.assetCatalog.statusPending',
+      failed: 'Vm.assetCatalog.statusFailed',
+      error: 'Vm.assetCatalog.statusFailed'
+    };
+    const label = statusLabelMap[rawStatus]
+      ? formatMessage({ id: statusLabelMap[rawStatus] })
+      : rawStatus || formatMessage({ id: 'Vm.assetCatalog.statusUnknown' });
+    return <Tag color={statusColorMap[rawStatus] || 'default'}>{label}</Tag>;
   };
 
   refreshVirtualMachineImages = () => {
@@ -1057,7 +1146,7 @@ export default class Index extends PureComponent {
 
   handleSelectCatalogAsset = asset => {
     this.applyLocalImageSelection(asset);
-    if (isVMAssetSelectable(asset)) {
+    if (isVMAssetSelectable(asset) && this.isAssetArchSupported(asset)) {
       this.closeAssetCatalog();
     }
   };
@@ -1149,7 +1238,7 @@ export default class Index extends PureComponent {
     if (!owner || !session || owner.generation !== session.generation ||
         session.generation !== this.uploadSessionGeneration || owner.eventId !== this.state.event_id ||
         owner.name !== info.file.name || !this.isCurrentLoginScope(owner.scope)) return;
-    const fileList = Array.isArray(info.fileList) ? info.fileList : [];
+    const fileList = Array.isArray(info.fileList) ? info.fileList.slice(-1) : [];
     this.uploadSelectionChanged = true;
     this.currentUploadSelection = info.file ? {
       eventId: this.state.event_id,
@@ -1160,9 +1249,13 @@ export default class Index extends PureComponent {
     } : null;
     this.setState({ fileList });
     this.inspectCurrentUpload(info.file);
-    if (info.file?.status === 'done') {
+    if (info.file?.status === 'done' && this.state.radioKey === 'upload' && !this.props.isHardwareStepOpen) {
       this.loop = true;
       this.handleJarWarUploadStatus();
+    } else if (info.file?.status === 'uploading' && this.state.radioKey === 'upload' && !this.props.isHardwareStepOpen) {
+      this.loop = true;
+    } else if (['error', 'removed'].includes(info.file?.status)) {
+      this.stopUploadPolling();
     }
   };
 
@@ -1239,13 +1332,19 @@ export default class Index extends PureComponent {
     return null;
   };
 
-  onRemove = () => {
+  onRemove = file => {
+    const hadServerFile = Array.isArray(this.state.existFileList) && this.state.existFileList.length > 0;
+    this.stopUploadPolling();
     this.uploadFormatGeneration += 1;
     this.uploadHeader = null;
     this.uploadFileOwners.clear();
     this.uploadSelectionChanged = true;
     this.currentUploadSelection = null;
     this.setState({ fileList: [], existFileList: [] });
+    if (typeof this.props.dispatch === 'function' && this.uploadEventSession && this.state.event_id &&
+        (hadServerFile || file?.status === 'done')) {
+      this.handleJarWarUploadDelete({ silent: true });
+    }
   };
 
   fetchPipePipeline = () => {
@@ -1322,12 +1421,24 @@ export default class Index extends PureComponent {
     }
     const { comNames } = this.state;
     const pinyinName = pinyin(name, { toneType: 'none' }).replace(/\s/g, '');
-    const cleanedPinyinName = pinyinName.toLowerCase();
+    let cleanedPinyinName = pinyinName
+      .toLowerCase()
+      .replace(/[^a-z0-9-]+/g, '-')
+      .replace(/-+/g, '-')
+      .replace(/^-+|-+$/g, '');
+    if (!cleanedPinyinName) {
+      return '';
+    }
+    if (!/^[a-z]/.test(cleanedPinyinName)) {
+      cleanedPinyinName = `vm-${cleanedPinyinName}`;
+    }
+    cleanedPinyinName = cleanedPinyinName.slice(0, 16).replace(/-+$/g, '') || 'vm';
     if (comNames && comNames.length > 0) {
       const isExist = comNames.some(item => item === cleanedPinyinName);
       if (isExist) {
-        const random = Math.floor(Math.random() * 10000);
-        return `${cleanedPinyinName}${random}`;
+        const random = String(Math.floor(Math.random() * 10000));
+        const base = cleanedPinyinName.slice(0, Math.max(1, 16 - random.length)).replace(/-+$/g, '') || 'vm';
+        return `${base}${random}`;
       }
     }
     return cleanedPinyinName;
@@ -1442,12 +1553,21 @@ export default class Index extends PureComponent {
       {
         title: formatMessage({ id: 'Vm.assetCatalog.archFormat' }),
         key: 'arch_format',
-        width: 100,
-        render: (_, record) => (
-          <span className={styles.assetCatalogCompactText}>
-            {`${record.arch || '-'} / ${normalizeVmAssetFormat(record) || record.format || '-'}`}
-          </span>
-        )
+        width: 148,
+        render: (_, record) => {
+          const archFormat = `${record.arch || '-'} / ${normalizeVmAssetFormat(record) || record.format || '-'}`;
+          const archSupported = this.isAssetArchSupported(record);
+          return (
+            <span className={styles.assetCatalogCompactText} title={archFormat}>
+              {archFormat}
+              {!archSupported && (
+                <Tag color="red" style={{ marginLeft: 6 }}>
+                  {formatMessage({ id: 'Vm.assetCatalog.archUnsupported' }, { arch: record.arch })}
+                </Tag>
+              )}
+            </span>
+          );
+        }
       },
       {
         title: formatMessage({ id: 'Vm.assetCatalog.size' }),
@@ -1500,13 +1620,21 @@ export default class Index extends PureComponent {
           );
           return (
             <div className={styles.assetCatalogActions}>
-              <Button
-                type="link"
-                disabled={!isVMAssetSelectable(record)}
-                onClick={() => this.handleSelectCatalogAsset(record)}
+              <Tooltip
+                title={
+                  !this.isAssetArchSupported(record)
+                    ? formatMessage({ id: 'Vm.assetCatalog.archUnsupported' }, { arch: record.arch })
+                    : null
+                }
               >
-                {formatMessage({ id: 'Vm.assetCatalog.useAsset' })}
-              </Button>
+                <Button
+                  type="link"
+                  disabled={!isVMAssetSelectable(record) || !this.isAssetArchSupported(record)}
+                  onClick={() => this.handleSelectCatalogAsset(record)}
+                >
+                  {formatMessage({ id: 'Vm.assetCatalog.useAsset' })}
+                </Button>
+              </Tooltip>
               {deleteDisabled ? (
                 <Tooltip
                   title={
@@ -1550,7 +1678,7 @@ export default class Index extends PureComponent {
           dataSource={virtualMachineImage || []}
           size="middle"
           tableLayout="fixed"
-          scroll={{ x: 980 }}
+          scroll={{ x: 1040 }}
           pagination={{ pageSize: 6 }}
           locale={{
             emptyText: formatMessage({ id: 'Vm.assetCatalog.empty' })
@@ -1561,12 +1689,13 @@ export default class Index extends PureComponent {
   };
 
   renderSourceFields = () => {
-    const { form, virtualMachineImage = [], archInfo = [] } = this.props;
+    const { form, virtualMachineImage = [], archInfo = [], archLoading = false } = this.props;
     const { getFieldDecorator } = form;
     const { radioKey, urlChoice } = this.state;
     const selectableVirtualMachineImages = getSelectableVMAssets(virtualMachineImage);
     const canUseUbuntuNobleExample =
       archInfo.includes('amd64');
+    const ubuntuNobleUnsupported = !archLoading && !canUseUbuntuNobleExample;
     const imageNameRules = [
       {
         required: true,
@@ -1588,7 +1717,7 @@ export default class Index extends PureComponent {
           <div className={styles.linkChoices} role="group" aria-label={formatMessage({ id: 'Vm.createVm.linkChoice' })}>
             <button type="button" data-testid="vm-source-ubuntu-recommended"
               className={`${styles.linkChoice} ${urlChoice === 'recommended' ? styles.linkChoiceActive : ''}`}
-              disabled={!canUseUbuntuNobleExample} aria-pressed={urlChoice === 'recommended'}
+              disabled={ubuntuNobleUnsupported} aria-pressed={urlChoice === 'recommended'}
               onClick={this.fillUbuntuNobleQcow2Example}>
               <img src={ubuntuOS} alt="Ubuntu" className={styles.recommendationIcon} />
               <span className={styles.linkChoiceText}>
@@ -1603,7 +1732,7 @@ export default class Index extends PureComponent {
               <span>{formatMessage({ id: 'Vm.createVm.customLink' })}</span>
             </button>
           </div>
-          {!canUseUbuntuNobleExample && <p className={styles.recommendationHint}>{formatMessage({ id: 'Vm.createVm.qcow2ExampleRequiresAmd64' })}</p>}
+          {ubuntuNobleUnsupported && <p className={styles.recommendationHint}>{formatMessage({ id: 'Vm.createVm.qcow2ExampleRequiresAmd64' })}</p>}
           <div hidden={urlChoice === 'recommended'} data-testid="vm-source-link-details">
           <Form.Item
             label={formatMessage({ id: 'Vm.createVm.install' })}
@@ -1707,7 +1836,11 @@ export default class Index extends PureComponent {
               onChange={this.handleLocalImageChange}
             >
               {selectableVirtualMachineImages.map(image => (
-                <Option key={image.id || image.name} value={image.name}>
+                <Option
+                  key={image.id || image.name}
+                  value={image.name}
+                  disabled={!this.isAssetArchSupported(image)}
+                >
                   {this.renderAssetOptionLabel(image)}
                 </Option>
               ))}

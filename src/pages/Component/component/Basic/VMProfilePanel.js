@@ -330,7 +330,32 @@ export class VMProfilePanel extends PureComponent {
     throw error;
   };
 
+  canEditFixedIP = () => {
+    const { componentPermissions } = this.props;
+    if (componentPermissions === undefined) {
+      return true;
+    }
+    return Boolean(
+      componentPermissions &&
+      (componentPermissions.isEdit || componentPermissions.isPort || componentPermissions.isOtherSetting)
+    );
+  };
+
+  canEditAcceleration = () => {
+    const { componentPermissions } = this.props;
+    if (componentPermissions === undefined) {
+      return true;
+    }
+    return Boolean(
+      componentPermissions &&
+      (componentPermissions.isEdit || componentPermissions.isTelescopic || componentPermissions.isOtherSetting)
+    );
+  };
+
   handleFixedIPChange = checked => {
+    if (!this.canEditFixedIP()) {
+      return;
+    }
     const { vmProfile = {} } = this.props;
     const network = vmProfile.network || {};
     const podIP = network.current_pod_ip || vmProfile.current_pod_ip || '';
@@ -362,14 +387,20 @@ export class VMProfilePanel extends PureComponent {
   };
 
   submitFixedIPChange = async enabled => {
+    if (!this.canEditFixedIP()) {
+      return;
+    }
     const { serviceAlias, onRefresh } = this.props;
     this.setState({ fixedIPUpdating: true });
     try {
-      await setVMFixedPodIP({
+      const res = await setVMFixedPodIP({
         team_name: globalUtil.getCurrTeamName(),
         app_alias: serviceAlias,
         enabled
       }, handleAPIError);
+      if (!res || (res.status_code && res.status_code !== 200)) {
+        return;
+      }
       notification.success({
         message: formatMessage({
           id: enabled
@@ -398,6 +429,9 @@ export class VMProfilePanel extends PureComponent {
   };
 
   handleEdit = async () => {
+    if (!this.canEditAcceleration()) {
+      return;
+    }
     const { serviceAlias } = this.props;
     if (!serviceAlias || this.state.loadingEditor || this.state.saving) {
       return;
@@ -415,6 +449,18 @@ export class VMProfilePanel extends PureComponent {
           service_alias: serviceAlias
         })
       ]);
+      const isSuccess = res => Boolean(res && (!res.status_code || res.status_code === 200));
+      if (!isSuccess(capabilityRes) || !isSuccess(attributeRes)) {
+        if (this.mounted) {
+          this.setState({
+            loadingEditor: false
+          });
+        }
+        return;
+      }
+      if (!this.mounted) {
+        return;
+      }
       const vmCapabilities = (capabilityRes && capabilityRes.bean) || EMPTY_CAPABILITIES;
       const currentAttributes = this.getManagedAttributeMap((attributeRes && attributeRes.list) || []);
       this.setState(
@@ -429,9 +475,11 @@ export class VMProfilePanel extends PureComponent {
         }
       );
     } catch (err) {
-      this.setState({
-        loadingEditor: false
-      });
+      if (this.mounted) {
+        this.setState({
+          loadingEditor: false
+        });
+      }
       handleAPIError(err);
     }
   };
@@ -827,7 +875,7 @@ export class VMProfilePanel extends PureComponent {
             <Switch
               checked={fixedIPEnabled}
               loading={this.state.fixedIPUpdating}
-              disabled={!podIp && !fixedIPEnabled}
+              disabled={!this.canEditFixedIP() || (!podIp && !fixedIPEnabled)}
               onChange={this.handleFixedIPChange}
             />
           </div>
@@ -854,6 +902,7 @@ export class VMProfilePanel extends PureComponent {
   renderAccelerationCard = (standalone = false) => {
     const { editing, saving, loadingEditor } = this.state;
     const runtime = this.getRuntime();
+    const canEdit = this.canEditAcceleration();
     return (
       <Card
         title={<FormattedMessage id="componentOverview.body.tab.overview.vmAccelerationInfo" />}
@@ -862,7 +911,7 @@ export class VMProfilePanel extends PureComponent {
         className={standalone ? `${styles.profileCard} ${styles.sectionPanel}` : styles.profileCard}
         bodyStyle={{ flex: 1 }}
         extra={
-          editing ? (
+          !canEdit ? null : editing ? (
             <div>
               <Button
                 size="small"
@@ -915,8 +964,9 @@ export class VMProfilePanel extends PureComponent {
   renderVncAction = () => {
     if (this.props.connectionUnavailableMessage) return null;
     const connections = this.props.vmProfile?.connections || {};
-    return connections.vnc_url ? (
-      <Button type="primary" size="small" href={connections.vnc_url} target="_blank">
+    const vncUrl = this.props.vncUrl !== undefined ? this.props.vncUrl : connections.vnc_url;
+    return vncUrl ? (
+      <Button type="primary" size="small" href={vncUrl} target="_blank" rel="noopener noreferrer">
         {formatMessage({ id: 'componentOverview.body.tab.overview.vmOpenVnc' })}
       </Button>
     ) : null;
@@ -925,13 +975,14 @@ export class VMProfilePanel extends PureComponent {
   renderConnectionDetails = () => {
     const asset = this.props.vmProfile?.asset || {};
     const connections = this.props.vmProfile?.connections || {};
+    const vncUrl = this.props.vncUrl !== undefined ? this.props.vncUrl : connections.vnc_url;
     const { connectionUnavailableMessage } = this.props;
     return <div className={styles.profileCardContent}>
       {this.renderLine(
         formatMessage({ id: 'componentOverview.body.tab.overview.vmAssetReferences' }),
         asset.reference_count
       )}
-      {connectionUnavailableMessage || !connections.vnc_url ? (
+      {connectionUnavailableMessage || !vncUrl ? (
         <div className={styles.profileCardAction}>
           <Tag>{connectionUnavailableMessage || <FormattedMessage id="componentOverview.body.tab.overview.vmConnectionPending" />}</Tag>
         </div>
