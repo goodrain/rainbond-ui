@@ -1,5 +1,4 @@
 export default {
-  'delivery.platformVersionInvalid': 'Enter a complete minimum Rainbond version, such as 6.11.0 or 6.11.0-dev.1',
   'delivery.vmPreparing': 'VM image preparation',
   'delivery.vmCaptureHelp': 'Shut down selected VMs first. Delivery captures the current system disk in the background before creating the version. Keep the VM off until preparation finishes. Only one writable system disk is supported.',
   'delivery.vmQueued': 'Queued',

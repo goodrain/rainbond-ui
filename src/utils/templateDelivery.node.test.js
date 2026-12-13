@@ -10,16 +10,6 @@ const config = () => normalizeTemplateConfig(component, [{ attr_name: 'LOG_LEVEL
 const values = { template_name: ' Portal ', version: '1.0.0', description: 'Release', service_ids: ['web'] };
 const payload = () => buildTemplatePayload(values, { web: config() }, { destination: 'local' });
 
-test('platform plugin minimum version is validated and carried by the actual publish payload', () => {
-  const plugin = { plugin_id: 'rainbond-test', plugin_name: 'Test', plugin_type: 'JSInject', entry_path: '/static/main.js',
-    inject_position: ['NoInject'], min_rainbond_version: 'v6.11.0' };
-  const result = buildTemplatePayload(values, { web: config() }, { pluginEnabled: true, plugin });
-  assert.equal(result.plugin.min_rainbond_version, '6.11.0');
-  assert.equal(validateVersionInfo(values, true, { ...plugin, min_rainbond_version: 'latest' }).min_rainbond_version, 'platformVersionInvalid');
-  assert.equal(validateVersionInfo(values, true, { ...plugin, min_rainbond_version: 'v' }).min_rainbond_version, 'platformVersionInvalid');
-  assert.equal(validateVersionInfo(values, true, { ...plugin, min_rainbond_version: '6.11.0-01' }).min_rainbond_version, 'platformVersionInvalid');
-});
-
 test('template config is a copy and preserves zero resource limits', () => {
   const envs = [{ attr_name: 'MODE', attr_value: 'production' }];
   const row = normalizeTemplateConfig(component, envs, { current_cpu: 0, current_memory: 0 });
