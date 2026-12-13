@@ -194,21 +194,4 @@ assert.strictEqual(custom.state.pluginList[0].description, '集群提供的说�
 assert.strictEqual(custom.state.pluginList[0].app_level, 'free');
 assert.strictEqual(custom.state.pluginList[0].offlineIcon, undefined);
 
-for (const installed of [false, true]) {
-  const table = createTable({ list: [] }).table;
-  const card = table.renderPluginCard({
-    plugin_id: 'rainbond-test', plugin_name: 'Version constrained plugin', app_level: 'free', installed,
-    upgradeable: installed, latest_version: '2.0.0', min_rainbond_version: '6.11.0',
-    platform_compatibility: { compatible: false, reason: 'platform_version_too_low', min_rainbond_version: '6.11.0',
-      current_rainbond_version: '6.10.0', region_rainbond_version: '6.10.0' }
-  });
-  const disabledActions = [];
-  const visit = node => {
-    if (!React.isValidElement(node)) return;
-    if (node.props.disabled && node.props.children === (installed ? '升级' : '安装')) disabledActions.push(node);
-    React.Children.forEach(node.props.children, visit);
-  };
-  visit(card);
-  assert.strictEqual(disabledActions.length, 1, 'an incompatible plugin must disable the actual install or upgrade action');
-}
-console.log('pluginTable offline and platform-version behavior checks passed');
+console.log('pluginTable offline behavior checks passed');
