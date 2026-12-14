@@ -1,5 +1,6 @@
 // Page-lifetime coordination only: never cache topology data or permission-dependent results.
 let subscriptions = [];
+let clearSelectionListeners = [];
 
 function topologyScope(team, region, application) {
   if (!team || !region || application === undefined || application === null || application === '') return '';
@@ -56,14 +57,28 @@ function captureTopologyOperation(payload = {}, location = typeof window === 'un
   };
 }
 
-function postTopologyRefresh(iframe, scope, type = 'rainbond:topology-refresh', expectedOrigin = typeof window === 'undefined' ? '' : window.location.origin) {
-  if (!iframe || !iframe.contentWindow || !scope || !expectedOrigin) return false;
-  try {
-    const origin = new URL(iframe.src, expectedOrigin).origin;
-    if (origin !== expectedOrigin) return false;
-    iframe.contentWindow.postMessage({ type, scope }, origin);
-    return true;
-  } catch (_) { return false; }
+function subscribeTopologyClearSelection(listener) {
+  if (typeof listener !== 'function') return () => {};
+  clearSelectionListeners.push(listener);
+  return () => {
+    clearSelectionListeners = clearSelectionListeners.filter(item => item !== listener);
+  };
 }
 
-module.exports = { topologyScope, subscribeTopologyRefresh, captureTopologyOperation, postTopologyRefresh };
+function triggerTopologyClearSelection() {
+  clearSelectionListeners.slice().forEach(listener => {
+    try {
+      listener();
+    } catch (_) {
+      /* Ignore listener failure so navigation still completes. */
+    }
+  });
+}
+
+module.exports = {
+  topologyScope,
+  subscribeTopologyRefresh,
+  subscribeTopologyClearSelection,
+  triggerTopologyClearSelection,
+  captureTopologyOperation
+};

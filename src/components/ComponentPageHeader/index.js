@@ -2,6 +2,7 @@ import { Tabs, Icon } from 'antd';
 import classNames from 'classnames';
 import { connect } from 'dva';
 import { routerRedux } from 'dva/router';
+import { triggerTopologyClearSelection } from '@/utils/topologyRefresh';
 import React, { PureComponent } from 'react';
 import globalUtil from '@/utils/global';
 import AppState from '../ApplicationState';
@@ -28,13 +29,7 @@ export default class PageHeader extends PureComponent {
         `/team/${globalUtil.getCurrTeamName()}/region/${globalUtil.getCurrRegionName()}/apps/${globalUtil.getAppID()}/overview`
       )
     );
-    const iframe = document.querySelector('#myframe');
-    iframe?.contentWindow?.postMessage(
-      {
-        type: 'TRIGGER_CLICK_BACKGROUND'
-      },
-      '*'
-    );
+    triggerTopologyClearSelection();
   };
 
   render() {

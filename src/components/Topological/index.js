@@ -1,3 +1,4 @@
+import TopologyHost from './TopologyHost';
 /* eslint-disable func-names */
 import {
   Alert,
@@ -39,15 +40,11 @@ import {
 import styles from './index.less'
 
 const { buildTopologyWebConsolePath } = require('./topologyRouteHelpers');
-const { topologyScope, subscribeTopologyRefresh, postTopologyRefresh } = require('../../utils/topologyRefresh');
-
-const frameCallbackNames = [
-  'iframeGetNodeUrl', 'iframeGetTopologyScope', 'iframeGetMonitor', 'getServiceAlias',
-  'clickBackground', 'clickNode', 'iframeGetTenantName', 'iframeGetRegion', 'iframeGetGroupId',
-  'handleClickService', 'handleClickRelation', 'handleClickTerminal', 'handleClickBuild',
-  'handleClickUpdate', 'handleClickCloses', 'handleClickStart', 'handleClickDelete',
-  'onEdgeCreated', 'onEdgeDeleted'
-];
+const {
+  topologyScope,
+  subscribeTopologyRefresh,
+  subscribeTopologyClearSelection
+} = require('../../utils/topologyRefresh');
 
 const getDefaultDependencyConfigState = () => ({
   dependencyConfigVisible: false,
@@ -100,7 +97,6 @@ class Index extends React.Component {
     updated: false,
     actionIng: false,
     keyes: false,
-    srcUrl: `/static/www/weavescope-topolog/index.html`,
     teamName: '',
     regionName: '',
     build: false,
@@ -113,6 +109,11 @@ class Index extends React.Component {
 
   componentDidMount() {
     this.bindTopologyRefresh();
+    this.unsubscribeTopologyClearSelection = subscribeTopologyClearSelection(() => {
+      if (this.topologyFrame && this.topologyFrame.clearSelection) {
+        this.topologyFrame.clearSelection();
+      }
+    });
   }
 
   componentDidUpdate() {
@@ -128,10 +129,7 @@ class Index extends React.Component {
 
   componentWillUnmount() {
     if (this.unsubscribeTopologyRefresh) this.unsubscribeTopologyRefresh();
-    postTopologyRefresh(this.topologyFrame, this.frameScope, 'rainbond:topology-stop');
-    frameCallbackNames.forEach(name => {
-      if (this.ownedFrameCallbacks && window[name] === this.ownedFrameCallbacks[name]) delete window[name];
-    });
+    if (this.unsubscribeTopologyClearSelection) this.unsubscribeTopologyClearSelection();
     this.topologyFrame = null;
   }
 
@@ -149,12 +147,13 @@ class Index extends React.Component {
     this.frameScope = topologyScope(teamName, regionName, groupId);
     const timestamp = new Date().getTime();
     const topologicalAddress = `${apiconfig.baseUrl}/console/teams/${teamName}/regions/${regionName}/topological?group_id=${groupId}`;
+    const bridge = this.topologyBridge = {};
     try {
-      window.iframeGetNodeUrl = function () {
+      bridge.getNodeUrl = function () {
         return topologicalAddress;
       };
-      window.iframeGetTopologyScope = () => this.frameScope;
-      window.iframeGetMonitor = function (fn, errcallback) {
+      bridge.getTopologyScope = () => this.frameScope;
+      bridge.getMonitor = function (fn, errcallback) {
         dispatch({
           type: 'application/groupMonitorData',
           payload: {
@@ -174,17 +173,17 @@ class Index extends React.Component {
         });
         return topologicalAddress;
       };
-      window.getServiceAlias = function () {
+      bridge.getServiceAlias = function () {
         return componentID;
       };
-      window.clickBackground = function () {
+      bridge.clickBackground = function () {
         dispatch(
           routerRedux.push(
             `/team/${teamName}/region/${regionName}/apps/${appID}/overview`
           )
         )
       };
-      window.clickNode = function (nodeid, componentID) {
+      bridge.clickNode = function (nodeid, componentID) {
         if (nodeid == 'The Internet') {
           dispatch(
             routerRedux.push(
@@ -209,19 +208,19 @@ class Index extends React.Component {
 
         }
       }
-      window.iframeGetTenantName = function () {
+      bridge.getTenantName = function () {
         return teamName;
       };
 
-      window.iframeGetRegion = function () {
+      bridge.getRegion = function () {
         return regionName;
       };
 
-      window.iframeGetGroupId = function () {
+      bridge.getGroupId = function () {
         return groupId;
       };
       // 拓扑图点击服务事件
-      window.handleClickService = function (nodeDetails) {
+      bridge.handleClickService = function (nodeDetails) {
         dispatch(
           // 跳转组件
           routerRedux.push(
@@ -230,7 +229,7 @@ class Index extends React.Component {
         );
       };
       // 拓扑图点击依赖服务事件
-      window.handleClickRelation = function (relation) {
+      bridge.handleClickRelation = function (relation) {
         dispatch(
           routerRedux.push(
             `/team/${teamName}/region/${regionName}/components/${relation.service_alias}/overview`
@@ -238,7 +237,7 @@ class Index extends React.Component {
         );
       };
       // 拓扑图点击终端弹出事件
-      window.handleClickTerminal = function (relation) {
+      bridge.handleClickTerminal = function (relation) {
         const terminalPath = buildTopologyWebConsolePath(teamName, regionName, relation && relation.service_alias);
         if (!terminalPath) {
           return;
@@ -256,7 +255,7 @@ class Index extends React.Component {
       };
 
       // 拓扑图点击构建事件
-      window.handleClickBuild = function (relation, detailes) {
+      bridge.handleClickBuild = function (relation, detailes) {
         if (relation == 'build') {
           that.setState({
             closes: false,
@@ -269,7 +268,7 @@ class Index extends React.Component {
         }
       }
       // 拓扑图点击更新事件
-      window.handleClickUpdate = function (relation, detailes) {
+      bridge.handleClickUpdate = function (relation, detailes) {
         if (relation == 'update') {
           that.setState({
             closes: false,
@@ -281,7 +280,7 @@ class Index extends React.Component {
         }
       }
       // 拓扑图点击关闭事件
-      window.handleClickCloses = function (relation, detailes) {
+      bridge.handleClickCloses = function (relation, detailes) {
         if (relation == 'closes') {
           that.setState({
             closes: true,
@@ -295,7 +294,7 @@ class Index extends React.Component {
         }
       }
       // 拓扑图点击启动事件
-      window.handleClickStart = function (relation, detailes) {
+      bridge.handleClickStart = function (relation, detailes) {
         if (relation == 'start') {
           that.setState({
             start: true,
@@ -309,7 +308,7 @@ class Index extends React.Component {
         }
       }
       // 拓扑图点击删除事件
-      window.handleClickDelete = function (relation, detailes) {
+      bridge.handleClickDelete = function (relation, detailes) {
         if (relation == 'deleteApp') {
           that.setState({
             flag: true,
@@ -319,7 +318,7 @@ class Index extends React.Component {
       }
 
       // 添加连线创建的处理函数
-      window.onEdgeCreated = function (edgeData) {
+      bridge.onEdgeCreated = function (edgeData) {
 
         const {
           sourceNodeId,
@@ -434,7 +433,7 @@ class Index extends React.Component {
       };
 
       // ⭐ 在这里添加删除连线处理
-      window.onEdgeDeleted = function (edgeData) {
+      bridge.onEdgeDeleted = function (edgeData) {
 
         const {
           sourceNodeId,
@@ -509,15 +508,13 @@ class Index extends React.Component {
         });
       };
 
-      this.ownedFrameCallbacks = {};
-      frameCallbackNames.forEach(name => { this.ownedFrameCallbacks[name] = window[name]; });
     } catch (e) {
     }
   };
 
   // 确保 refreshFrame 方法存在
   refreshFrame = () => {
-    postTopologyRefresh(this.topologyFrame, this.frameScope);
+    if (this.topologyFrame) this.topologyFrame.refresh();
   }
 
   triggerTopologyRefresh = () => {
@@ -1007,7 +1004,6 @@ class Index extends React.Component {
       start,
       updated,
       keyes,
-      srcUrl,
       teamName,
       regionName,
       appAlias,
@@ -1038,7 +1034,7 @@ class Index extends React.Component {
       !!(dependencyConfigAlias || '').trim();
     return (
       // eslint-disable-next-line jsx-a11y/iframe-has-title
-      <div key={keyes} style={{ height: iframeHeight }}>
+      <div key={keyes} style={{ height: iframeHeight || 400, width: '100%' }}>
         {flag && (
           <ConfirmModal
             onOk={this.handleDeleteApp}
@@ -1101,21 +1097,11 @@ class Index extends React.Component {
         {terminalPath && (
           <Link id="links" to={terminalPath} target="_blank" />
         )}
-        <iframe
-          ref={frame => { this.topologyFrame = frame; }}
-          src={`${apiconfig.baseUrl}${srcUrl}`}
-          style={{
-            width: '100%',
-            height: '100%'
-          }}
-          id="myframe"
+        <TopologyHost
+          ref={graph => { this.topologyFrame = graph; }}
+          bridge={this.topologyBridge}
+          selectedServiceAlias={globalUtil.getSlidePanelComponentID()}
           key={keyes}
-          sandbox="allow-same-origin allow-scripts allow-popups allow-forms"
-          scrolling="auto"
-          frameBorder="no"
-          border="0"
-          marginWidth="0"
-          marginHeight="0"
         />
       </div>
     );

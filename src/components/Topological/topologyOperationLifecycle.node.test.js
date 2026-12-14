@@ -57,30 +57,44 @@ test('real DVA operation success boundaries refresh without changing callbacks',
   });
 });
 
-test('real topology lifecycle replaces scope callbacks, resets iframe graph and removes only its own callbacks', () => {
+test('real topology lifecycle replaces scope bridge, refreshes native host and clears selection cleanly', () => {
   const source = parse('index.js');
   const declaration = source.find(node => node.type === 'ClassDeclaration');
   const selected = ['componentWillMount', 'componentDidMount', 'componentDidUpdate', 'componentWillUnmount', 'installFrameCallbacks', 'bindTopologyRefresh', 'refreshFrame', 'triggerTopologyRefresh'];
   const methods = declaration.body.body.filter(node => selected.includes(node.key.name)).map(node => generate(node).code).join('\n');
-  const callbackNames = source.find(node => node.type === 'VariableDeclaration' && node.declarations[0].id.name === 'frameCallbackNames');
-  const window = { location }; const posts = [];
+  const window = { location };
+  let refreshes = 0;
+  let clears = 0;
   const globalUtil = { getCurrTeamName: () => 'team', getCurrRegionName: () => 'region', getAppID: () => 31, getSlidePanelComponentID: () => 'component' };
-  const Topology = new Function('window', 'globalUtil', 'apiconfig', 'topologyScope', 'subscribeTopologyRefresh', 'postTopologyRefresh',
-    `${generate(callbackNames).code}; return class { ${methods} };`)(window, globalUtil, { baseUrl: '' }, coordination.topologyScope, coordination.subscribeTopologyRefresh,
-    (frame, scope, type) => coordination.postTopologyRefresh(frame, scope, type, location.origin));
-  const instance = new Topology(); instance.props = { group_id: 31, apps: [{ service_alias: 'component' }], dispatch() {} };
-  instance.state = { keyes: false }; instance.setState = update => Object.assign(instance.state, typeof update === 'function' ? update(instance.state) : update);
-  instance.topologyFrame = { src: 'http://fixture/static/www/weavescope-topolog/index.html', contentWindow: { postMessage: (...args) => posts.push(args) } };
-  instance.componentWillMount(); instance.componentDidMount();
-  assert.match(window.iframeGetNodeUrl(), /group_id=31$/);
+  const Topology = new Function('window', 'globalUtil', 'apiconfig', 'topologyScope', 'subscribeTopologyRefresh', 'subscribeTopologyClearSelection',
+    `return class { ${methods} };`)(window, globalUtil, { baseUrl: '' }, coordination.topologyScope, coordination.subscribeTopologyRefresh, coordination.subscribeTopologyClearSelection);
+  const instance = new Topology();
+  instance.props = { group_id: 31, apps: [{ service_alias: 'component' }], dispatch() {} };
+  instance.state = { keyes: false };
+  instance.setState = update => Object.assign(instance.state, typeof update === 'function' ? update(instance.state) : update);
+  instance.topologyFrame = {
+    refresh: () => { refreshes += 1; },
+    clearSelection: () => { clears += 1; }
+  };
+  instance.componentWillMount();
+  instance.componentDidMount();
+  assert.equal(window.iframeGetNodeUrl, undefined);
+  assert.match(instance.topologyBridge.getNodeUrl(), /group_id=31$/);
   const oldCompletion = coordination.captureTopologyOperation({ team_name: 'team', app_alias: 'component' }, location);
-  instance.props = { ...instance.props, group_id: 32 }; instance.componentDidUpdate();
-  assert.match(window.iframeGetNodeUrl(), /group_id=32$/); assert.equal(instance.state.keyes, true);
-  oldCompletion({ status_code: 200, business_code: 200 }); assert.equal(posts.length, 0);
-  instance.refreshFrame(); assert.equal(posts.length, 1); assert.equal(posts[0][0].scope, coordination.topologyScope('team', 'region', 32));
-  const replacementCallback = () => 'new owner'; window.clickNode = replacementCallback;
-  instance.componentWillUnmount(); assert.equal(window.iframeGetNodeUrl, undefined);
-  assert.equal(window.clickNode, replacementCallback); assert.equal(posts.at(-1)[0].type, 'rainbond:topology-stop');
+  instance.props = { ...instance.props, group_id: 32 };
+  instance.componentDidUpdate();
+  assert.match(instance.topologyBridge.getNodeUrl(), /group_id=32$/);
+  assert.equal(instance.state.keyes, true);
+  oldCompletion({ status_code: 200, business_code: 200 });
+  assert.equal(refreshes, 0);
+  instance.refreshFrame();
+  assert.equal(refreshes, 1);
+  coordination.triggerTopologyClearSelection();
+  assert.equal(clears, 1);
+  instance.componentWillUnmount();
+  assert.equal(instance.topologyFrame, null);
+  coordination.triggerTopologyClearSelection();
+  assert.equal(clears, 1);
 });
 
 for (const caller of ['../../pages/Group/ComponentList.js', '../../pages/Group/ComponentListModal.js']) {

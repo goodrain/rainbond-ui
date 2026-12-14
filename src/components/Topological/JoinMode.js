@@ -1,3 +1,4 @@
+import TopologyHost from './TopologyHost';
 /* eslint-disable func-names */
 import {
   Alert,
@@ -30,6 +31,7 @@ import styless from '../../components/CreateTeam/index.less';
 import styles from './index.less'
 
 const { buildTopologyWebConsolePath } = require('./topologyRouteHelpers');
+const { subscribeTopologyClearSelection } = require('../../utils/topologyRefresh');
 @connect(
   ({ user, appControl, global, teamControl, enterprise, loading }) => ({
     currUser: user.currentUser,
@@ -65,12 +67,29 @@ class Joinmode extends React.Component {
     updated: false,
     actionIng: false,
     keyes: false,
-    srcUrl: `/static/www/weavescope/index.html`,
     teamName: '',
     regionName: '',
     build: false
   }
-  componentWillMount() {
+  componentWillMount() { this.installTopologyCallbacks(); }
+  componentDidMount() {
+    this.unsubscribeTopologyClearSelection = subscribeTopologyClearSelection(() => {
+      if (this.topologyFrame && this.topologyFrame.clearSelection) {
+        this.topologyFrame.clearSelection();
+      }
+    });
+  }
+  componentDidUpdate(prevProps) {
+    if (prevProps.group_id !== this.props.group_id) {
+      this.installTopologyCallbacks();
+      this.setState(({ keyes }) => ({ keyes: !keyes }));
+    }
+  }
+  componentWillUnmount() {
+    if (this.unsubscribeTopologyClearSelection) this.unsubscribeTopologyClearSelection();
+    this.topologyFrame = null;
+  }
+  installTopologyCallbacks() {
     const that = this
     const teamName = globalUtil.getCurrTeamName();
     const regionName = globalUtil.getCurrRegionName();
@@ -78,14 +97,15 @@ class Joinmode extends React.Component {
     const topologicalAddress = `${apiconfig.baseUrl}/console/teams/${teamName}/regions/${regionName}/topological?group_id=${groupId}`;
     const topologicalVisitAddress = `${apiconfig.baseUrl}/console/teams/${teamName}/regions/${regionName}/topological`;
     const topoicalAppInfo = `${apiconfig.baseUrl}/console/teams/${teamName}/groups/${groupId}`;
+    const bridge = this.topologyBridge = {};
     try {
-      window.iframeGetNodeUrl = function () {
+      bridge.getNodeUrl = function () {
         return topologicalAddress;
       };
-      window.iframeGetNodeVistitUrl = function () {
+      bridge.getNodeVisitUrl = function () {
         return topologicalVisitAddress
       }
-      window.iframeGetMonitor = function (fn, errcallback) {
+      bridge.getMonitor = function (fn, errcallback) {
         dispatch({
           type: 'application/groupMonitorData',
           payload: {
@@ -105,22 +125,22 @@ class Joinmode extends React.Component {
         });
         return topologicalAddress;
       };
-      window.iframeGetAppName = function () {
+      bridge.getAppName = function () {
         return topoicalAppInfo
       }
-      window.iframeGetTenantName = function () {
+      bridge.getTenantName = function () {
         return teamName;
       };
 
-      window.iframeGetRegion = function () {
+      bridge.getRegion = function () {
         return regionName;
       };
 
-      window.iframeGetGroupId = function () {
+      bridge.getGroupId = function () {
         return groupId;
       };
       // 拓扑图点击服务事件
-      window.handleClickService = function (nodeDetails, isflag) {
+      bridge.handleClickService = function (nodeDetails, isflag) {
         if (isflag) {
           dispatch(
             // 跳转应用
@@ -139,7 +159,7 @@ class Joinmode extends React.Component {
       };
 
       // 拓扑图点击依赖服务事件
-      window.handleClickRelation = function (relation) {
+      bridge.handleClickRelation = function (relation) {
         dispatch(
           routerRedux.push(
             `/team/${teamName}/region/${regionName}/components/${relation.service_alias}/overview`
@@ -147,7 +167,7 @@ class Joinmode extends React.Component {
         );
       };
       // 拓扑图点击终端弹出事件
-      window.handleClickTerminal = function (relation) {
+      bridge.handleClickTerminal = function (relation) {
         const terminalPath = buildTopologyWebConsolePath(teamName, regionName, relation && relation.service_alias);
         if (!terminalPath) {
           return;
@@ -165,7 +185,7 @@ class Joinmode extends React.Component {
       };
 
       // 拓扑图点击构建事件
-      window.handleClickBuild = function (relation, detailes) {
+      bridge.handleClickBuild = function (relation, detailes) {
         if (relation == 'build') {
           that.setState({
             closes: false,
@@ -178,7 +198,7 @@ class Joinmode extends React.Component {
         }
       }
       // 拓扑图点击更新事件
-      window.handleClickUpdate = function (relation, detailes) {
+      bridge.handleClickUpdate = function (relation, detailes) {
         if (relation == 'update') {
           that.setState({
             closes: false,
@@ -190,7 +210,7 @@ class Joinmode extends React.Component {
         }
       }
       // 拓扑图点击关闭事件
-      window.handleClickCloses = function (relation, detailes) {
+      bridge.handleClickCloses = function (relation, detailes) {
         if (relation == 'closes') {
           that.setState({
             closes: true,
@@ -198,13 +218,12 @@ class Joinmode extends React.Component {
             updated: false,
             appAlias: detailes.service_alias,
             promptModal: 'stop',
-            keyes: !that.state.keyes,
-            srcUrl: that.state.srcUrl
+            keyes: !that.state.keyes
           })
         }
       }
       // 拓扑图点击启动事件
-      window.handleClickStart = function (relation, detailes) {
+      bridge.handleClickStart = function (relation, detailes) {
         if (relation == 'start') {
           that.setState({
             start: true,
@@ -212,14 +231,13 @@ class Joinmode extends React.Component {
             updated: false,
             appAlias: detailes.service_alias,
             promptModal: 'start',
-            keyes: !that.state.keyes,
-            srcUrl: that.state.srcUrl
+            keyes: !that.state.keyes
           })
         }
 
       }
       // 拓扑图点击删除事件
-      window.handleClickDelete = function (relation, detailes) {
+      bridge.handleClickDelete = function (relation, detailes) {
         if (relation == 'deleteApp') {
           that.setState({
             flag: true,
@@ -339,7 +357,7 @@ class Joinmode extends React.Component {
     this.handleOperation(parameter);
   };
   refreshFrame = () => {
-    document.getElementById('myframe').contentWindow.location.reload(true);
+    if (this.topologyFrame) this.topologyFrame.refresh();
   }
   //构建
   handleDeploy = () => {
@@ -371,7 +389,7 @@ class Joinmode extends React.Component {
   };
   render() {
     const { deleteAppLoading, reStartLoading, stopLoading, startLoading, updateRollingLoading, flagHeight, iframeHeight } = this.props
-    const { flag, promptModal, closes, start, updated, keyes, srcUrl, teamName, regionName, appAlias, build } = this.state
+    const { flag, promptModal, closes, start, updated, keyes, teamName, regionName, appAlias, build } = this.state
     const terminalPath = buildTopologyWebConsolePath(teamName, regionName, appAlias);
     const codeObj = {
       start: formatMessage({ id: 'topology.Topological.start' }),
@@ -381,7 +399,7 @@ class Joinmode extends React.Component {
     };
     return (
       // eslint-disable-next-line jsx-a11y/iframe-has-title
-      <div key={keyes} style={{ height: iframeHeight }}>
+      <div key={keyes} style={{ height: iframeHeight || 400, width: '100%' }}>
         {flag && (
           <ConfirmModal
             onOk={this.handleDeleteApp}
@@ -417,20 +435,12 @@ class Joinmode extends React.Component {
         {terminalPath && (
           <Link id="links" to={terminalPath} target="_blank" />
         )}
-        <iframe
-          src={`${apiconfig.baseUrl}${srcUrl}`}
-          style={{
-            width: '100%',
-            height: '100%',
-          }}
-          id="myframe"
+        <TopologyHost
+          ref={graph => { this.topologyFrame = graph; }}
+          bridge={this.topologyBridge}
+          mode="access"
+          selectedServiceAlias={globalUtil.getSlidePanelComponentID()}
           key={keyes}
-          sandbox="allow-same-origin allow-scripts allow-popups allow-forms"
-          scrolling="auto"
-          frameBorder="no"
-          border="0"
-          marginWidth="0"
-          marginHeight="0"
         />
       </div>
     );

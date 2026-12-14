@@ -5,6 +5,7 @@ import globalUtil from '@/utils/global';
 import roleUtil from '@/utils/newRole';
 import { connect } from 'dva';
 import { routerRedux } from 'dva/router';
+import { triggerTopologyClearSelection } from '@/utils/topologyRefresh';
 import deferredComponent from '../DeferredComponent';
 import styles from './index.less';
 
@@ -92,8 +93,7 @@ class SlidePanel extends PureComponent {
         `/team/${globalUtil.getCurrTeamName()}/region/${globalUtil.getCurrRegionName()}/apps/${globalUtil.getAppID()}/overview`
       )
     );
-    const iframe = document.querySelector('#myframe');
-    iframe?.contentWindow?.postMessage({ type: 'TRIGGER_CLICK_BACKGROUND' }, '*');
+    triggerTopologyClearSelection();
   };
 
   render() {

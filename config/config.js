@@ -36,6 +36,8 @@ export default {
     javascriptEnabled: true
   },
   chainWebpack(config) {
+    // Ensure d3-selection, d3-zoom, d3-drag, and d3-transition share a single d3-selection instance
+    config.resolve.alias.set('d3-selection', require.resolve('d3-selection'));
     if (enableSentrySourceMap) {
       config.devtool(sentrySourceMapDevtool);
     }
