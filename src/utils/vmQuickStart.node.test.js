@@ -2,6 +2,10 @@ const assert = require('node:assert/strict');
 const { test } = require('node:test');
 const {
   UBUNTU_NOBLE_QCOW2_URL,
+  UBUNTU_NOBLE_ARM64_QCOW2_URL,
+  getUbuntuNobleQuickStartUrl,
+  getUbuntuNobleQuickStartArch,
+  resolveUbuntuNobleQuickStartArch,
   createQuickStartImageName,
   createVmImageName,
   inferVmSourceFormat,
@@ -75,12 +79,34 @@ function fakeApi(overrides = {}) {
 
 test('quickstart recognizes only the explicit trusted Linux URL image', () => {
   assert.equal(isLinuxQcow2QuickStart('url', UBUNTU_NOBLE_QCOW2_URL), true);
+  assert.equal(isLinuxQcow2QuickStart('url', UBUNTU_NOBLE_ARM64_QCOW2_URL), true);
+  assert.equal(getUbuntuNobleQuickStartArch(UBUNTU_NOBLE_QCOW2_URL), 'amd64');
+  assert.equal(getUbuntuNobleQuickStartArch(UBUNTU_NOBLE_ARM64_QCOW2_URL), 'arm64');
+  assert.equal(getUbuntuNobleQuickStartUrl('arm64'), UBUNTU_NOBLE_ARM64_QCOW2_URL);
+  assert.equal(resolveUbuntuNobleQuickStartArch(['arm64']), 'arm64');
+  assert.equal(resolveUbuntuNobleQuickStartArch(['amd64']), 'amd64');
+  assert.equal(resolveUbuntuNobleQuickStartArch(['amd64', 'arm64'], 'arm64'), 'arm64');
+  assert.equal(resolveUbuntuNobleQuickStartArch(['ppc64le']), '');
   ['existing', 'upload', 'iso', 'public'].forEach(source => {
     assert.equal(isLinuxQcow2QuickStart(source, UBUNTU_NOBLE_QCOW2_URL), false);
+    assert.equal(isLinuxQcow2QuickStart(source, UBUNTU_NOBLE_ARM64_QCOW2_URL), false);
   });
   [undefined, '', 'https://other.invalid/ubuntu.qcow2',
-    `${UBUNTU_NOBLE_QCOW2_URL}?download=1`, 'https://example.invalid/windows.iso']
+    `${UBUNTU_NOBLE_QCOW2_URL}?download=1`, `${UBUNTU_NOBLE_ARM64_QCOW2_URL}?download=1`,
+    'https://example.invalid/windows.iso']
     .forEach(url => assert.equal(isLinuxQcow2QuickStart('url', url), false));
+});
+
+test('quickstart pipeline forwards arm64 arch and arm64 URL when using the ARM64 Ubuntu Noble image', async () => {
+  const { api, calls } = fakeApi();
+  const result = await runVmQuickStart({
+    payload: payload({ vm_url: UBUNTU_NOBLE_ARM64_QCOW2_URL, arch: 'arm64' })
+  }, api);
+  assert.equal(result.status, 'submitted');
+  assert.equal(calls[0].name, 'createVm');
+  assert.equal(calls[0].body.arch, 'arm64');
+  assert.equal(calls[0].body.vm_url, UBUNTU_NOBLE_ARM64_QCOW2_URL);
+  assert.equal(calls[0].body.boot_mode, 'uefi');
 });
 
 test('quickstart asset names are legal and distinct even in the same clock tick', t => {
