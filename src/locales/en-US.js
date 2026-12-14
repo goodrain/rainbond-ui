@@ -1,5 +1,5 @@
 import agentExecution from './en-US/agentExecution';
-import offlineUpgrade from './en-US/offlineUpgrade';
+import onlineUpgrade from './en-US/onlineUpgrade';
 //英文入口文件
 
 import globalHeader from './en-US/globalHeader';
@@ -31,7 +31,7 @@ import vmCreation from './en-US/vmCreation';
 import userDeletion from './en-US/userDeletion';
 export default {
   ...agentExecution,
-  ...offlineUpgrade,
+  ...onlineUpgrade,
   ...workflow,
   ...delivery,
   ...workspace,
