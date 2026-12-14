@@ -339,7 +339,7 @@ export function createAgentChatBridge({
         credentials
       }),
     updateImBot: ({ botId, patch }) =>
-      request('PATCH', `/im/bots/${encodeURIComponent(botId)}`, undefined, patch),
+      request('PUT', `/im/bots/${encodeURIComponent(botId)}`, undefined, patch),
     claimImBotOwner: ({ botId, claimId, externalUserId }) =>
       request(
         'POST',
@@ -358,7 +358,7 @@ export function createAgentChatBridge({
       request('GET', `/im/bots/${encodeURIComponent(botId)}/groups`),
     updateImBotGroup: ({ botId, groupId, patch }) =>
       request(
-        'PATCH',
+        'PUT',
         `/im/bots/${encodeURIComponent(botId)}/groups/${encodeURIComponent(
           groupId
         )}`,
