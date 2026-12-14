@@ -5,10 +5,10 @@ import ReactMarkdown from 'react-markdown';
 import { formatMessage } from '@/utils/intl';
 import globalUtil from '../../utils/global';
 import { validUpgradeTargets, validateUpgradePlan, normalizeUpgradeSubmission, normalizeUpgradeStatus, isUpgradeComplete } from '../../utils/upgradeProtocol';
-import styles from './offlineUpgrade.less';
+import styles from './onlineUpgrade.less';
 import { expectedUpgradeRegions, matchesExpectedUpgradeRegions, sameUpgradeTargets, sameUpgradePlans, acceptedLegacyUpgrade, projectUpgradeReceipt } from './onlineUpgradeRegions';
 
-const t = (key, values) => formatMessage({ id: `offlineUpgrade.online.${key}` }, values);
+const t = (key, values) => formatMessage({ id: `onlineUpgrade.${key}` }, values);
 const messageOf = error => error?.response?.data?.msg_show || error?.message || t('unavailable');
 const validTargets = validUpgradeTargets;
 const isNewerVersion = (candidate, installed) => {
