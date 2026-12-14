@@ -1351,7 +1351,8 @@ class TeamLayout extends PureComponent {
       pluginsLoaded,
       showEnterprisebase,
       isSaas,
-      agentVisible
+      agentVisible,
+      isAgentRoute
     });
     const layout = () => {
       const team = userUtil.getTeamByTeamName(currentUser, teamName);

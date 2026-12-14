@@ -4,8 +4,9 @@ function shouldShowCustomerServiceFloat(options) {
   const showEnterprisebase = !!settings.showEnterprisebase;
   const isSaas = !!settings.isSaas;
   const agentVisible = !!settings.agentVisible;
+  const isAgentRoute = !!settings.isAgentRoute;
 
-  if (agentVisible) {
+  if (agentVisible || isAgentRoute) {
     return false;
   }
 

@@ -42,6 +42,19 @@ assert.strictEqual(
     showEnterprisebase: false,
     isSaas: false,
     agentVisible: false,
+    isAgentRoute: true,
+  }),
+  false,
+  'customer service float should hide on dedicated Agent route pages'
+);
+
+assert.strictEqual(
+  shouldShowCustomerServiceFloat({
+    pluginsLoaded: true,
+    showEnterprisebase: false,
+    isSaas: false,
+    agentVisible: false,
+    isAgentRoute: false,
   }),
   true,
   'customer service float should still render when AgentHost is collapsed and the existing visibility rules allow it'
