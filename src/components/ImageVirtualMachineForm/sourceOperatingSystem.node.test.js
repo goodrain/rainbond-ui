@@ -190,7 +190,7 @@ test('reselecting the Noble card and switching its canonical URL from custom pre
 });
 
 test('unsupported architecture never auto-selects Noble, and delayed architecture discovery preserves user edits', () => {
-  const h = mount({ archInfo: ['arm64'] });
+  const h = mount({ archInfo: ['ppc64le'] });
   assert.equal(h.instance.props.form.getFieldValue('vm_url'), undefined);
   assert.equal(root.querySelector('[data-testid="vm-source-ubuntu-recommended"]').disabled, true);
   h.render({ archInfo: [] });
@@ -198,6 +198,28 @@ test('unsupported architecture never auto-selects Noble, and delayed architectur
   h.render({ archInfo: ['amd64'] });
   assert.equal(h.instance.props.form.getFieldValue('vm_url'), 'https://images.example.invalid/custom.raw');
   assert.equal(h.instance.props.form.getFieldValue('os_name'), 'Debian 13');
+});
+
+test('arm64 cluster auto-selects the ARM64 Ubuntu Noble QCOW2 recommendation and submits arch=arm64 with UEFI', async () => {
+  const h = mount({ archInfo: ['arm64'] });
+  assert.equal(h.instance.props.form.getFieldValue('vm_url'), quickStart.UBUNTU_NOBLE_ARM64_QCOW2_URL);
+  assert.equal(h.instance.props.form.getFieldValue('os_name'), 'Ubuntu 24.04');
+  assert.equal(h.instance.props.form.getFieldValue('boot_mode'), 'uefi');
+  const btn = root.querySelector('[data-testid="vm-source-ubuntu-recommended"]');
+  assert.equal(btn.disabled, false);
+  assert.equal(btn.textContent.includes('QCOW2 · arm64 · UEFI'), true);
+  h.instance.validateSshFields = () => true;
+  setFields(h, {
+    service_cname: 'arm-noble-vm',
+    k8s_component_name: 'arm-noble-vm',
+    ssh_username: 'ubuntu',
+    ssh_public_key: 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIExampleKeyForUnitTestOnly123456789012345678901234567890'
+  });
+  await submit(h);
+  assert.equal(h.submissions.length, 1);
+  assert.equal(h.submissions[0].arch, 'arm64');
+  assert.equal(h.submissions[0].boot_mode, 'uefi');
+  assert.equal(h.submissions[0].vm_url, quickStart.UBUNTU_NOBLE_ARM64_QCOW2_URL);
 });
 
 test('a fresh form waits for a reported amd64 architecture before selecting the recommendation', () => {
@@ -503,12 +525,12 @@ test('actual exported root format wins over VMDK provenance during local selecti
   assert.equal(h.submissions[0].login_method, undefined);
 });
 
-test('archLoading suppresses false amd64 unsupported card state and message', () => {
+test('archLoading suppresses false unsupported card state and message', () => {
   const h = mount({ archInfo: [], archLoading: true });
   const btn = root.querySelector('[data-testid="vm-source-ubuntu-recommended"]');
   assert.equal(btn.disabled, false);
   assert.equal(root.textContent.includes('Vm.createVm.qcow2ExampleRequiresAmd64'), false);
-  h.render({ archInfo: ['arm64'], archLoading: false });
+  h.render({ archInfo: ['ppc64le'], archLoading: false });
   assert.equal(root.querySelector('[data-testid="vm-source-ubuntu-recommended"]').disabled, true);
   assert.equal(root.textContent.includes('Vm.createVm.qcow2ExampleRequiresAmd64'), true);
 });

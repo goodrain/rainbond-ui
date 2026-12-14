@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
-const { OFFICIAL_IMAGE_URL, validImageUrl, describeSource, describeUrl, describeAssets } = require('./sourceMetadata');
+const { OFFICIAL_IMAGE_URL, OFFICIAL_ARM64_IMAGE_URL, validImageUrl, describeSource, describeUrl, describeAssets } = require('./sourceMetadata');
 
 test('official URL is a known boot-disk candidate with an explicit login boundary', () => {
   assert.equal(OFFICIAL_IMAGE_URL, 'https://plugins.tos-cn-beijing.volces.com/vm/ubuntu-24.04-minimal-cloudimg-amd64.img');
@@ -9,6 +9,16 @@ test('official URL is a known boot-disk candidate with an explicit login boundar
     mediaKind: 'image',
     os: 'Ubuntu 24.04 Minimal',
     architecture: 'amd64',
+    format: 'qcow2',
+    firmware: 'UEFI / GPT',
+    requiresLoginSetup: true
+  });
+  assert.equal(OFFICIAL_ARM64_IMAGE_URL, 'https://mirrors.nju.edu.cn/ubuntu-cloud-images/minimal/releases/noble/release/ubuntu-24.04-minimal-cloudimg-arm64.img');
+  assert.deepEqual(describeUrl(OFFICIAL_ARM64_IMAGE_URL), {
+    name: 'ubuntu-24.04-minimal-cloudimg-arm64.img',
+    mediaKind: 'image',
+    os: 'Ubuntu 24.04 Minimal',
+    architecture: 'arm64',
     format: 'qcow2',
     firmware: 'UEFI / GPT',
     requiresLoginSetup: true

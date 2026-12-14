@@ -3,6 +3,37 @@ const { assertNoVmPasswordPayload, getVmLoginMethod, getVmPasswordUsernameError 
 
 const UBUNTU_NOBLE_QCOW2_URL =
   'https://plugins.tos-cn-beijing.volces.com/vm/ubuntu-24.04-minimal-cloudimg-amd64.img';
+const UBUNTU_NOBLE_ARM64_QCOW2_URL =
+  'https://mirrors.nju.edu.cn/ubuntu-cloud-images/minimal/releases/noble/release/ubuntu-24.04-minimal-cloudimg-arm64.img';
+const UBUNTU_NOBLE_QCOW2_URLS_BY_ARCH = Object.freeze({
+  amd64: UBUNTU_NOBLE_QCOW2_URL,
+  arm64: UBUNTU_NOBLE_ARM64_QCOW2_URL
+});
+
+function getUbuntuNobleQuickStartUrl(arch) {
+  const normalized = typeof arch === 'string' ? arch.trim().toLowerCase() : '';
+  return UBUNTU_NOBLE_QCOW2_URLS_BY_ARCH[normalized] || UBUNTU_NOBLE_QCOW2_URL;
+}
+
+function getUbuntuNobleQuickStartArch(url) {
+  if (typeof url !== 'string') return '';
+  const trimmed = url.trim();
+  if (trimmed === UBUNTU_NOBLE_QCOW2_URL) return 'amd64';
+  if (trimmed === UBUNTU_NOBLE_ARM64_QCOW2_URL) return 'arm64';
+  return '';
+}
+
+function resolveUbuntuNobleQuickStartArch(archInfo = [], preferredArch = '') {
+  const arches = Array.isArray(archInfo) ? archInfo : [];
+  const preferred = typeof preferredArch === 'string' ? preferredArch.trim().toLowerCase() : '';
+  if (preferred && UBUNTU_NOBLE_QCOW2_URLS_BY_ARCH[preferred] && (!arches.length || arches.includes(preferred))) {
+    return preferred;
+  }
+  if (arches.includes('arm64') && !arches.includes('amd64')) return 'arm64';
+  if (arches.includes('amd64')) return 'amd64';
+  if (arches.includes('arm64')) return 'arm64';
+  return '';
+}
 const PUBLIC_KEY_TYPES = /^(ssh-ed25519|ssh-rsa|ecdsa-sha2-nistp(?:256|384|521))$/;
 const ADDITIONAL_PUBLIC_KEY = /(?:^| )(?:ssh-(?:rsa|ed25519|dss)|ecdsa-sha2-nistp(?:256|384|521)|sk-(?:ssh-ed25519|ecdsa-sha2-nistp256)@openssh\.com) +[A-Za-z0-9+/]+={0,2}(?: |$)/;
 const ALIAS_PATTERN = /^[a-z0-9][a-z0-9-]{0,62}$/;
@@ -153,7 +184,7 @@ function safeVmRuntimeFields(value = {}) {
 }
 
 function isLinuxQcow2QuickStart(sourceType, url) {
-  return sourceType === 'url' && typeof url === 'string' && url.trim() === UBUNTU_NOBLE_QCOW2_URL;
+  return sourceType === 'url' && Boolean(getUbuntuNobleQuickStartArch(url));
 }
 
 function getSshUsernameError(value) {
@@ -370,6 +401,8 @@ async function runCreationPipeline({ payload = {}, resume, onProgress } = {}, ap
         ? getVmPasswordUsernameError(payload.ssh_username) || Object.prototype.hasOwnProperty.call(payload, 'ssh_public_key')
         : getSshUsernameError(payload.ssh_username) || getSshPublicKeyError(payload.ssh_public_key)) ||
       (payload.boot_mode && !['bios', 'uefi'].includes(payload.boot_mode))))) return fail('quickStartInvalidRequest');
+    const quickStartArch = getUbuntuNobleQuickStartArch(payload.vm_url) || 'amd64';
+    const quickStartUrl = getUbuntuNobleQuickStartUrl(quickStartArch);
     const creation = sshRequired ? {
       team_name: payload.team_name,
       group_id: payload.group_id,
@@ -377,8 +410,8 @@ async function runCreationPipeline({ payload = {}, resume, onProgress } = {}, ap
       k8s_component_name: payload.k8s_component_name,
       image_name: createQuickStartImageName(),
       source_type: 'url',
-      arch: 'amd64',
-      vm_url: UBUNTU_NOBLE_QCOW2_URL,
+      arch: quickStartArch,
+      vm_url: quickStartUrl,
       format: 'qcow2',
       boot_mode: 'uefi',
       os_name: 'Ubuntu 24.04',
@@ -472,6 +505,11 @@ function runVmCreation(options = {}, api) {
 
 module.exports = {
   UBUNTU_NOBLE_QCOW2_URL,
+  UBUNTU_NOBLE_ARM64_QCOW2_URL,
+  UBUNTU_NOBLE_QCOW2_URLS_BY_ARCH,
+  getUbuntuNobleQuickStartUrl,
+  getUbuntuNobleQuickStartArch,
+  resolveUbuntuNobleQuickStartArch,
   createQuickStartImageName,
   createVmImageName,
   SUPPORTED_VM_SOURCE_FORMATS,

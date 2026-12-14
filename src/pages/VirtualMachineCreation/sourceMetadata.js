@@ -1,9 +1,9 @@
 const { isVMAssetSelectable } = require('../../components/ImageVirtualMachineForm/assetReadiness');
 const { normalizeAssetRuntimeSnapshot } = require('../../components/ImageVirtualMachineForm/runtimeFieldMerge');
-const { safeVmRuntimeFields, inferVmSourceFormat, normalizeVmAssetFormat } = require('../../utils/vmQuickStart');
+const { safeVmRuntimeFields, inferVmSourceFormat, normalizeVmAssetFormat, UBUNTU_NOBLE_QCOW2_URL, UBUNTU_NOBLE_ARM64_QCOW2_URL, getUbuntuNobleQuickStartArch } = require('../../utils/vmQuickStart');
 
-const OFFICIAL_IMAGE_URL =
-  'https://plugins.tos-cn-beijing.volces.com/vm/ubuntu-24.04-minimal-cloudimg-amd64.img';
+const OFFICIAL_IMAGE_URL = UBUNTU_NOBLE_QCOW2_URL;
+const OFFICIAL_ARM64_IMAGE_URL = UBUNTU_NOBLE_ARM64_QCOW2_URL;
 
 function validImageUrl(value) {
   try {
@@ -51,12 +51,13 @@ function describeSource(value = {}) {
 
 function describeUrl(value) {
   if (!validImageUrl(value)) return {};
-  if (value === OFFICIAL_IMAGE_URL) {
+  const officialArch = getUbuntuNobleQuickStartArch(value);
+  if (officialArch) {
     return {
       name: filename(value),
       mediaKind: 'image',
       os: 'Ubuntu 24.04 Minimal',
-      architecture: 'amd64',
+      architecture: officialArch,
       format: 'qcow2',
       firmware: 'UEFI / GPT',
       requiresLoginSetup: true
@@ -106,4 +107,4 @@ function describeAssets(assets) {
   });
 }
 
-module.exports = { OFFICIAL_IMAGE_URL, validImageUrl, describeSource, describeUrl, describeAssets };
+module.exports = { OFFICIAL_IMAGE_URL, OFFICIAL_ARM64_IMAGE_URL, validImageUrl, describeSource, describeUrl, describeAssets };

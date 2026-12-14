@@ -28,7 +28,23 @@ import { pinyin } from 'pinyin-pro';
 import globalUtil from '../../utils/global';
 import role from '@/utils/newRole';
 import handleAPIError from '../../utils/error';
-import { isLinuxQcow2QuickStart, createQuickStartImageName, VM_UPLOAD_ACCEPT, inferVmSourceFormat, getVmSourceImportIssue, inspectVmUploadFormat, normalizeVmSourceFormat, normalizeVmAssetFormat, normalizeVmOperatingSystem, getSshUsernameError, getSshPublicKeyError } from '@/utils/vmQuickStart';
+import {
+  isLinuxQcow2QuickStart,
+  createQuickStartImageName,
+  VM_UPLOAD_ACCEPT,
+  inferVmSourceFormat,
+  getVmSourceImportIssue,
+  inspectVmUploadFormat,
+  normalizeVmSourceFormat,
+  normalizeVmAssetFormat,
+  normalizeVmOperatingSystem,
+  getSshUsernameError,
+  getSshPublicKeyError,
+  UBUNTU_NOBLE_QCOW2_URL,
+  getUbuntuNobleQuickStartUrl,
+  getUbuntuNobleQuickStartArch,
+  resolveUbuntuNobleQuickStartArch
+} from '@/utils/vmQuickStart';
 import { t } from '../../pages/VirtualMachineCreation/messages';
 import styles from './index.less';
 import centOS from '../../../public/images/centos.png';
@@ -43,10 +59,10 @@ const {
 const { Option } = Select;
 
 const DEFAULT_VM_IMAGE_SOURCE = 'url';
-const UBUNTU_NOBLE_QCOW2_URL =
-  'https://plugins.tos-cn-beijing.volces.com/vm/ubuntu-24.04-minimal-cloudimg-amd64.img';
-const UBUNTU_NOBLE_QCOW2_IMAGE_NAME =
-  'ubuntu-24.04-minimal-cloudimg-amd64';
+const UBUNTU_NOBLE_QCOW2_IMAGE_NAME_BY_ARCH = {
+  amd64: 'ubuntu-24.04-minimal-cloudimg-amd64',
+  arm64: 'ubuntu-24.04-minimal-cloudimg-arm64'
+};
 
 const normalizeImageUrl = value => {
   try {
@@ -58,7 +74,7 @@ const normalizeImageUrl = value => {
 };
 
 const isUbuntuNobleQcow2Example = value =>
-  normalizeImageUrl(value) === normalizeImageUrl(UBUNTU_NOBLE_QCOW2_URL);
+  Boolean(getUbuntuNobleQuickStartArch(value));
 
 const PUBLIC_VM_OPTIONS = [
   {
@@ -87,6 +103,44 @@ const PUBLIC_VM_OPTIONS = [
   }
 ];
 
+const PUBLIC_VM_OPTIONS_ARM64 = [
+  {
+    key: 'ubuntu-22.04.5-lts-arm64',
+    vm_url:
+      'https://cdimage.ubuntu.com/releases/22.04/release/ubuntu-22.04.5-live-server-arm64.iso',
+    image_name: 'ubuntu-22.04.5-lts-arm64',
+    display_name: 'Ubuntu 22.04.5 LTS (ARM64)',
+    icon: ubuntuOS
+  },
+  {
+    key: 'debian-13.8.0-arm64',
+    vm_url:
+      'https://mirrors.tuna.tsinghua.edu.cn/debian-cd/current/arm64/iso-cd/debian-13.8.0-arm64-netinst.iso',
+    image_name: 'debian-13.8.0-arm64',
+    display_name: 'Debian 13.8.0 (ARM64)',
+    icon_label: 'D'
+  },
+  {
+    key: 'centos-stream-9-dvd1-arm64',
+    vm_url:
+      'https://mirrors.tuna.tsinghua.edu.cn/centos-stream/9-stream/BaseOS/aarch64/iso/CentOS-Stream-9-latest-aarch64-dvd1.iso',
+    image_name: 'centos-stream-9-dvd1-arm64',
+    display_name: 'CentOS Stream 9 DVD1 (ARM64)',
+    icon: centOS
+  }
+];
+
+const getPublicVmOptionsForArch = (archInfo = [], preferredArch = '') => {
+  const normalizedPreferred = typeof preferredArch === 'string' ? preferredArch.trim().toLowerCase() : '';
+  if (normalizedPreferred === 'arm64') {
+    return PUBLIC_VM_OPTIONS_ARM64;
+  }
+  if (Array.isArray(archInfo) && archInfo.length > 0 && !archInfo.includes('amd64') && archInfo.includes('arm64')) {
+    return PUBLIC_VM_OPTIONS_ARM64;
+  }
+  return PUBLIC_VM_OPTIONS;
+};
+
 @connect(
   ({ global, loading, user, teamControl }) => ({
     currUser: user.currentUser,
@@ -106,7 +160,8 @@ const PUBLIC_VM_OPTIONS = [
 export default class Index extends PureComponent {
   constructor(props) {
     super(props);
-    const defaultPublicVm = PUBLIC_VM_OPTIONS[0];
+    const initialPublicVmOptions = getPublicVmOptionsForArch(props.archInfo);
+    const defaultPublicVm = initialPublicVmOptions[0];
     this.state = {
       radioKey: ['url', 'upload', 'existing'].includes(props.initialSourceType)
         ? props.initialSourceType : DEFAULT_VM_IMAGE_SOURCE,
@@ -125,7 +180,7 @@ export default class Index extends PureComponent {
         gpu_resources: [],
         usb_resources: []
       },
-      publicVmOptions: PUBLIC_VM_OPTIONS,
+      publicVmOptions: initialPublicVmOptions,
       selectedPublicVm: defaultPublicVm,
       comNames: [],
       creatComPermission: {},
@@ -171,7 +226,16 @@ export default class Index extends PureComponent {
 
   componentDidUpdate(previous) {
     this.refreshLoginScope();
-    if (previous.archInfo !== this.props.archInfo) this.initializeFreshRecommendation();
+    if (previous.archInfo !== this.props.archInfo) {
+      const nextPublicOptions = getPublicVmOptionsForArch(this.props.archInfo, this.props.form.getFieldValue('arch'));
+      if (nextPublicOptions !== this.state.publicVmOptions) {
+        this.setState({
+          publicVmOptions: nextPublicOptions,
+          selectedPublicVm: nextPublicOptions[0]
+        });
+      }
+      this.initializeFreshRecommendation();
+    }
     if (this.props.isHardwareStepOpen && !previous.isHardwareStepOpen) {
       this.stopUploadPolling();
     }
@@ -179,7 +243,8 @@ export default class Index extends PureComponent {
 
   initializeFreshRecommendation = () => {
     const { form, archInfo = [] } = this.props;
-    if (this.sourceSelectionTouched || this.state.radioKey !== 'url' || !archInfo.includes('amd64')) return;
+    const recommendedArch = resolveUbuntuNobleQuickStartArch(archInfo);
+    if (this.sourceSelectionTouched || this.state.radioKey !== 'url' || !recommendedArch) return;
     if (form.getFieldValue('vm_url') || form.getFieldValue('image_name') || form.getFieldValue('os_name')) return;
     this.fillUbuntuNobleQcow2Example();
   };
@@ -579,18 +644,21 @@ export default class Index extends PureComponent {
 
         const usesUbuntuNobleQcow2Example =
           isLinuxQcow2QuickStart(radioKey, fieldsValue.vm_url);
+        const quickStartArch =
+          getUbuntuNobleQuickStartArch(fieldsValue.vm_url) ||
+          resolveUbuntuNobleQuickStartArch(archInfo, fieldsValue.arch);
         if (
           usesUbuntuNobleQcow2Example &&
           archInfo &&
           archInfo.length > 0 &&
-          !archInfo.includes('amd64')
+          (!quickStartArch || !archInfo.includes(quickStartArch))
         ) {
           message.warning(formatMessage({ id: 'Vm.createVm.qcow2ExampleRequiresAmd64' }));
           if (options.onInvalid) options.onInvalid();
           return;
         }
         if (usesUbuntuNobleQcow2Example) {
-          fieldsValue.arch = 'amd64';
+          fieldsValue.arch = quickStartArch || 'amd64';
           fieldsValue.boot_mode = 'uefi';
           fieldsValue.os_name = 'Ubuntu 24.04';
           fieldsValue.os_family = 'linux';
@@ -601,6 +669,13 @@ export default class Index extends PureComponent {
           }
         } else if (archInfo && archInfo.length !== 2 && archInfo.length !== 0) {
           fieldsValue.arch = archInfo[0];
+        }
+        if (
+          typeof fieldsValue.arch === 'string' &&
+          fieldsValue.arch.trim().toLowerCase() === 'arm64' &&
+          (!fieldsValue.boot_mode || fieldsValue.boot_mode === 'bios')
+        ) {
+          fieldsValue.boot_mode = 'uefi';
         }
         if (!usesUbuntuNobleQcow2Example) {
           const osName = normalizeVmOperatingSystem(fieldsValue.os_name);
@@ -772,9 +847,12 @@ export default class Index extends PureComponent {
     this.sourceSelectionTouched = true;
     const { form, archInfo = [] } = this.props;
     if (isLinuxQcow2QuickStart('url', event.target.value)) {
+      const exampleArch = getUbuntuNobleQuickStartArch(event.target.value);
       this.clearSshFields();
       form.setFieldsValue({ os_name: 'Ubuntu 24.04', boot_mode: 'uefi' });
-      if (archInfo.includes('amd64') && archInfo.length === 2) form.setFieldsValue({ arch: 'amd64' });
+      if (exampleArch && archInfo.includes(exampleArch) && archInfo.length === 2) {
+        form.setFieldsValue({ arch: exampleArch });
+      }
     } else if (isLinuxQcow2QuickStart('url', form.getFieldValue('vm_url'))) {
       this.clearRecommendationMetadata();
       this.setState({ urlChoice: 'custom' });
@@ -847,25 +925,32 @@ export default class Index extends PureComponent {
     if (archLoading) {
       return;
     }
-    if (!archInfo.includes('amd64')) {
+    const targetArch = resolveUbuntuNobleQuickStartArch(archInfo, form.getFieldValue('arch'));
+    if (!targetArch) {
       message.warning(formatMessage({ id: 'Vm.createVm.qcow2ExampleRequiresAmd64' }));
       return;
     }
-    const sameImage = this.state.radioKey === 'url' && isLinuxQcow2QuickStart('url', form.getFieldValue('vm_url'));
+    const targetUrl = getUbuntuNobleQuickStartUrl(targetArch);
+    const defaultImageName =
+      UBUNTU_NOBLE_QCOW2_IMAGE_NAME_BY_ARCH[targetArch] ||
+      UBUNTU_NOBLE_QCOW2_IMAGE_NAME_BY_ARCH.amd64;
+    const sameImage =
+      this.state.radioKey === 'url' &&
+      normalizeImageUrl(form.getFieldValue('vm_url')) === normalizeImageUrl(targetUrl);
     if (sameImage && this.state.urlChoice === 'recommended') return;
     const imageName = sameImage && form.getFieldValue('image_name');
     if (!sameImage) this.clearSshFields();
     this.setState({ radioKey: 'url', urlChoice: 'recommended' }, () => {
       form.setFieldsValue({
         imagefrom: 'url',
-        vm_url: UBUNTU_NOBLE_QCOW2_URL,
-        image_name: imageName || UBUNTU_NOBLE_QCOW2_IMAGE_NAME,
+        vm_url: targetUrl,
+        image_name: imageName || defaultImageName,
         os_name: 'Ubuntu 24.04',
         boot_mode: 'uefi',
         asset_id: ''
       });
       if (archInfo.length === 2) {
-        form.setFieldsValue({ arch: 'amd64' });
+        form.setFieldsValue({ arch: targetArch });
       }
     });
   };
@@ -1693,8 +1778,8 @@ export default class Index extends PureComponent {
     const { getFieldDecorator } = form;
     const { radioKey, urlChoice } = this.state;
     const selectableVirtualMachineImages = getSelectableVMAssets(virtualMachineImage);
-    const canUseUbuntuNobleExample =
-      archInfo.includes('amd64');
+    const recommendedArch = resolveUbuntuNobleQuickStartArch(archInfo, form.getFieldValue('arch'));
+    const canUseUbuntuNobleExample = Boolean(recommendedArch);
     const ubuntuNobleUnsupported = !archLoading && !canUseUbuntuNobleExample;
     const imageNameRules = [
       {
@@ -1722,7 +1807,7 @@ export default class Index extends PureComponent {
               <img src={ubuntuOS} alt="Ubuntu" className={styles.recommendationIcon} />
               <span className={styles.linkChoiceText}>
                 <strong>Ubuntu 24.04 Minimal <span className={styles.recommendationLabel}>{formatMessage({ id: 'Vm.createVm.recommended' })}</span></strong>
-                <span>QCOW2 · amd64 · UEFI</span>
+                <span>QCOW2 · {recommendedArch || 'amd64'} · UEFI</span>
               </span>
             </button>
             <button type="button" data-testid="vm-source-custom-link"
