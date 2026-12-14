@@ -257,12 +257,20 @@ export function createAgentChatBridge({
       }),
     getSession: (value) => request('GET', sessionPath(value), value),
     getMessageReceipt: value => request('GET', `${sessionPath(value)}/message-receipts/${encodeURIComponent(value.clientMessageId)}`, value),
-    getMessages: (value) =>
-      request(
+    getMessages: (value) => {
+      const query = new URLSearchParams({ include_execution_history: 'true' });
+      if (value && value.limitTurns) {
+        query.set('limit_turns', String(value.limitTurns));
+      }
+      if (value && value.beforeRunId) {
+        query.set('before_run_id', String(value.beforeRunId));
+      }
+      return request(
         'GET',
-        `${sessionPath(value)}/messages?include_execution_history=true`,
+        `${sessionPath(value)}/messages?${query.toString()}`,
         value
-      ),
+      );
+    },
     updateSession: (value) =>
       request('PUT', sessionPath(value), value, value.patch),
     deleteSession: (value) => request('DELETE', sessionPath(value), value),

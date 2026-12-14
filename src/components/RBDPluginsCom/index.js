@@ -111,7 +111,9 @@ export default class index extends Component {
     const views = (plugins && plugins.plugin_views) || [];
     const agentPageAllowed = !views.length || views.includes(currentView);
     const independentAgent = isIndependentAgentPlugin(plugins) && agentPageAllowed;
-    const agentPage = PluginsUtiles.isCurrentPluginMultiView(window.location.href, views, viewPosition) === 'root' ? 'root' : 'other';
+    const agentPage = independentAgent
+      ? (currentView === 'Platform' ? 'root' : 'other')
+      : (PluginsUtiles.isCurrentPluginMultiView(window.location.href, views, viewPosition) === 'root' ? 'root' : 'other');
     return pluginLoading ? (
       <div style={{ width: '100%', height: 500, display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
         <Spin size="large" />

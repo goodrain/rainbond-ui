@@ -157,7 +157,7 @@ export default class Index extends Component {
   loadEnterpriseClusters = () => {
     const urlParams = new URLSearchParams(window.location.search || window.location.hash.split('?')[1]);
     const region_name = urlParams.get('regionName');
-    const regionName = Global.getCurrRegionName() || this.props?.match?.params?.regionID || region_name
+    const regionName = this.props?.match?.params?.regionID || region_name || Global.getCurrRegionName();
     this.setState({ regionName });
     this.loadPluginList(regionName);
   };

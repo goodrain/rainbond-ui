@@ -1,7 +1,7 @@
 import { createAgentChatBridge } from '../../services/agentChatBridge';
 import { createAgentWorkbenchBridge } from '../../services/agentWorkbenchBridge';
 import React, { Component } from 'react';
-import { Button, Icon, Layout, Spin } from 'antd';
+import { Button, Icon, Layout } from 'antd';
 import { connect } from 'dva';
 import { routerRedux } from 'dva/router';
 import { formatMessage } from '@/utils/intl';
@@ -36,7 +36,8 @@ const text = (key) => formatMessage({ id: `agentPage.${key}` });
   currentUser: user.currentUser,
   rainbondInfo: global.rainbondInfo,
   enterprise: global.enterprise,
-  initialDraft: agent && agent.draft
+  initialDraft: agent && agent.draft,
+  entryGate: agent && agent.entryGate
 }))
 export default class AgentPage extends Component {
   state = { status: 'loading', plugin: null, userTeams: [] };
@@ -533,17 +534,29 @@ export default class AgentPage extends Component {
         );
         return;
       }
-      const access = await getAgentPageAccess();
+      const currentUser = this.props.currentUser;
+      const entryGate = this.props.entryGate;
+      const accessCacheKey = currentUser
+        ? `${currentUser.user_id || ''}:${currentUser.enterprise_id || ''}`
+        : '';
+      const cachedAccess =
+        !reload &&
+        entryGate &&
+        entryGate.accessLoaded &&
+        entryGate.access &&
+        typeof entryGate.access.can_open_agent === 'boolean' &&
+        (!accessCacheKey || entryGate.accessCacheKey === accessCacheKey)
+          ? entryGate.access
+          : null;
+      const [access, plugins] = await Promise.all([
+        cachedAccess ? Promise.resolve(cachedAccess) : getAgentPageAccess(),
+        getInstalledAgentPagePlugins(enterpriseId, regionName)
+      ]);
       if (!isCurrent()) return;
       if (!access.can_open_agent) {
         this.setState({ status: 'denied' });
         return;
       }
-      const plugins = await getInstalledAgentPagePlugins(
-        enterpriseId,
-        regionName
-      );
-      if (!isCurrent()) return;
       const plugin = selectAgentPlugin(plugins);
       if (!plugin) {
         this.setState({ status: 'missing' });
@@ -627,16 +640,27 @@ export default class AgentPage extends Component {
           }}
           aria-hidden={status !== 'ready'}
         />
-        {status !== 'ready' && (
+        {status === 'loading' && (
+          <section className={styles.skeletonShell} role="status" aria-live="polite" aria-label={text('loading.title')}>
+            <aside className={styles.skeletonSidebar}>
+              <div className={styles.skeletonBar} style={{ width: '68%', height: 28 }} />
+              <div className={styles.skeletonBar} style={{ width: '92%', height: 34 }} />
+              <div className={styles.skeletonBar} style={{ width: '84%', height: 34 }} />
+              <div className={styles.skeletonBar} style={{ width: '76%', height: 34 }} />
+            </aside>
+            <div className={styles.skeletonMain}>
+              <div className={styles.skeletonBar} style={{ width: '34%', height: 22 }} />
+              <div className={styles.skeletonBar} style={{ width: '74%', height: 18 }} />
+              <div className={styles.skeletonBar} style={{ width: '58%', height: 18 }} />
+            </div>
+          </section>
+        )}
+        {status !== 'ready' && status !== 'loading' && (
           <section className={styles.status} role="status" aria-live="polite">
-            {status === 'loading' ? (
-              <Spin size="large" />
-            ) : (
-              <Icon
-                className={styles.statusIcon}
-                type={installationState ? 'appstore' : 'info-circle'}
-              />
-            )}
+            <Icon
+              className={styles.statusIcon}
+              type={installationState ? 'appstore' : 'info-circle'}
+            />
             <h1>{text(`${status}.title`)}</h1>
             <p>{text(`${status}.description`)}</p>
             {installationState && !admin && <p>{text('contactAdmin')}</p>}

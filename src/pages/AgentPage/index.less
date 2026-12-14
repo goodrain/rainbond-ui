@@ -43,3 +43,39 @@
 
 .statusIcon { color: @primary-color; font-size: @rbd-display-size; }
 .actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 20px; }
+
+.skeletonShell {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  background: @component-background;
+}
+
+.skeletonSidebar {
+  width: 248px;
+  padding: 20px 16px;
+  border-right: 1px solid @border-color-split;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.skeletonMain {
+  flex: 1;
+  padding: 28px 36px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.skeletonBar {
+  border-radius: 6px;
+  background: linear-gradient(90deg, rgba(148, 163, 184, 0.14) 25%, rgba(148, 163, 184, 0.24) 37%, rgba(148, 163, 184, 0.14) 63%);
+  background-size: 400% 100%;
+  animation: agentSkeletonPulse 1.4s ease infinite;
+}
+
+@keyframes agentSkeletonPulse {
+  0% { background-position: 100% 50%; }
+  100% { background-position: 0 50%; }
+}

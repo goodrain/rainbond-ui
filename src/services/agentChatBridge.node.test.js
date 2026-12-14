@@ -95,3 +95,12 @@ test('a manual approval sends only its one-time decision', async () => {
   await bridge.decideApproval({ approvalId: 'approval-a', decision: 'approved', rememberPolicy: true });
   assert.deepEqual(JSON.parse(calls[0].options.body), { decision: 'approved' });
 });
+
+test('getMessages forwards optional pagination parameters while keeping execution history enabled', async () => {
+  const { bridge, calls } = make();
+  const base = { scope: { team_name: 'selected-team', region_name: 'region-a' }, sessionId: 'sess-1' };
+  await bridge.getMessages(base);
+  await bridge.getMessages({ ...base, limitTurns: 12, beforeRunId: 'run-9' });
+  assert.match(calls[0].url, /\/sessions\/sess-1\/messages\?include_execution_history=true$/);
+  assert.match(calls[1].url, /\/sessions\/sess-1\/messages\?include_execution_history=true&limit_turns=12&before_run_id=run-9$/);
+});

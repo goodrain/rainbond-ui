@@ -869,65 +869,6 @@ class GlobalHeader extends PureComponent {
     return enterpriseId ? `/enterprise/${enterpriseId}/extension` : '';
   };
 
-  getAgentPluginPath = () => {
-    const { currentUser, enterprise, eid } = this.props;
-    const enterpriseId =
-      currentUser?.enterprise_id ||
-      enterprise?.enterprise_id ||
-      globalUtil.getCurrEnterpriseId() ||
-      eid;
-    const regionName = this.getFallbackPluginRegionName() || 'rainbond';
-
-    return enterpriseId ? `/enterprise/${enterpriseId}/plugins/${regionName}/rainbond-agent` : '';
-  };
-
-  handleMissingAgentApiKey = () => {
-    const { dispatch, currentUser } = this.props;
-    const agentPluginPath = this.getAgentPluginPath();
-
-    if (!currentUser?.is_enterprise_admin) {
-      Modal.warning({
-        title: formatMessage({
-          id: 'GlobalHeader.agent.config.missing.title',
-          defaultMessage: 'AI助手配置未完成'
-        }),
-        content: formatMessage({
-          id: 'GlobalHeader.agent.config.missing.contact_admin',
-          defaultMessage: '当前企业已安装 AI 助手插件，但尚未配置接口密钥，请联系企业管理员完成配置。'
-        }),
-        okText: formatMessage({
-          id: 'GlobalHeader.agent.access.ok',
-          defaultMessage: '知道了'
-        })
-      });
-      return;
-    }
-
-    Modal.confirm({
-      title: formatMessage({
-        id: 'GlobalHeader.agent.config.missing.title',
-        defaultMessage: 'AI助手配置未完成'
-      }),
-      content: formatMessage({
-        id: 'GlobalHeader.agent.config.missing.content',
-        defaultMessage: '当前企业已安装 AI 助手插件，但尚未配置接口密钥。请先完成 AI 助手配置后再使用。'
-      }),
-      okText: formatMessage({
-        id: 'GlobalHeader.agent.config.missing.ok',
-        defaultMessage: '去配置'
-      }),
-      cancelText: formatMessage({
-        id: 'GlobalHeader.agent.install.cancel',
-        defaultMessage: '取消'
-      }),
-      onOk: () => {
-        if (agentPluginPath) {
-          dispatch(routerRedux.push(agentPluginPath));
-        }
-      }
-    });
-  };
-
   showOpenSourceUpgradeModal = () => {
     Modal.confirm({
       title: formatMessage({
