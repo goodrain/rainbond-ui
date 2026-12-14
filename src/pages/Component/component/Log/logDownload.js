@@ -206,15 +206,6 @@ async function collectCompleteLogRange({
     }
   }
 
-  if (
-    Number.isFinite(normalizedExpectedTotal) &&
-    collectedLogs.length < normalizedExpectedTotal
-  ) {
-    throw new Error(
-      `完整日志获取不完整：应有 ${normalizedExpectedTotal} 条，实际获取 ${collectedLogs.length} 条`
-    );
-  }
-
   return collectedLogs;
 }
 
