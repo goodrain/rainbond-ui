@@ -1,4 +1,5 @@
 import { createAgentChatBridge } from '../../services/agentChatBridge';
+import { createAgentWorkbenchBridge } from '../../services/agentWorkbenchBridge';
 import React, { Component } from 'react';
 import { Button, Icon, Layout, Spin } from 'antd';
 import { connect } from 'dva';
@@ -289,6 +290,17 @@ export default class AgentPage extends Component {
     if (!this.chatBridge || this.chatBridgeGeneration !== generation) {
       this.chatBridgeGeneration = generation;
       const plugin = this.agentInstallation || this.state.plugin;
+      this.workbenchBridge =
+        plugin &&
+        createAgentWorkbenchBridge({
+          regionName: this.regionName(),
+          pluginName: plugin.name,
+          readUser: () => this.props.currentUser,
+          isActive: () =>
+            this.active &&
+            this.generation === generation &&
+            scope === this.scopeKey(this.props)
+        });
       this.chatBridge =
         plugin &&
         createAgentChatBridge({
@@ -358,6 +370,8 @@ export default class AgentPage extends Component {
       bridge: {
         actions: {
           back: this.back,
+          openWebTerminal: this.openWebTerminal,
+          openNativePage: this.openNativePage,
           ...(this.props.currentUser &&
           this.props.currentUser.is_enterprise_admin &&
           this.state.plugin &&
@@ -365,9 +379,10 @@ export default class AgentPage extends Component {
             ? { openSettings: this.openSettings }
             : {})
         },
-        capabilities: { agentChat: 2 },
+        capabilities: { agentChat: 2, workbench: 1 },
         api: {
           ...(this.chatBridge || {}),
+          ...(this.workbenchBridge ? { workbench: this.workbenchBridge } : {}),
           getCurrentUser: createAgentUserReader(
             () => this.props.currentUser,
             () =>
@@ -382,6 +397,35 @@ export default class AgentPage extends Component {
 
   navigate = (path) => this.props.dispatch(routerRedux.push(path));
   back = () => this.navigate(safeAgentReturnPath(this.query().get('returnTo')));
+  openWebTerminal = ({ teamName, regionName, serviceAlias } = {}) => {
+    const team = teamName || this.teamName();
+    const region = regionName || this.regionName();
+    if (!team || !region || !serviceAlias) return;
+    const url = `/#/team/${encodeURIComponent(team)}/region/${encodeURIComponent(
+      region
+    )}/components/${encodeURIComponent(serviceAlias)}/webconsole`;
+    window.open(url, '_blank', 'noopener,noreferrer');
+  };
+  openNativePage = ({ kind, teamName, regionName, appId, componentId, tab } = {}) => {
+    const team = teamName || this.teamName();
+    const region = regionName || this.regionName();
+    const targetApp = appId || this.query().get('appId') || '';
+    if (!team || !region || !targetApp) return;
+    const base = `/team/${encodeURIComponent(team)}/region/${encodeURIComponent(
+      region
+    )}/apps/${encodeURIComponent(targetApp)}/overview`;
+    if (kind === 'component' && componentId) {
+      const qs = new URLSearchParams({ type: 'components', componentID: componentId });
+      if (tab) qs.set('tab', tab);
+      this.navigate(`${base}?${qs.toString()}`);
+      return;
+    }
+    if (kind === 'gateway') {
+      this.navigate(`${base}?type=gateway`);
+      return;
+    }
+    this.navigate(base);
+  };
   openExtension = () =>
     this.navigate(
       `/enterprise/${encodeURIComponent(
