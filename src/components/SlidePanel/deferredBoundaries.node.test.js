@@ -86,6 +86,7 @@ async function withParents(verify) {
       '@/utils/intl': { formatMessage: value => value.id },
       '@/utils/pageHeaderSvg': { getSvg: () => null },
       '@/utils/newRole': { queryPermissionsInfo: (...args) => ({ source: args[1], app: args[2] }) },
+      '@/utils/topologyRefresh': require('../../utils/topologyRefresh'),
       './componentViewPerformance': { shouldLoadStorageUsage: () => false },
       moment: require('moment') };
     const loadChunk = name => {
@@ -186,23 +187,27 @@ test('closing a pending gateway drawer prevents late mounted content', () => wit
 
 for (const type of ['components', 'gateway']) {
   for (const fail of [false, true]) {
-    test(`${type} ${fail ? 'failed' : 'pending'} drawer can cancel using current route and existing topology message`, () => withParents(async h => {
-      const messages = []; const iframe = h.dom.window.document.createElement('iframe'); iframe.id = 'myframe';
-      h.dom.window.document.body.appendChild(iframe);
-      iframe.contentWindow.postMessage = (...args) => messages.push(args);
-      h.mount({ showDrawer: true, drawerProps: { isVisible: true, type } }); await h.flush();
-      assert.equal(h.chunks.length, 1);
-      if (fail) { h.chunks[0].reject(new Error('controlled-import-failure')); await h.flush(); }
-      Object.assign(h.route, { app: '36', team: 'team-current', region: 'region-current' });
-      h.onNavigate(() => h.mount({ drawerProps: { isVisible: false } }));
-      const cancel = Array.from(h.container.querySelectorAll('button')).find(button => button.textContent === 'button.cancel');
-      assert.ok(cancel, 'drawer loading and failure must retain a cancel control before its Header loads');
-      cancel.dispatchEvent(new h.dom.window.MouseEvent('click', { bubbles: true })); await h.flush();
-      assert.deepEqual(h.actions, [{ type: 'router/push', payload: '/team/team-current/region/region-current/apps/36/overview' }]);
-      assert.deepEqual(messages, [[{ type: 'TRIGGER_CLICK_BACKGROUND' }, '*']]);
-      if (!fail) h.chunks[0].resolve();
-      await h.flush(); assert.deepEqual(h.mounts, []);
-      assert.equal(h.container.querySelector('[role="status"], [role="alert"]'), null);
+    test(`${type} ${fail ? 'failed' : 'pending'} drawer can cancel using current route and native topology clear selection`, () => withParents(async h => {
+      const topologyRefresh = require('../../utils/topologyRefresh');
+      let cleared = 0;
+      const unsubscribe = topologyRefresh.subscribeTopologyClearSelection(() => { cleared += 1; });
+      try {
+        h.mount({ showDrawer: true, drawerProps: { isVisible: true, type } }); await h.flush();
+        assert.equal(h.chunks.length, 1);
+        if (fail) { h.chunks[0].reject(new Error('controlled-import-failure')); await h.flush(); }
+        Object.assign(h.route, { app: '36', team: 'team-current', region: 'region-current' });
+        h.onNavigate(() => h.mount({ drawerProps: { isVisible: false } }));
+        const cancel = Array.from(h.container.querySelectorAll('button')).find(button => button.textContent === 'button.cancel');
+        assert.ok(cancel, 'drawer loading and failure must retain a cancel control before its Header loads');
+        cancel.dispatchEvent(new h.dom.window.MouseEvent('click', { bubbles: true })); await h.flush();
+        assert.deepEqual(h.actions, [{ type: 'router/push', payload: '/team/team-current/region/region-current/apps/36/overview' }]);
+        assert.equal(cleared, 1);
+        if (!fail) h.chunks[0].resolve();
+        await h.flush(); assert.deepEqual(h.mounts, []);
+        assert.equal(h.container.querySelector('[role="status"], [role="alert"]'), null);
+      } finally {
+        unsubscribe();
+      }
     }));
   }
 }

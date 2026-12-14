@@ -1,0 +1,25 @@
+{
+  "compilerOptions": {
+    "target": "es2018",
+    "module": "esnext",
+    "moduleResolution": "node",
+    "jsx": "react",
+    "strict": true,
+    "esModuleInterop": true,
+    "allowJs": true,
+    "checkJs": false,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "lib": ["es2020", "dom"],
+    "baseUrl": ".",
+    "paths": { "@/*": ["src/*"] }
+  },
+  "files": [
+    "src/components/Topological/types.ts",
+    "src/components/Topological/TopologyHost.tsx",
+    "src/components/Topological/engine/context.ts",
+    "src/components/Topological/engine/polling.ts",
+    "src/components/Topological/engine/transform.ts",
+    "src/services/topology.ts"
+  ]
+}

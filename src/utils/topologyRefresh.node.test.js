@@ -1,6 +1,12 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { topologyScope, captureTopologyOperation, subscribeTopologyRefresh, postTopologyRefresh } = require('./topologyRefresh');
+const {
+  topologyScope,
+  captureTopologyOperation,
+  subscribeTopologyRefresh,
+  subscribeTopologyClearSelection,
+  triggerTopologyClearSelection
+} = require('./topologyRefresh');
 
 const location = { hash: '#/team/team/region/region/apps/31/overview?type=components' };
 
@@ -41,13 +47,16 @@ test('batch component membership and explicit application operation remain scope
   assert.equal(count, 2); remove();
 });
 
-test('frame bridge targets its actual origin and requires a complete current scope', () => {
-  const calls = [];
-  const iframe = { src: 'http://fixture/static/www/weavescope-topolog/index.html', contentWindow: { postMessage: (...args) => calls.push(args) } };
-  assert.equal(postTopologyRefresh(iframe, topologyScope('team', 'region', 31), undefined, 'http://fixture'), true);
-  assert.equal(calls[0][1], 'http://fixture'); assert.equal(calls[0][0].type, 'rainbond:topology-refresh');
-  assert.equal(postTopologyRefresh(iframe, ''), false); assert.equal(postTopologyRefresh(null, 'scope'), false);
-  assert.equal(postTopologyRefresh(iframe, 'scope', undefined, 'https://another'), false);
+test('clear selection channel notifies active native listeners and isolates failures', () => {
+  let cleared = 0;
+  const offA = subscribeTopologyClearSelection(() => { cleared += 1; });
+  const offB = subscribeTopologyClearSelection(() => { throw new Error('listener error'); });
+  assert.doesNotThrow(() => triggerTopologyClearSelection());
+  assert.equal(cleared, 1);
+  offA();
+  offB();
+  triggerTopologyClearSelection();
+  assert.equal(cleared, 1);
 });
 
 test('view failures never change a successful mutation completion', () => {

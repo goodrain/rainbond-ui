@@ -18,20 +18,6 @@ import MenuContext from '../../layouts/MenuContext';
 
 const { isMissingResourceError } = require('../../utils/missingResourceHelpers');
 
-// 提取组件列表为独立组件
-const ComponentList = ({ apps, onComponentClick }) => (
-  <Menu className={styles.componentMenu}>
-    {apps.map(app => (
-      <Menu.Item
-        key={app.service_alias}
-        onClick={() => onComponentClick(app.service_alias)}
-      >
-        {app.service_cname}
-      </Menu.Item>
-    ))}
-  </Menu>
-);
-
 
 // Keep modern context outside DVA's React Redux 5 legacy store context.
 function withInitialAppDetail(Component) {
@@ -62,7 +48,6 @@ export default class Overview extends Component {
     this._isMounted = false;
     this.state = {
       isVisible: false,
-      isDev: process.env.NODE_ENV === 'development',  // 直接在初始化时判断环境
       components: [],
       apps: [],
       showIcons: false,
@@ -414,7 +399,7 @@ export default class Overview extends Component {
 
 
   render() {
-    const { isDev, isVisible, componentID, type, apps, addComponentOrAppDetail, isExiting, refresh, tableDataLoading, guideVisible } = this.state;
+    const { isVisible, componentID, type, apps, addComponentOrAppDetail, isExiting, refresh, tableDataLoading, guideVisible } = this.state;
     const { collapsed } = this.props;
     const guideContent = this.getGuideContent();
     const svg = (
@@ -437,26 +422,12 @@ export default class Overview extends Component {
           </button>
         )}
         {this.renderAppHeader()}
-        {isDev ? (
-          <>
-            {tableDataLoading &&
-              <ComponentList
-                apps={apps}
-                onComponentClick={this.handleComponentOverview}
-              />
-            }
-          </>
-        ) : (
-          <>
-            {tableDataLoading &&
-              <AppShape
-                iframeHeight={'calc(100vh - 120px)'}
-                group_id={globalUtil.getAppID()}
-                apps={apps}
-              />
-            }
-
-          </>
+        {tableDataLoading && (
+          <AppShape
+            iframeHeight={'calc(100vh - 120px)'}
+            group_id={globalUtil.getAppID()}
+            apps={apps}
+          />
         )}
         <SlidePanel
           isVisible={isVisible}
