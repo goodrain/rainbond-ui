@@ -412,20 +412,40 @@ export default class AgentPage extends Component {
     const region = regionName || this.regionName();
     const targetApp = appId || this.query().get('appId') || '';
     if (!team || !region || !targetApp) return;
-    const base = `/team/${encodeURIComponent(team)}/region/${encodeURIComponent(
+    const appBase = `/team/${encodeURIComponent(team)}/region/${encodeURIComponent(
       region
-    )}/apps/${encodeURIComponent(targetApp)}/overview`;
+    )}/apps/${encodeURIComponent(targetApp)}`;
     if (kind === 'component' && componentId) {
-      const qs = new URLSearchParams({ type: 'components', componentID: componentId });
-      if (tab) qs.set('tab', tab);
-      this.navigate(`${base}?${qs.toString()}`);
+      const componentTabMap = {
+        overview: { tab: 'overview' },
+        logs: { tab: 'log' },
+        network: { tab: 'advancedSettings', subTab: 'port' },
+        config: { tab: 'advancedSettings', subTab: 'environmentConfiguration' },
+        build_scale: { tab: 'advancedSettings', subTab: 'expansion' }
+      };
+      const mapped = componentTabMap[tab] || { tab: 'overview' };
+      const qs = new URLSearchParams({
+        type: 'components',
+        componentID: componentId,
+        tab: mapped.tab
+      });
+      if (mapped.subTab) qs.set('subTab', mapped.subTab);
+      this.navigate(`${appBase}/overview?${qs.toString()}`);
       return;
     }
-    if (kind === 'gateway') {
-      this.navigate(`${base}?type=gateway`);
+    if (kind === 'gateway' || (kind === 'app' && tab === 'gateway')) {
+      this.navigate(`${appBase}/gateway`);
       return;
     }
-    this.navigate(base);
+    if (kind === 'app' && tab === 'versions') {
+      this.navigate(`${appBase}/version`);
+      return;
+    }
+    if (kind === 'app' && tab === 'upgrade') {
+      this.navigate(`${appBase}/upgrade`);
+      return;
+    }
+    this.navigate(`${appBase}/overview`);
   };
   openExtension = () =>
     this.navigate(
