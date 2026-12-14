@@ -1,4 +1,4 @@
-import { Alert, Button, Drawer, Form, Input, InputNumber, Radio, Tooltip } from 'antd';
+import { Alert, Button, Form, Input, InputNumber, Modal, Radio, Tooltip } from 'antd';
 import React, { PureComponent } from 'react';
 import { FormattedMessage } from 'umi';
 import { formatMessage } from '@/utils/intl';
@@ -98,7 +98,7 @@ export default class AddVolumes extends PureComponent {
   };
 
   render() {
-    const { data, editor, form } = this.props;
+    const { data, editor, form, inline, backLabel } = this.props;
     const { getFieldDecorator, setFieldsValue } = form;
     const isVirtualMachine = this.isVirtualMachine();
 
@@ -113,108 +113,134 @@ export default class AddVolumes extends PureComponent {
       }
     };
 
+    const titleText = editor
+      ? formatMessage({ id: 'componentOverview.body.tab.AddStorage.edit' })
+      : formatMessage({ id: 'componentOverview.body.tab.AddStorage.add' });
+
+    const nameField = (
+      <FormItem {...formItemLayout} label={<FormattedMessage id="componentOverview.body.tab.AddStorage.name" />}>
+        {getFieldDecorator('volume_name', {
+          initialValue: data.volume_name || '',
+          rules: [
+            {
+              required: true,
+              message: formatMessage({ id: 'componentOverview.body.tab.AddStorage.input' })
+            },
+            {
+              pattern: /^[^\s]*$/,
+              message: formatMessage({ id: 'placeholder.no_spaces' })
+            },
+            {
+              max: 30,
+              message: formatMessage({ id: 'componentOverview.body.tab.AddStorage.max' })
+            }
+          ]
+        })(
+          <Input
+            placeholder={formatMessage({ id: 'componentOverview.body.tab.AddStorage.input' })}
+            disabled={!!this.props.editor}
+          />
+        )}
+      </FormItem>
+    );
+
+    const pathField = (
+      <FormItem {...formItemLayout} label={isVirtualMachine ? '配置盘文件名' : <FormattedMessage id="componentOverview.body.tab.AddStorage.path" />}>
+        {getFieldDecorator('volume_path', {
+          initialValue: data.volume_path || '',
+          rules: [
+            {
+              required: true,
+              message: isVirtualMachine ? '请输入配置盘文件名' : formatMessage({ id: 'componentOverview.body.tab.AddStorage.full_file_path' })
+            },
+            {
+              pattern: /^[^\s]*$/,
+              message: formatMessage({ id: 'placeholder.no_spaces' })
+            },
+            {
+              validator: this.volumePathCheck
+            },
+            {
+              max: 255,
+              message: formatMessage({ id: 'componentOverview.body.tab.AddStorage.Maximum_length' })
+            }
+          ]
+        })(
+          <Input
+            style={{ fontFamily: 'SFMono-Regular, Consolas, Liberation Mono, Menlo, monospace' }}
+            placeholder={isVirtualMachine ? '例如 app.env 或 rainbond.env' : formatMessage({ id: 'componentOverview.body.tab.AddStorage.input_path' })}
+            onBlur={this.fillVolumeNameFromPath}
+          />
+        )}
+      </FormItem>
+    );
+
+    const modeField = isVirtualMachine ? null : (
+      <FormItem {...formItemLayout} label={<FormattedMessage id="componentOverview.body.tab.AddStorage.mode" />}>
+        {getFieldDecorator('mode', {
+          initialValue: data.mode ?? 777,
+          rules: [{ required: true, validator: this.modeCheck }]
+        })(<InputNumber min={0} style={{ width: '100%' }} />)}
+      </FormItem>
+    );
+
+    const hiddenTypeField = (
+      <div style={{ display: 'none' }}>
+        <FormItem {...formItemLayout} label={<FormattedMessage id="componentOverview.body.tab.AddStorage.type" />}>
+          {getFieldDecorator('volume_type', {
+            initialValue: 'config-file',
+            rules: [
+              {
+                required: true,
+                message: formatMessage({ id: 'componentOverview.body.tab.AddStorage.input_type' })
+              }
+            ]
+          })(
+            <RadioGroup>
+              <Radio value="config-file" disabled={!!this.props.editor}>
+                <Tooltip title={<FormattedMessage id='componentOverview.body.tab.AddStorage.content' />}>
+                  <FormattedMessage id='enterpriseColony.import.recognition.tabs.configFiles' />
+                </Tooltip>
+              </Radio>
+            </RadioGroup>
+          )}
+        </FormItem>
+      </div>
+    );
+
+    const vmAlert = isVirtualMachine ? (
+      <Alert
+        type="info"
+        showIcon
+        style={{ marginBottom: '20px' }}
+        message="虚拟机配置文件会作为只读配置盘注入到 guest。这里填写的是配置盘中的文件名，不表示 guest 内路径。"
+      />
+    ) : null;
+
     return (
-      <Drawer
-        title={editor ? <FormattedMessage id='componentOverview.body.tab.AddStorage.edit' /> : <FormattedMessage id='componentOverview.body.tab.AddStorage.add' />}
-        placement="right"
-        width={500}
-        closable={false}
-        onClose={this.handleCancel}
+      <Modal
+        title={titleText}
+        width={680}
+        centered
+        onCancel={this.handleCancel}
         visible
         maskClosable={false}
-        style={{
-          overflow: 'auto'
-        }}
+        bodyStyle={{ maxHeight: '72vh', overflowY: 'auto' }}
+        footer={[
+          <Button key="cancel" onClick={this.handleCancel}>
+            <FormattedMessage id='button.cancel' />
+          </Button>,
+          <Button key="submit" onClick={this.handleSubmit} type="primary">
+            <FormattedMessage id='button.determine' />
+          </Button>
+        ]}
       >
         <Form onSubmit={this.handleSubmit} labelAlign="left">
-          <FormItem {...formItemLayout} label={<FormattedMessage id="componentOverview.body.tab.AddStorage.name" />}>
-            {getFieldDecorator('volume_name', {
-              initialValue: data.volume_name || '',
-              rules: [
-                {
-                  required: true,
-                  message: formatMessage({ id: 'componentOverview.body.tab.AddStorage.input' })
-                },
-                {
-                  pattern: /^[^\s]*$/,
-                  message: formatMessage({ id: 'placeholder.no_spaces' })
-                },
-                {
-                  max: 30,
-                  message: formatMessage({ id: 'componentOverview.body.tab.AddStorage.max' })
-                }
-              ]
-            })(
-              <Input
-                placeholder={formatMessage({ id: 'componentOverview.body.tab.AddStorage.input' })}
-                disabled={!!this.props.editor}
-              />
-            )}
-          </FormItem>
-          <FormItem {...formItemLayout} label={isVirtualMachine ? '配置盘文件名' : <FormattedMessage id="componentOverview.body.tab.AddStorage.path" />}>
-            {getFieldDecorator('volume_path', {
-              initialValue: data.volume_path || '',
-              rules: [
-                {
-                  required: true,
-                  message: isVirtualMachine ? '请输入配置盘文件名' : formatMessage({ id: 'componentOverview.body.tab.AddStorage.full_file_path' })
-                },
-                {
-                  pattern: /^[^\s]*$/,
-                  message: formatMessage({ id: 'placeholder.no_spaces' })
-                },
-                {
-                  validator: this.volumePathCheck
-                },
-                {
-                  max: 255,
-                  message: formatMessage({ id: 'componentOverview.body.tab.AddStorage.Maximum_length' })
-                }
-              ]
-            })(
-              <Input
-                placeholder={isVirtualMachine ? '例如 app.env 或 rainbond.env' : formatMessage({ id: 'componentOverview.body.tab.AddStorage.input_path' })}
-                onBlur={this.fillVolumeNameFromPath}
-              />
-            )}
-          </FormItem>
-          <div style={{ display: 'none' }}>
-            <FormItem {...formItemLayout} label={<FormattedMessage id="componentOverview.body.tab.AddStorage.type" />}>
-              {getFieldDecorator('volume_type', {
-                initialValue: 'config-file',
-                rules: [
-                  {
-                    required: true,
-                    message: formatMessage({ id: 'componentOverview.body.tab.AddStorage.input_type' })
-                  }
-                ]
-              })(
-                <RadioGroup>
-                  <Radio value="config-file" disabled={!!this.props.editor}>
-                    <Tooltip title={<FormattedMessage id='componentOverview.body.tab.AddStorage.content' />}>
-                      <FormattedMessage id='enterpriseColony.import.recognition.tabs.configFiles' />
-                    </Tooltip>
-                  </Radio>
-                </RadioGroup>
-              )}
-            </FormItem>
-          </div>
-          {isVirtualMachine ? null : (
-            <FormItem {...formItemLayout} label={<FormattedMessage id="componentOverview.body.tab.AddStorage.mode" />}>
-              {getFieldDecorator('mode', {
-                initialValue: data.mode ?? 777,
-                rules: [{ required: true, validator: this.modeCheck }]
-              })(<InputNumber min={0} style={{ width: '100%' }} />)}
-            </FormItem>
-          )}
-          {isVirtualMachine ? (
-            <Alert
-              type="info"
-              showIcon
-              style={{ marginBottom: '20px' }}
-              message="虚拟机配置文件会作为只读配置盘注入到 guest。这里填写的是配置盘中的文件名，不表示 guest 内路径。"
-            />
-          ) : null}
+          {nameField}
+          {pathField}
+          {hiddenTypeField}
+          {modeField}
+          {vmAlert}
           <CodeMirrorForm
             setFieldsValue={setFieldsValue}
             formItemLayout={formItemLayout}
@@ -226,36 +252,8 @@ export default class AddVolumes extends PureComponent {
             message={<FormattedMessage id="componentOverview.body.tab.AddStorage.edit_content" />}
             data={data.file_content || ''}
           />
-          <div
-            style={{
-              borderTop: '1px solid #e8e8e8',
-              padding: '10px 16px',
-              textAlign: 'right',
-              background: '#fff',
-              borderRadius: '0 0 4px 4px',
-              position: 'absolute',
-              bottom: 0,
-              left: 0,
-              width: '100%',
-              display: 'flex',
-              justifyContent: 'flex-end',
-              zIndex: 99999
-            }}
-          >
-            <Button
-              style={{
-                marginRight: 8
-              }}
-              onClick={this.handleCancel}
-            >
-              <FormattedMessage id='button.cancel' />
-            </Button>
-            <Button onClick={this.handleSubmit} type="primary">
-              <FormattedMessage id='button.determine' />
-            </Button>
-          </div>
         </Form>
-      </Drawer>
+      </Modal>
     );
   }
 }

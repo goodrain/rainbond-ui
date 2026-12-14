@@ -28,6 +28,7 @@ import { formatMessage } from '@/utils/intl';
 import App from '../../../public/images/code.svg';
 import globalUtil from '../../utils/global';
 import oauthUtil from '../../utils/oauth';
+import { listMockGitProjects } from '../../utils/gitRepoMock';
 import ThirForm from './form.js';
 import styles from './Index.less';
 
@@ -121,40 +122,18 @@ class Index extends React.Component {
       });
     }
   };
-  // 获取代码仓库信息
-  handleCodeWarehouseInfo = (props, append = false) => {
-    const { page, search, lists } = this.state;
-    const { dispatch, type } = props;
-    this.setState(
-      {
-        loading: !append,
-        loadingMore: append
-      },
-      () => {
-        dispatch({
-          type: 'global/codeWarehouseInfo',
-          payload: {
-            page,
-            search,
-            oauth_service_id: type
-          },
-          callback: res => {
-            if (res && res.bean) {
-              const newList = append ? [...lists, ...res.bean.repositories] : res.bean.repositories;
-              const total = Number(res.bean.total) || 0;
-              const hasMore = newList.length < total;
-              this.setState({
-                loading: false,
-                loadingMore: false,
-                total,
-                lists: newList,
-                hasMore
-              });
-            }
-          }
-        });
-      }
-    );
+  // 获取代码仓库信息（Mock，直接通过令牌对接，无需 OAuth 登录）
+  handleCodeWarehouseInfo = (props) => {
+    const { search } = this.state;
+    const { type } = props;
+    const projects = listMockGitProjects(type, search, globalUtil.getCurrTeamName());
+    this.setState({
+      loading: false,
+      loadingMore: false,
+      total: projects.length,
+      lists: projects,
+      hasMore: false
+    });
   };
 
   // 代码检测
@@ -300,10 +279,10 @@ class Index extends React.Component {
     const ServiceComponent = handleType && handleType === 'Service';
     const serviceInfos = service_info && service_info.length > 0;
 
-    // 检查认证状态
-    const isAuthenticated = oauthService?.is_authenticated;
-    const isExpired = oauthService?.is_expired;
-    const needAuth = !isAuthenticated || isExpired;
+    // 直接通过 Git 令牌连接，不再依赖 OAuth 二次授权
+    const isAuthenticated = true;
+    const isExpired = false;
+    const needAuth = false;
     const columns = [
       {
         title: formatMessage({ id: 'componentOverview.body.ThirdList.component_name' }),

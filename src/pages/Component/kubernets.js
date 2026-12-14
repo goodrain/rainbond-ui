@@ -1,4 +1,4 @@
-import { Button, Card, Form, Input, Select, Switch, notification, Icon, Drawer, Row, Col, Empty, Tooltip } from 'antd';
+import { Button, Card, Divider, Form, Input, Select, Switch, notification, Icon, Modal, Row, Col, Empty, Tooltip } from 'antd';
 import React, { PureComponent } from 'react';
 import { connect } from 'dva';
 import { FormattedMessage } from 'umi';
@@ -132,6 +132,9 @@ class Index extends PureComponent {
           allData: res.list,
           havevalArr
         });
+        if (this.props.onAttributesChange) {
+          this.props.onAttributesChange(havevalArr);
+        }
       }
     }).catch(err => {
       handleAPIError(err);
@@ -533,21 +536,7 @@ class Index extends PureComponent {
         }
       }
     };
-    return (
-      <div>
-        <Card
-          title={<FormattedMessage id='componentOverview.body.Kubernetes.attribute' />}
-          style={{ marginBottom: '24px' }}
-          extra={<Button onClick={() => this.addAttribute("add")}><Icon type="plus" /><FormattedMessage id='componentOverview.body.Kubernetes.add' /></Button>}
-        >
-          <Drawer
-            title={drawerTitle}
-            placement="right"
-            closable={false}
-            onClose={this.onClose}
-            visible={this.state.visible}
-            width={500}
-          >
+    const attributeEditorBody = (
             <div className={styles.selectstyle}>
               <Row>
                 <Col span={language ? 4 : 6} ><p style={language ? {} : { whiteSpace: 'nowrap', fontWeight: 600, marginTop: 5 }}><FormattedMessage id='componentOverview.body.Kubernetes.name' /></p></Col>
@@ -696,22 +685,32 @@ class Index extends PureComponent {
 
               </Form>
             </div>
-            <div className={styles.handleBtn_style}>
-              <Button
-                style={{ marginRight: "10px" }}
-                onClick={this.handleCancel}
-              >
-                <FormattedMessage id='componentOverview.body.Kubernetes.Cancel' />
-              </Button>
-              <Button
-                type="primary"
-                onClick={this.handleSubmit}
-              >
-                <FormattedMessage id='componentOverview.body.Kubernetes.Confirm' />
-              </Button>
-            </div>
-          </Drawer>
-          <div className={styles.pageValue_style}>
+    );
+
+    const attributeModal = (
+      <Modal
+        title={drawerTitle}
+        centered
+        maskClosable={false}
+        onCancel={this.onClose}
+        visible={this.state.visible}
+        width={680}
+        bodyStyle={{ maxHeight: '72vh', overflowY: 'auto' }}
+        footer={[
+          <Button key="cancel" onClick={this.handleCancel}>
+            <FormattedMessage id='componentOverview.body.Kubernetes.Cancel' />
+          </Button>,
+          <Button key="submit" type="primary" onClick={this.handleSubmit}>
+            <FormattedMessage id='componentOverview.body.Kubernetes.Confirm' />
+          </Button>
+        ]}
+      >
+        {attributeEditorBody}
+      </Modal>
+    );
+
+    const attributeListContent = (
+      <div className={styles.pageValue_style}>
             {
               allData &&
                 allData.length > 0 ? (
@@ -800,15 +799,44 @@ class Index extends PureComponent {
               )
             }
           </div>
-          {this.state.showDeletePort && (
-            <ConfirmModal
-              title={<FormattedMessage id='confirmModal.deldete.attribute.title' />}
-              desc={<FormattedMessage id='confirmModal.deldete.attribute.desc' />}
-              subDesc={<FormattedMessage id='confirmModal.deldete.attribute.subDesc' />}
-              onOk={this.deleteBtn}
-              onCancel={this.cancalDeletePort}
-            />
-          )}
+    );
+
+    const deleteConfirmModal = this.state.showDeletePort ? (
+      <ConfirmModal
+        title={<FormattedMessage id='confirmModal.deldete.attribute.title' />}
+        desc={<FormattedMessage id='confirmModal.deldete.attribute.desc' />}
+        subDesc={<FormattedMessage id='confirmModal.deldete.attribute.subDesc' />}
+        onOk={this.deleteBtn}
+        onCancel={this.cancalDeletePort}
+      />
+    ) : null;
+
+    if (this.props.embedded) {
+      return (
+        <div>
+          <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 12 }}>
+            <Button size="small" onClick={() => this.addAttribute('add')}>
+              <Icon type="plus" />
+              <FormattedMessage id='componentOverview.body.Kubernetes.add' />
+            </Button>
+          </div>
+          {attributeModal}
+          {attributeListContent}
+          {deleteConfirmModal}
+        </div>
+      );
+    }
+
+    return (
+      <div>
+        <Card
+          title={<FormattedMessage id='componentOverview.body.Kubernetes.attribute' />}
+          style={{ marginBottom: '24px' }}
+          extra={<Button onClick={() => this.addAttribute("add")}><Icon type="plus" /><FormattedMessage id='componentOverview.body.Kubernetes.add' /></Button>}
+        >
+          {attributeModal}
+          {attributeListContent}
+          {deleteConfirmModal}
         </Card>
       </div>
     );

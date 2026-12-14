@@ -115,9 +115,11 @@ export default class Index extends React.Component {
     }
     const currentPath = window.location.hash || window.location.pathname || '';
     const panelComponentID = globalUtil.getSlidePanelComponentID();
+    const panelTab = globalUtil.getSlidePanelTab();
     const panelSubTab = globalUtil.getSlidePanelSubTab();
     const samePanelSetting =
-      panelSubTab === 'setting' && decodeURIComponent(panelComponentID || '') === appAlias;
+      (panelTab === 'setting' || panelSubTab === 'setting') &&
+      decodeURIComponent(panelComponentID || '') === appAlias;
     const sameRouteSetting =
       currentPath.indexOf(`/components/${encodeURIComponent(appAlias)}/setting`) > -1 ||
       currentPath.indexOf(`/components/${appAlias}/setting`) > -1;

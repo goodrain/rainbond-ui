@@ -1,15 +1,17 @@
-import { Alert, Button, Card, Col, Form, Icon, Input, Modal, notification, Radio, Row } from 'antd';
+import { Button, Card, Empty, Form, Icon, Input, Modal, notification, Select, Switch, Table, Tag, Tooltip } from 'antd';
 import { connect } from 'dva';
+import { routerRedux } from 'dva/router';
 import React, { Fragment, PureComponent } from 'react';
+import { CopyToClipboard } from 'react-copy-to-clipboard';
 import { FormattedMessage } from 'umi';
 import AddDomain from '../../components/AddDomain';
 import AddPort from '../../components/AddPort';
 import ConfirmModal from '../../components/ConfirmModal';
 import NoPermTip from '../../components/NoPermTip';
-import Port from '../../components/Port';
 import ScrollerX from '../../components/ScrollerX';
 import SubDomain from '../../components/SubDomain';
 import SubPort from '../../components/SubPort';
+import appPortUtil from '../../utils/appPort-util';
 import appUtil from '../../utils/app';
 import cookie from '@/utils/cookie';
 import handleAPIError from '@/utils/error';
@@ -18,12 +20,12 @@ import { formatMessage } from '@/utils/intl';
 import styles from './port.less';
 
 const FormItem = Form.Item;
-const RadioGroup = Radio.Group;
+const { Option } = Select;
 const { TextArea } = Input;
 
 const formItemLayout = {
-  labelCol: { xs: { span: 24 }, sm: { span: 5 } },
-  wrapperCol: { xs: { span: 24 }, sm: { span: 16 } }
+  labelCol: { xs: { span: 24 }, sm: { span: 6 } },
+  wrapperCol: { xs: { span: 24 }, sm: { span: 18 } }
 };
 
 const enFormItemLayout = {
@@ -42,10 +44,13 @@ class EditAlias extends PureComponent {
 
   handleSubmit = e => {
     e.preventDefault();
-    const { onOk, form } = this.props;
+    const { onOk, form, port = {} } = this.props;
     form.validateFields({ force: true }, (err, values) => {
       if (!err && onOk) {
-        onOk(values);
+        onOk({
+          k8s_service_name: values.k8s_service_name,
+          alias: port.port_alias
+        });
       }
     });
   };
@@ -57,30 +62,41 @@ class EditAlias extends PureComponent {
 
   render() {
     const { form, port = {} } = this.props;
-    const { getFieldDecorator } = form;
+    const { getFieldDecorator, getFieldValue } = form;
     const { language } = this.state;
     const layoutProps = language ? formItemLayout : enFormItemLayout;
 
+    const currentServiceName =
+      getFieldValue('k8s_service_name') !== undefined
+        ? getFieldValue('k8s_service_name')
+        : port.k8s_service_name || '';
+    const containerPort = port.container_port || '';
+
     return (
       <Modal
-        title={<FormattedMessage id="componentOverview.body.EditAlias.title" />}
+        title={formatMessage(
+          { id: 'componentOverview.body.Port.editDnsTitle' },
+          { port: containerPort }
+        )}
+        width={520}
+        centered
         onOk={this.handleSubmit}
         maskClosable={false}
         visible
         onCancel={this.handleCancel}
       >
         <Form onSubmit={this.handleSubmit}>
-          <FormItem {...layoutProps} label={<FormattedMessage id="componentOverview.body.EditAlias.label_alias" />}>
-            {getFieldDecorator('alias', {
-              initialValue: port.port_alias,
-              rules: [
-                { required: true, message: formatMessage({ id: 'componentOverview.body.EditAlias.label_alias.message' }) },
-                { pattern: /^[^\s\u4e00-\u9fa5!@#\$%\^\&\*\(\)_\+\-=\[\]\{\};:'"\\|,<>\?\/`~][^\s\u4e00-\u9fa5]*$/, message: formatMessage({ id: 'placeholder.portFrom.invalid_format' }) },
-                { pattern: /^[A-Z][A-Z0-9_]*$/, message: formatMessage({ id: 'applicationMarket.HelmForm.invalid_format' }) }
-              ]
-            })(<Input placeholder={formatMessage({ id: 'componentOverview.body.EditAlias.label_alias.message' })} />)}
-          </FormItem>
-          <FormItem {...layoutProps} label={<FormattedMessage id="componentOverview.body.EditAlias.label_k8s_service_name" />}>
+          <FormItem
+            {...layoutProps}
+            label={
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                <span>{formatMessage({ id: 'componentOverview.body.Port.k8sServiceLabel' })}</span>
+                <Tooltip title={formatMessage({ id: 'componentOverview.body.Port.k8sServiceHint' })}>
+                  <Icon type="question-circle" style={{ color: '#94a3b8', fontSize: 13 }} />
+                </Tooltip>
+              </span>
+            }
+          >
             {getFieldDecorator('k8s_service_name', {
               initialValue: port.k8s_service_name,
               rules: [
@@ -90,6 +106,17 @@ class EditAlias extends PureComponent {
               ]
             })(<Input placeholder={formatMessage({ id: 'componentOverview.body.EditAlias.label_k8s_service_name_message' })} />)}
           </FormItem>
+
+          <div className={styles.previewBox}>
+            <div className={styles.previewRow}>
+              <span style={{ color: '#64748b' }}>
+                {formatMessage({ id: 'componentOverview.body.Port.previewDns' })}
+              </span>
+              <span className={styles.previewVal}>
+                {currentServiceName || '<service>'}:{containerPort}
+              </span>
+            </div>
+          </div>
         </Form>
       </Modal>
     );
@@ -165,9 +192,11 @@ class AddKey extends PureComponent {
 
 // eslint-disable-next-line react/no-multi-comp
 @connect(
-  ({ appControl }) => ({
+  ({ appControl, user, region }) => ({
     ports: appControl.ports,
-    certificates: appControl.certificates
+    certificates: appControl.certificates,
+    currUser: user.currentUser,
+    protocols: region.protocols || []
   }),
   null,
   null,
@@ -192,7 +221,8 @@ export default class Index extends PureComponent {
       page: 1,
       page_size: 10,
       isAddLicense: false,
-      troubleshootVisible: false
+      troubleshootVisible: false,
+      editingProtocolPort: null
     };
   }
 
@@ -602,12 +632,54 @@ export default class Index extends PureComponent {
 
   handleCancelTroubleshoot = () => this.setState({ troubleshootVisible: false });
 
+  getCurrentRegionTcpDomain = () => {
+    const { currUser } = this.props;
+    const teams = (currUser && currUser.teams) || [];
+    const teamName = globalUtil.getCurrTeamName();
+    const regionName = globalUtil.getCurrRegionName();
+    const matchedTeam = teams.find(item => item.team_name === teamName);
+    const regions = (matchedTeam && matchedTeam.region) || [];
+    const matchedRegion = regions.find(item => item.team_region_name === regionName);
+    return (matchedRegion && matchedRegion.tcpdomain) || '';
+  };
+
+  navigateToGateway = port => {
+    const { dispatch, appDetail } = this.props;
+    const service = (appDetail && appDetail.service) || {};
+    const team = globalUtil.getCurrTeamName();
+    const region = globalUtil.getCurrRegionName();
+    const appId = globalUtil.getAppID();
+    const isHttp = port && port.protocol === 'http';
+    const svcName =
+      (port && port.k8s_service_name) ||
+      service.k8s_component_name ||
+      service.service_alias ||
+      '';
+    const compAlias = service.service_alias || '';
+    const compDisplay = service.service_cname || svcName;
+    const query = new URLSearchParams({
+      type: 'gateway',
+      gwTab: isHttp ? 'http' : 'l4',
+      component: svcName,
+      componentName: compDisplay,
+      port: String(port.container_port || ''),
+      fromComponent: compAlias
+    }).toString();
+    dispatch(
+      routerRedux.push(`/team/${team}/region/${region}/apps/${appId}/overview?${query}`)
+    );
+  };
+
+  handleCopySuccess = () => {
+    notification.success({ message: formatMessage({ id: 'notification.success.copy' }) });
+  };
+
   render() {
-    const { ports, certificates, appDetail } = this.props;
+    const { ports = [], certificates, appDetail, protocols = [] } = this.props;
     const {
       isAddLicense, troubleshootVisible, showDeletePort, showDeleteDomain,
       showAddPort, showAddDomain, showAddKey, showEditAlias, showSubDomain,
-      showSubPort, sld_suffix, tcp_ports
+      showSubPort, sld_suffix, tcp_ports, editingProtocolPort
     } = this.state;
 
     if (!this.canView()) return <NoPermTip />;
@@ -616,66 +688,283 @@ export default class Index extends PureComponent {
     const isDockerfile = appUtil.isDockerfile(appDetail);
     const extendMethod = appDetail?.service?.extend_method;
     const isHelm = appDetail?.service?.component_type === 'helm';
+    const isKubeBlocks = extendMethod === 'kubeblocks_component';
+    const tcpDomainHost = this.getCurrentRegionTcpDomain();
+    const protocolOptions = protocols.length > 0 ? protocols : ['http', 'tcp', 'udp', 'mysql', 'grpc'];
+
+    const columns = [
+      {
+        title: formatMessage({ id: 'componentOverview.body.Port.colPort' }),
+        dataIndex: 'container_port',
+        width: 140,
+        render: (containerPort, port) => {
+          const isEditingProtocol = editingProtocolPort === containerPort;
+          return (
+            <div>
+              <div className={styles.portNumber}>:{containerPort}</div>
+              <div className={styles.protocolRow}>
+                {isEditingProtocol ? (
+                  <Select
+                    size="small"
+                    defaultOpen
+                    value={port.protocol}
+                    style={{ width: 92 }}
+                    onBlur={() => this.setState({ editingProtocolPort: null })}
+                    onChange={nextProtocol => {
+                      this.handleSubmitProtocol(nextProtocol, containerPort, () => {
+                        this.setState({ editingProtocolPort: null });
+                      });
+                    }}
+                  >
+                    {protocolOptions.map(item => (
+                      <Option key={item} value={item}>
+                        {item}
+                      </Option>
+                    ))}
+                  </Select>
+                ) : (
+                  <Fragment>
+                    <Tag color={port.protocol === 'http' ? 'blue' : 'cyan'} className={styles.protocolTag}>
+                      {port.protocol || 'tcp'}
+                    </Tag>
+                    {!isKubeBlocks && (
+                      <Tooltip title={formatMessage({ id: 'componentOverview.body.Port.changeProtocol' })}>
+                        <a
+                          onClick={() => this.setState({ editingProtocolPort: containerPort })}
+                          style={{ color: '#94a3b8', fontSize: 12 }}
+                        >
+                          <Icon type="edit" />
+                        </a>
+                      </Tooltip>
+                    )}
+                  </Fragment>
+                )}
+              </div>
+            </div>
+          );
+        }
+      },
+      {
+        title: (
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+            <span>{formatMessage({ id: 'componentOverview.body.Port.colInternal' })}</span>
+            <Tooltip title={formatMessage({ id: 'componentOverview.body.Port.innerReadyHint' })}>
+              <Icon type="question-circle" style={{ color: '#94a3b8', fontSize: 13 }} />
+            </Tooltip>
+          </span>
+        ),
+        dataIndex: 'is_inner_service',
+        width: '36%',
+        render: (_, port) => {
+          const innerEnabled = appPortUtil.isOpenInner(port);
+          const dnsAddress = port.k8s_service_name
+            ? `${port.k8s_service_name}:${port.container_port}`
+            : appPortUtil.getInnerUrl(port);
+          const alias = port.port_alias || '';
+          return (
+            <div>
+              <div className={styles.accessHeader}>
+                <Switch
+                  size="small"
+                  checked={innerEnabled}
+                  onChange={checked =>
+                    checked
+                      ? this.handleOpenInner(port.container_port)
+                      : this.onCloseInner(port.container_port)
+                  }
+                />
+                <span className={styles.accessTitle}>
+                  {formatMessage({ id: 'componentOverview.body.Port.innerSwitch' })}
+                </span>
+              </div>
+
+              {innerEnabled && dnsAddress ? (
+                <div className={styles.addressLine}>
+                  <span>{dnsAddress}</span>
+                  <CopyToClipboard text={dnsAddress} onCopy={this.handleCopySuccess}>
+                    <Tooltip title={formatMessage({ id: 'componentOverview.body.Ports.copy' })}>
+                      <Icon type="copy" className={styles.copyIcon} />
+                    </Tooltip>
+                  </CopyToClipboard>
+                  <Tooltip title={formatMessage({ id: 'componentOverview.body.Port.editDnsShort' })}>
+                    <Icon
+                      type="edit"
+                      className={styles.copyIcon}
+                      onClick={() => this.showEditAlias(port)}
+                    />
+                  </Tooltip>
+                </div>
+              ) : null}
+            </div>
+          );
+        }
+      },
+      {
+        title: (
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+            <span>{formatMessage({ id: 'componentOverview.body.Port.colExternal' })}</span>
+            <Tooltip title={formatMessage({ id: 'componentOverview.body.Port.outerClosedHint' })}>
+              <Icon type="question-circle" style={{ color: '#94a3b8', fontSize: 13 }} />
+            </Tooltip>
+          </span>
+        ),
+        dataIndex: 'is_outer_service',
+        width: '38%',
+        render: (_, port) => {
+          const outerEnabled = appPortUtil.isOpenOuter(port);
+          const domains = appPortUtil.getDomains(port);
+          const tcpDomains = appPortUtil.getTcpDomains(port);
+
+          return (
+            <div>
+              <div className={styles.accessHeader}>
+                <Switch
+                  size="small"
+                  checked={outerEnabled}
+                  onChange={checked =>
+                    checked
+                      ? this.handleOpenOuter(port.container_port)
+                      : this.onCloseOuter(port.container_port)
+                  }
+                />
+                <span className={styles.accessTitle}>
+                  {formatMessage({ id: 'componentOverview.body.Port.outerSwitch' })}
+                </span>
+              </div>
+
+              {outerEnabled ? (
+                <div>
+                  <div className={styles.domainList}>
+                    {domains.map((domain, idx) => {
+                      const scheme = domain.protocol === 'http' ? 'http' : 'https';
+                      const fullUrl = `${scheme}://${domain.domain_name}${domain.domain_path || '/'}`;
+                      const isDefault = domain.domain_type === 'goodrain-sld';
+                      return (
+                        <div key={`http-${idx}`} className={styles.domainItem}>
+                          <Tag style={{ marginRight: 0, fontSize: 11 }}>
+                            {formatMessage({
+                              id: isDefault
+                                ? 'componentOverview.body.Port.defaultDomainTag'
+                                : 'componentOverview.body.Port.customDomainTag'
+                            })}
+                          </Tag>
+                          <a href={fullUrl} target="_blank" rel="noopener noreferrer">
+                            {fullUrl}
+                          </a>
+                          <CopyToClipboard text={fullUrl} onCopy={this.handleCopySuccess}>
+                            <Icon type="copy" className={styles.copyIcon} />
+                          </CopyToClipboard>
+                        </div>
+                      );
+                    })}
+
+                    {tcpDomains.map((domain, idx) => {
+                      let endpoint = domain.end_point || '';
+                      if (endpoint.indexOf('0.0.0.0') > -1 && tcpDomainHost) {
+                        endpoint = endpoint.replace(/0\.0\.0\.0/g, tcpDomainHost);
+                      }
+                      const cleanEndpoint = endpoint.replace(/\s+/g, '');
+                      return (
+                        <div key={`tcp-${idx}`} className={styles.domainItem}>
+                          <Tag color="orange" style={{ marginRight: 0, fontSize: 11 }}>
+                            L4
+                          </Tag>
+                          <span className={styles.addressLine}>
+                            <span>{cleanEndpoint}</span>
+                            <CopyToClipboard text={cleanEndpoint} onCopy={this.handleCopySuccess}>
+                              <Icon type="copy" className={styles.copyIcon} />
+                            </CopyToClipboard>
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  <div>
+                    <a
+                      className={styles.gatewayLink}
+                      onClick={() => this.navigateToGateway(port)}
+                    >
+                      <span>
+                        {port.protocol === 'http'
+                          ? formatMessage({ id: 'componentOverview.body.Port.manageHttpGateway' })
+                          : formatMessage({ id: 'componentOverview.body.Port.manageL4Gateway' })}
+                      </span>
+                      <Icon type="arrow-right" style={{ fontSize: 11 }} />
+                    </a>
+                  </div>
+                </div>
+              ) : null}
+            </div>
+          );
+        }
+      },
+      {
+        title: formatMessage({ id: 'componentOverview.body.Ports.operation' }),
+        dataIndex: 'action',
+        width: 116,
+        render: (_, port) => (
+          <div style={{ whiteSpace: 'nowrap' }}>
+            {!isHelm ? (
+              <a onClick={() => this.handleDeletePort(port.container_port)}>
+                <FormattedMessage id="componentOverview.body.Ports.delete" />
+              </a>
+            ) : (
+              <span className={styles.mutedHint}>-</span>
+            )}
+          </div>
+        )
+      }
+    ];
 
     return (
       <Fragment>
-        <Row>
-          <Col span={15}>
-            <Alert
-              showIcon
-              message={
-                <>
-                  <FormattedMessage id="componentOverview.body.Port.message" />
-                  <a onClick={this.handleTroubleshoot} style={{ fontWeight: 'bold' }}>
-                    <FormattedMessage id="componentOverview.body.Port.troubleshoot" />
-                  </a>
-                </>
-              }
-              type="info"
-              style={{ marginBottom: 24 }}
-            />
-          </Col>
-          {!isHelm && (
-            <Col span={9} style={{ textAlign: 'right' }}>
+        <Card
+          className={styles.portCard}
+          bodyStyle={{ padding: ports.length ? '8px 16px 16px' : '24px 16px' }}
+          title={
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+              <span>{formatMessage({ id: 'componentOverview.body.tab.section.port' })}</span>
+              <Tooltip title={formatMessage({ id: 'componentOverview.body.Port.troubleshoot' })}>
+                <a onClick={this.handleTroubleshoot} style={{ color: '#8c8c8c', fontSize: 13 }}>
+                  <Icon type="question-circle" />
+                </a>
+              </Tooltip>
+            </span>
+          }
+          extra={
+            !isHelm && (
               <Button data-testid="rbd-port-add-btn" onClick={this.showAddPort}>
                 <Icon type="plus" />
                 <FormattedMessage id="componentOverview.body.Port.add" />
               </Button>
-            </Col>
-          )}
-        </Row>
-        {!ports.length ? (
-          <Card bodyStyle={{padding:12}}>
-            <p style={{ marginTop: 100, marginBottom: 100, fontSize: 20, textAlign: 'center' }}>
-              <FormattedMessage id="componentOverview.body.Port.msg" />
-              <a onClick={this.showAddPort} href="javascript:;">
-                <FormattedMessage id="componentOverview.body.Port.addMsg" />
-              </a>
-            </p>
-          </Card>
-        ) : (
-          <Card bodyStyle={{padding:12}}>
-            <ScrollerX sm={700}>
-              {ports.map(port => (
-                <Port
-                  key={port.container_port}
-                  port={port}
-                  onDelete={this.handleDeletePort}
-                  onEditAlias={this.showEditAlias}
-                  onSubmitProtocol={this.handleSubmitProtocol}
-                  onOpenInner={this.handleOpenInner}
-                  onCloseInner={this.onCloseInner}
-                  onOpenOuter={this.handleOpenOuter}
-                  onCloseOuter={this.onCloseOuter}
-                  onAddDomain={this.onAddDomain}
-                  onDeleteDomain={this.handleDeleteDomain}
-                  onSubDomain={this.showSubDomain}
-                  onSubPort={this.showSubPort}
-                />
-              ))}
+            )
+          }
+        >
+          {!ports.length ? (
+            <Empty
+              image={Empty.PRESENTED_IMAGE_SIMPLE}
+              style={{ margin: '20px 0' }}
+              description={
+                <span>
+                  <FormattedMessage id="componentOverview.body.Port.msg" />
+                  <a onClick={this.showAddPort} href="javascript:;">
+                    <FormattedMessage id="componentOverview.body.Port.addMsg" />
+                  </a>
+                </span>
+              }
+            />
+          ) : (
+            <ScrollerX sm={760}>
+              <Table
+                rowKey="container_port"
+                columns={columns}
+                dataSource={ports}
+                pagination={false}
+              />
             </ScrollerX>
-          </Card>
-        )}
+          )}
+        </Card>
         {showDeletePort && (
           <ConfirmModal
             title={<FormattedMessage id="confirmModal.deldete.port.title" />}

@@ -1,8 +1,7 @@
-import { Form, Input, Modal, Select, Button, Spin, notification, Tooltip, Icon } from 'antd';
+import { Form, Input, Modal, Select, Button, Spin, Tooltip, Icon, Radio, Alert } from 'antd';
 import { connect } from 'dva';
 import React, { PureComponent } from 'react';
 import { formatMessage } from '@/utils/intl';
-import globalUtil from '../../utils/global';
 import cookie from '../../utils/cookie';
 import handleAPIError from '../../utils/error';
 import {
@@ -29,11 +28,16 @@ const FormItem = Form.Item;
 class ConfirmModal extends PureComponent {
   constructor(arg) {
     super(arg);
+    const initialScope =
+      (arg.data && arg.data.scope) ||
+      arg.defaultScope ||
+      (arg.scopeMode === 'global' ? 'global' : 'team');
     this.state = {
       language: cookie.get('language') === 'zh-CN',
       checking: true,
       checkLoading: false,
-      hubType: normalizeImageRegistryType(arg.data && arg.data.hub_type)
+      hubType: normalizeImageRegistryType(arg.data && arg.data.hub_type),
+      scope: initialScope
     };
   }
   componentDidUpdate(prevProps) {
@@ -83,7 +87,8 @@ class ConfirmModal extends PureComponent {
   );
 
   handleSubmit = () => {
-    const { form, onOk } = this.props;
+    const { form, onOk, scopeMode } = this.props;
+    const { scope } = this.state;
     form.validateFields((err, values) => {
       if (!err && onOk) {
         // 删除域名末尾的斜杠
@@ -91,6 +96,7 @@ class ConfirmModal extends PureComponent {
           values.domain = values.domain.slice(0, -1);
         }
         values.hub_type = normalizeImageRegistryType(values.hub_type);
+        values.scope = scopeMode === 'global' ? 'global' : (values.scope || scope || 'team');
         onOk(values);
       }
     });
@@ -106,10 +112,27 @@ class ConfirmModal extends PureComponent {
     });
   };
 
+  getModalTitle = () => {
+    const { data, scopeMode, title } = this.props;
+    if (title) {
+      return title;
+    }
+    if (data) {
+      return data.scope === 'global' ? '编辑全局镜像仓库' : '编辑团队镜像仓库';
+    }
+    if (scopeMode === 'global') {
+      return '添加全局镜像仓库';
+    }
+    if (scopeMode === 'team') {
+      return '添加团队镜像仓库';
+    }
+    return formatMessage({ id: 'confirmModal.add.common.image.title' });
+  };
+
   render() {
-    const { onCancel, data, form, loading } = this.props;
+    const { onCancel, data, form, loading, scopeMode = 'team', teamAlias } = this.props;
     const { getFieldDecorator } = form;
-    const { language, checkLoading } = this.state;
+    const { language, checkLoading, scope } = this.state;
 
     const formItemLayout = {
       labelCol: { span: 24 },
@@ -124,13 +147,15 @@ class ConfirmModal extends PureComponent {
       this.state.hubType || (data && data.hub_type) || form.getFieldValue('hub_type')
     );
     const isCloudRegistry = isCloudImageRegistryType(hubType);
+    const effectiveScope = data ? (data.scope || 'team') : scope;
+    const scopeHint =
+      effectiveScope === 'global'
+        ? '全局镜像仓库由平台统一维护，所有团队在创建组件时均可直接使用，也可设为默认构建与发布仓库。'
+        : `归属当前团队${teamAlias ? `（${teamAlias}）` : ''}，仅本团队成员可见与共享，可在「团队设置 → 镜像仓库」中统一管理。`;
+
     return (
       <Modal
-        title={
-          data
-            ? formatMessage({ id: 'confirmModal.edit.common.image.title' })
-            : formatMessage({ id: 'confirmModal.add.common.image.title' })
-        }
+        title={this.getModalTitle()}
         visible
         onCancel={onCancel}
         bodyStyle={{
@@ -150,6 +175,29 @@ class ConfirmModal extends PureComponent {
 
         <Form onSubmit={this.handleSubmit} layout="vertical" hideRequiredMark>
           <Spin spinning={checkLoading} tip={formatMessage({ id: 'status.checking' })}>
+            {!data && scopeMode === 'selectable' ? (
+              <FormItem {...is_language} label="保存位置">
+                {getFieldDecorator('scope', {
+                  initialValue: scope
+                })(
+                  <Radio.Group
+                    onChange={e => this.setState({ scope: e.target.value })}
+                    buttonStyle="solid"
+                  >
+                    <Radio.Button value="team">当前团队（推荐）</Radio.Button>
+                    <Radio.Button value="global">平台全局共享</Radio.Button>
+                  </Radio.Group>
+                )}
+              </FormItem>
+            ) : null}
+
+            <Alert
+              type="info"
+              showIcon
+              style={{ marginBottom: 16, borderRadius: 8 }}
+              message={scopeHint}
+            />
+
             <FormItem
               {...is_language}
               label={this.renderLabel('versionUpdata_6_1.hub_type', 'confirmModal.common.image.tip.hub_type')}
@@ -182,7 +230,7 @@ class ConfirmModal extends PureComponent {
                   rules: getSecretIdRules(this.props.imageList),
                   getValueFromEvent: event => event.target.value.replace(/(^\s*)|(\s*$)/g, '')
                 })(
-                  <Input placeholder={formatMessage({ id: 'placeholder.warehouse_name' })} disabled={!!data} />
+                  <Input placeholder="例如：company-harbor、team-acr" disabled={!!data} />
                 )}
               </FormItem>
             )}
@@ -200,6 +248,23 @@ class ConfirmModal extends PureComponent {
                 )}
               </FormItem>
             )}
+            <FormItem
+              {...is_language}
+              label={
+                <span>
+                  默认命名空间 / 项目（可选）
+                  <Tooltip title="作为构建推送或浏览镜像时的默认命名空间（如 library、rainbond）">
+                    <Icon type="question-circle" style={{ marginLeft: 6, color: '#8c8c8c' }} />
+                  </Tooltip>
+                </span>
+              }
+            >
+              {getFieldDecorator('namespace', {
+                initialValue: (data && data.namespace) || ''
+              })(
+                <Input placeholder="例如：library 或 rainbond（留空则按需选择）" />
+              )}
+            </FormItem>
             {isCloudRegistry && (
               <FormItem
                 {...is_language}

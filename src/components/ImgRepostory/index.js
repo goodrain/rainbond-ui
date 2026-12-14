@@ -6,6 +6,13 @@ import { SearchOutlined } from '@ant-design/icons';
 import ImageNameForm from '../../pages/Create/image-name';
 import { formatMessage } from '@/utils/intl';
 import globalUtil from '@/utils/global';
+import {
+  listAvailableRegistries as listMockAvailableRegistries,
+  listMockImages,
+  listMockNamespaces,
+  listMockTags,
+  resolveMockImageRef
+} from '@/utils/imageRegistryMock';
 import styles from './index.less';
 
 @connect(({ loading, user }) => ({
@@ -55,16 +62,8 @@ export default class ImgRepository extends Component {
   }
 
   fetchImageHubList = () => {
-    const { dispatch } = this.props;
-    dispatch({
-      type: 'global/fetchPlatformImageHub',
-      callback: data => {
-        if (data && data.list) {
-          this.setState({
-            imgRepostoryList: data.list
-          });
-        }
-      }
+    this.setState({
+      imgRepostoryList: listMockAvailableRegistries(globalUtil.getCurrTeamName())
     });
   }
 
@@ -83,103 +82,49 @@ export default class ImgRepository extends Component {
     }
   }
 
-  // 获取命名空间列表
+  // 获取命名空间列表（Mock）
   fetchNamespaces = (secretId) => {
-    this.setState({ loading: true });
-    const { dispatch } = this.props;
-    dispatch({
-      type: 'user/getImageList',
-      payload: {
-        secret_id: secretId
-      },
-      callback: res => {
-        if (res && res.list) {
-          this.setState({
-            namespaces: res.list,
-            currentNamespace: res.list[0],
-          }, () => {
-            if (this.state.currentNamespace) {
-              this.fetchImages(secretId, this.state.currentNamespace);
-            }
-          });
-        }
-        this.setState({ loading: false });
-      },
-      handleError: err => {
-        console.error('获取命名空间失败:', err);
-        this.setState({ loading: false });
+    const namespaces = listMockNamespaces(secretId, globalUtil.getCurrTeamName());
+    const currentNamespace = namespaces[0] || '';
+    this.setState({
+      namespaces,
+      currentNamespace,
+      loading: false
+    }, () => {
+      if (currentNamespace) {
+        this.fetchImages(secretId, currentNamespace);
       }
     });
   }
 
-  // 获取镜像列表
+  // 获取镜像列表（Mock）
   fetchImages = (secretId, namespace) => {
     const { imagePagination, imageSearchKey } = this.state;
-    this.setState({ tableLoading: true });
-    const { dispatch } = this.props;
-    dispatch({
-      type: 'user/getImageList',
-      payload: {
-        secret_id: secretId,
-        namespace: namespace,
-        page: imagePagination.current,
-        page_size: imagePagination.pageSize,
-        search_key: imageSearchKey,
+    const allImages = listMockImages(secretId, namespace, imageSearchKey, globalUtil.getCurrTeamName());
+    const start = (imagePagination.current - 1) * imagePagination.pageSize;
+    const paged = allImages.slice(start, start + imagePagination.pageSize);
+    this.setState({
+      imageList: paged,
+      imagePagination: {
+        ...imagePagination,
+        total: allImages.length,
       },
-      callback: res => {
-        if (res) {
-          this.setState({
-            imageList: res.list || [],
-            imagePagination: {
-              ...imagePagination,
-              total: res.total || 0,
-            },
-          });
-        }
-        this.setState({ tableLoading: false });
-      },
-      handleError: err => {
-        console.error('获取镜像列表失败:', err);
-        this.setState({ tableLoading: false });
-      }
+      tableLoading: false
     });
   }
 
-  // 获取镜像的 tag 列表
+  // 获取镜像的 tag 列表（Mock）
   fetchImageTags = (imageName) => {
-    this.setState({ loading: true });
     const { secretId, currentNamespace, tagPagination, tagSearchKey } = this.state;
-    const { dispatch } = this.props;
-
-    dispatch({
-      type: 'user/getImageList',
-      payload: {
-        secret_id: secretId,
-        namespace: currentNamespace,
-        name: imageName,
-        page: tagPagination.current,
-        page_size: tagPagination.pageSize,
-        search_key: tagSearchKey,
-      },
-      callback: res => {
-
-        if (res && res.list) {
-          this.setState({
-            loading: false,
-            tagList: res.list,
-            tagPagination: {
-              ...tagPagination,
-              total: res.total || res.list.length,
-            }
-          });
-        } else {
-          console.error('Tag列表返回数据格式错误:', res);
-          this.setState({ loading: false });
-        }
-      },
-      handleError: err => {
-        console.error('获取镜像标签列表失败:', err);
-        this.setState({ loading: false });
+    const allTags = listMockTags(secretId, currentNamespace, imageName, tagSearchKey);
+    const start = (tagPagination.current - 1) * tagPagination.pageSize;
+    const paged = allTags.slice(start, start + tagPagination.pageSize);
+    this.setState({
+      loading: false,
+      tagList: paged,
+      tagPagination: {
+        ...tagPagination,
+        total: allTags.length,
       }
     });
   }
@@ -278,30 +223,20 @@ export default class ImgRepository extends Component {
   }
 
 
-  // 添加安装处理方法
+  // 添加安装处理方法（Mock）
   handleInstall = (record) => {
     const { currentNamespace, selectedImage, secretId } = this.state;
-    const { dispatch } = this.props;
-    dispatch({
-      type: 'user/getImageList',
-      payload: {
-        secret_id: this.state.secretId,
-        namespace: currentNamespace,
-        name: selectedImage.name,
-        tag: record.name,
-      },
-      callback: res => {
-        if (res && res.status_code === 200) {
-          this.setState({
-            imageUrl: res?.bean?.image,
-            tag: record.name,
-            showInstall: true,
-          })
-        }
-      },
-      handleError: err => {
-        console.error('获取镜像标签列表失败:', err);
-      }
+    const imageUrl = resolveMockImageRef(
+      secretId,
+      currentNamespace,
+      selectedImage && selectedImage.name,
+      record && record.name,
+      globalUtil.getCurrTeamName()
+    );
+    this.setState({
+      imageUrl,
+      tag: record.name,
+      showInstall: true,
     });
   }
 

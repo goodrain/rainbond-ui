@@ -4,6 +4,7 @@ import { Button, Form, Input, Select, Radio, Upload, Icon, notification, Tooltip
 import { connect } from 'dva';
 import React, { Fragment, PureComponent } from 'react';
 import TeamRegistryFields from '../TeamRegistryFields';
+import { listAvailableRegistries as listMockAvailableRegistries } from '../../utils/imageRegistryMock';
 import { formatMessage } from '@/utils/intl';
 import AddGroup from '../../components/AddOrEditGroup';
 import globalUtil from '../../utils/global';
@@ -125,19 +126,8 @@ export default class Index extends PureComponent {
     }
   }
   handleGetWarehouse = () => {
-    const { dispatch } = this.props;
-    dispatch({
-      type: 'global/fetchPlatformImageHub',
-      callback: data => {
-        if (data) {
-          this.setState({
-            warehouseList: data.list
-          });
-        }
-      },
-      handleError: err => {
-        handleAPIError(err);
-      }
+    this.setState({
+      warehouseList: listMockAvailableRegistries(globalUtil.getCurrTeamName())
     });
   }
   onAddGroup = () => {

@@ -49,14 +49,15 @@ import { canShowExpansionTab } from '../../../pages/Component/expansionHelpers';
 import styles from './components.less';
 import Log from '../../../pages/Component/log';
 import Members from '../../../pages/Component/members';
-import Mnt from '../../../pages/Component/mnt';
-import Monitor from '../../../pages/Component/monitor';
 import Overview from '../../../pages/Component/overview';
-import advancedSettings from '../../../pages/Component/advancedSettings';
+import Parameter from '../../../pages/Component/parameter';
+import DependencyPage from '../../../pages/Component/DependencyPage';
+import PortPage from '../../../pages/Component/PortPage';
 import port from '../../../pages/Component/port';
-import relation from '../../../pages/Component/relation'
+import ComponentSettingsPage from '../../../pages/Component/ComponentSettingsPage';
 import ComponentPlugin from '../../../pages/Component/componentPlugin'
 import ThirdPartyServices from '../../../pages/Component/ThirdPartyServices';
+import { normalizeComponentTabTarget } from '../../../pages/Component/componentTabHelpers';
 import PluginUtile from '../../../utils/pulginUtils'
 import { ResumeContext } from "../../../pages/Component/funContext";
 import { FormattedMessage } from 'umi';
@@ -324,6 +325,7 @@ class Main extends PureComponent {
       routerSwitch: true,
       componentPermissions: this.props?.permissions || {},
       activeTab: '',
+      activeSection: '',
       isShowKubeBlocksComponent: false,
       deploySubmitting: false,
       prevComponentID: globalUtil.getSlidePanelComponentID() || '', // 用于追踪 componentID 变化
@@ -390,24 +392,42 @@ class Main extends PureComponent {
       }
 
       // 检测 tab 参数变化，更新 activeTab
-      if (currentTab && currentTab !== this.state.activeTab) {
-        const normalizedTab = this.normalizeActiveTab(
+      if (currentTab) {
+        const currentSubTab = globalUtil.getSlidePanelSubTab();
+        const normalizedTarget = this.normalizeActiveTabTarget(
           currentTab,
+          currentSubTab,
           this.props.appDetail,
           this.state.isShowThirdParty
         );
 
-        if (normalizedTab !== currentTab) {
+        if (normalizedTarget.tab !== currentTab) {
           const { dispatch } = this.props;
+          const query = [
+            'type=components',
+            `componentID=${encodeURIComponent(currentComponentID)}`,
+            `tab=${encodeURIComponent(normalizedTarget.tab)}`
+          ];
+          if (normalizedTarget.section) {
+            query.push(`subTab=${encodeURIComponent(normalizedTarget.section)}`);
+          }
           dispatch(
             routerRedux.replace(
-              `${this.fetchPrefixUrl()}apps/${globalUtil.getAppID()}/overview?type=components&componentID=${currentComponentID}&tab=${normalizedTab}`
+              `${this.fetchPrefixUrl()}apps/${globalUtil.getAppID()}/overview?${query.join('&')}`
             )
           );
           return;
         }
 
-        this.setState({ activeTab: normalizedTab });
+        if (
+          normalizedTarget.tab !== this.state.activeTab ||
+          normalizedTarget.section !== this.state.activeSection
+        ) {
+          this.setState({
+            activeTab: normalizedTarget.tab,
+            activeSection: normalizedTarget.section
+          });
+        }
       }
     }
     if (identityChanged) this.loadDetail();
@@ -591,49 +611,23 @@ class Main extends PureComponent {
     }, times);
   };
 
-  normalizeActiveTab = (tab, appDetail, isShowThirdParty = false) => {
-    const method = appDetail?.service?.extend_method;
-    const defaultTab = isShowThirdParty
-      ? 'thirdPartyServices'
-      : method === 'kubeblocks_component'
-        ? 'databaseOverview'
-        : 'overview';
-
-    if (!tab) {
-      return defaultTab;
-    }
-
-    if (method === 'vm' && tab === 'monitor') {
-      return 'overview';
-    }
-
-    if (method === 'kubeblocks_component' && tab === 'overview') {
-      return 'databaseOverview';
-    }
-
-    return tab;
+  normalizeActiveTabTarget = (tab, subTab = '', appDetail, isShowThirdParty = false) => {
+    return normalizeComponentTabTarget(tab, subTab, appDetail, isShowThirdParty);
   };
 
   handleTabChange = key => {    
     const { dispatch } = this.props;
     const { app_alias } = this.fetchParameter();
     const refresh = globalUtil.getRefresh();
-    const currentSubTab = globalUtil.getSlidePanelSubTab();
-    const nextSubTab =
-      key === 'advancedSettings'
-        ? (currentSubTab || (this.state.isShowKubeBlocksComponent ? 'port' : 'mnt'))
-        : '';
     this.setState({
-      activeTab: key
+      activeTab: key,
+      activeSection: ''
     }, () => {
       const query = [
         'type=components',
         `componentID=${encodeURIComponent(app_alias)}`,
         `tab=${encodeURIComponent(key)}`
       ];
-      if (nextSubTab) {
-        query.push(`subTab=${encodeURIComponent(nextSubTab)}`);
-      }
       if (refresh) {
         query.push(`refresh=${encodeURIComponent(refresh)}`);
       }
@@ -758,12 +752,16 @@ class Main extends PureComponent {
         this.fetchAppDetail(appDetail);
         this.fetchPortsForCurrentComponent(app_alias);
         const haveTabKey = globalUtil.getSlidePanelTab();
+        const haveSubTabKey = globalUtil.getSlidePanelSubTab();
         const isShowThirdParty = appDetail.is_third ? appDetail.is_third : false;
-        const initialTab = this.normalizeActiveTab(
+        const initialTarget = this.normalizeActiveTabTarget(
           haveTabKey,
+          haveSubTabKey,
           appDetail,
           isShowThirdParty
         );
+        const initialTab = initialTarget.tab;
+        const initialSection = initialTarget.section;
         if (val) {
           this.loadBuildState(appDetail, val);
         } else {
@@ -778,13 +776,22 @@ class Main extends PureComponent {
           }, () => {
             this.setState({
               routerSwitch: false,
-              activeTab: initialTab
+              activeTab: initialTab,
+              activeSection: initialSection
             });
 
             if (haveTabKey && haveTabKey !== initialTab) {
+              const query = [
+                'type=components',
+                `componentID=${encodeURIComponent(app_alias)}`,
+                `tab=${encodeURIComponent(initialTab)}`
+              ];
+              if (initialSection) {
+                query.push(`subTab=${encodeURIComponent(initialSection)}`);
+              }
               dispatch(
                 routerRedux.replace(
-                  `${prefixUrl}apps/${globalUtil.getAppID()}/overview?type=components&componentID=${app_alias}&tab=${initialTab}`
+                  `${prefixUrl}apps/${globalUtil.getAppID()}/overview?${query.join('&')}`
                 )
               );
             }
@@ -1810,7 +1817,7 @@ class Main extends PureComponent {
     ];
 
     // 定义扩展tabs配置 
-    const getExtendTabs = (method) => [
+    const getExtendTabs = () => [
       {
         key: 'expansion',
         tab: formatMessage({ id: 'componentOverview.body.tab.bar.expansion' }),
@@ -1834,28 +1841,35 @@ class Main extends PureComponent {
           appDetail?.service?.extend_method === 'kubeblocks_component'
       },
       {
-        key: 'monitor',
-        tab: formatMessage({ id: 'componentOverview.body.tab.bar.monitor' }),
-        auth: ['isServiceMonitor'],
-        condition: (appDetail) =>
-          appDetail?.service?.extend_method !== 'vm'
-      },
-      {
         key: 'environmentConfiguration',
-        tab: formatMessage({ id: 'componentOverview.body.tab.bar.environmentConfiguration' }),
-        auth: ['isEnv'],
+        tab: formatMessage({ id: 'componentOverview.body.tab.bar.configuration' }),
+        auth: ['isEnv', 'isStorage'],
         condition: (appDetail) =>
           appDetail?.service?.extend_method !== 'kubeblocks_component'
       },
       {
+        key: 'port',
+        tab: formatMessage({ id: 'componentOverview.body.tab.bar.port' }),
+        auth: ['isPort']
+      },
+      {
         key: 'relation',
-        tab: formatMessage({ id: 'componentOverview.body.tab.bar.relation' }),
+        tab: formatMessage({ id: 'componentOverview.body.tab.bar.rely' }),
         auth: ['isRely']
       },
       {
-        key: 'advancedSettings',
-        tab: formatMessage({ id: 'versionUpdata_6_2.advancedSettings' }),
-        auth: ['isStorage','isPort','isPlugin','isSource','isOtherSetting']
+        key: 'setting',
+        tab: formatMessage({ id: 'componentOverview.body.tab.bar.settings' }),
+        auth: ['isSource', 'isOtherSetting'],
+        condition: (appDetail) =>
+          appDetail?.service?.extend_method !== 'kubeblocks_component'
+      },
+      {
+        key: 'parameter',
+        tab: formatMessage({ id: 'componentOverview.body.tab.bar.parameter' }),
+        auth: ['isOtherSetting'],
+        condition: (appDetail) =>
+          appDetail?.service?.extend_method === 'kubeblocks_component'
       }
     ];
 
@@ -1951,13 +1965,13 @@ class Main extends PureComponent {
       connectionInformation: ConnectionInformation,
       members: Members,
       overview: isShowThirdParty ? ThirdPartyServices : Overview,
-      monitor: Monitor,
       log: Log,
-      port: port,
-      relation: relation,
       expansion: Expansion,
       environmentConfiguration: EnvironmentConfiguration,
-      advancedSettings: advancedSettings,
+      port: isShowThirdParty ? port : PortPage,
+      relation: DependencyPage,
+      setting: ComponentSettingsPage,
+      parameter: Parameter,
 
       // KubeBlocks Component
       databaseOverview: DatabaseOverview,
@@ -2190,6 +2204,7 @@ class Main extends PureComponent {
                   groupDetail={groupDetail}
                   componentPermissions={permissions}
                   status={status}
+                  initialSection={this.state.activeSection}
                   ref={this.saveRef}
                   {...data}
                   {...this.props}

@@ -612,6 +612,7 @@ const teamManage = {
   'teamManage.tabs.image.table.password':'Password',
   'teamManage.tabs.image.table.hubType':'Repository Type',
   'teamManage.tabs.image.scope.enterprise':'Global',
+  'teamManage.tabs.image.scope.team':'Team',
   'teamManage.tabs.image.scope.user':'Personal',
   'teamManage.tabs.image.table.scope':'Scope',
   'teamManage.tabs.image.table.operate':'Operation',

@@ -23,6 +23,7 @@ import { formatMessage } from '@/utils/intl';
 import AddGroup from '../../components/AddOrEditGroup';
 import globalUtil from '../../utils/global';
 import handleAPIError from '../../utils/error';
+import { listMockGitRefs } from '../../utils/gitRepoMock';
 import { pinyin } from 'pinyin-pro';
 import styles from './Index.less';
 import {
@@ -96,32 +97,13 @@ class Index extends React.Component {
     this.setState({ addGroup: true });
   };
 
-  handleCodeWarehouseType = props => {
-    const { dispatch, type, thirdInfo } = props;
+  handleCodeWarehouseType = () => {
     const { tabType } = this.state;
-    dispatch({
-      type: 'global/codeWarehouseType',
-      payload: {
-        type: tabType,
-        full_name: thirdInfo ? thirdInfo.project_full_name : '',
-        oauth_service_id: type
-      },
-      callback: res => {
-        if (res && res.status_code === 200) {
-          this.setState({
-            tags: res.bean ? res.bean[tabType] : [],
-            tagsLoading: false,
-            Loading: false
-          });
-        }
-      },
-      handleError: err => {
-        handleAPIError(err);
-        this.setState({
-          tagsLoading: false,
-          Loading: false
-        });
-      }
+    const refs = listMockGitRefs(tabType);
+    this.setState({
+      tags: refs,
+      tagsLoading: false,
+      Loading: false
     });
   };
 

@@ -15,7 +15,13 @@ import roleUtil from '../../utils/newRole';
 import CodeCustom from './code-custom';
 import CodeDemo from './code-demo';
 import Jwar from './jwar';
-import OauthForm from '../../components/OauthForm';
+import AddOrEditGitRepo from '../../components/AddOrEditGitRepo';
+import { getImageRegistryScopeLabel } from '../../utils/imageRegistry';
+import {
+  addGitRepo as addMockGitRepo,
+  listAvailableGitRepos as listMockAvailableGitRepos,
+  subscribeGitRepoMock
+} from '../../utils/gitRepoMock';
 import pageheaderSvg from '@/utils/pageHeaderSvg';
 
 @connect(
@@ -37,6 +43,7 @@ export default class Main extends PureComponent {
     super(props)
     this.state = {
       serversList: null,
+      gitRepos: listMockAvailableGitRepos(globalUtil.getCurrTeamName()),
       archInfo: [],
       teamAppCreatePermission: roleUtil.queryPermissionsInfo(this.props.currentTeamPermissionsInfo && this.props.currentTeamPermissionsInfo.team, 'team_app_create'),
       oauthTable: [],
@@ -49,10 +56,19 @@ export default class Main extends PureComponent {
 
   }
   componentDidMount() {
-    const enterprise_id = this.props.currentEnterprise && this.props.currentEnterprise.enterprise_id
-    this.fetchEnterpriseInfo(enterprise_id)
+    this.unsubscribeGit = subscribeGitRepoMock(this.reloadGitRepos);
     this.handleArchCpuInfo()
   }
+  componentWillUnmount() {
+    if (this.unsubscribeGit) {
+      this.unsubscribeGit();
+    }
+  }
+  reloadGitRepos = () => {
+    this.setState({
+      gitRepos: listMockAvailableGitRepos(globalUtil.getCurrTeamName())
+    });
+  };
 
   handleArchCpuInfo = () => {
     const { dispatch } = this.props;
@@ -133,23 +149,18 @@ export default class Main extends PureComponent {
   };
 
   handleCreatOauth = values => {
-    const { oauth_type, redirect_domain, ...rest } = values;
-    const homeUrls = {
-      github: 'https://github.com',
-      aliyun: 'https://oauth.aliyun.com',
-      dingtalk: 'https://oapi.dingtalk.com'
-    };
-
-    const oauthData = {
-      ...rest,
-      oauth_type: oauth_type.toLowerCase(),
-      home_url: homeUrls[oauth_type.toLowerCase()] || '',
-      redirect_uri: `${redirect_domain}/console/oauth/redirect`,
-      is_auto_login: false,
-      is_console: true
-    };
-
-    this.handleOauthRequest(oauthData);
+    try {
+      addMockGitRepo({
+        ...values,
+        scope: 'team',
+        team_name: globalUtil.getCurrTeamName()
+      });
+      notification.success({ message: '已对接至当前团队 Git 仓库（Mock）' });
+      this.reloadGitRepos();
+      this.setState({ visible: false });
+    } catch (err) {
+      notification.warning({ message: (err && err.message) || '对接 Git 仓库失败' });
+    }
   };
 
   handleOauthRequest = (data, isClone = false) => {
@@ -227,19 +238,11 @@ export default class Main extends PureComponent {
     if (rainbondUtil.officialDemoEnable(rainbondInfo)) {
       tabList.push({ key: 'demo', tab: formatMessage({ id: 'teamAdd.create.code.demo' }) });
     }
-    const servers = oauthUtil.getEnableGitOauthServer(serversList);
+    const servers = this.state.gitRepos || [];
     if (servers && servers.length > 0) {
       servers.map(item => {
-        const { name, service_id, oauth_type } = item;
-        const typeMap = {
-          github: 'Github',
-          gitlab: 'Gitlab',
-          gitee: 'Gitee'
-        };
-        const setName = typeMap[oauth_type] || '';
-        const tabName = setName
-          ? `${setName} ${name && `(${name})`}`
-          : `${name}项目`;
+        const { name, service_id, oauth_type, scope } = item;
+        const tabName = `${getImageRegistryScopeLabel(scope)} · ${name}`;
 
         map[service_id] = CodeGitRepostory;
         tabList.push({
@@ -308,10 +311,9 @@ export default class Main extends PureComponent {
           </>
         )}
         {this.state.visible && (
-          <OauthForm
-            title={formatMessage({ id: 'versionUpdata_6_1.addPrivateGit' })}
-            type="private"
-            oauthInfo={false}
+          <AddOrEditGitRepo
+            scopeMode="team"
+            teamAlias={currentTeam && currentTeam.team_alias}
             onOk={this.handleCreatOauth}
             onCancel={this.handelClone}
           />

@@ -188,6 +188,11 @@ class EnvironmentVariable extends React.Component {
   onTransfer = data => {
     this.setState({ transfer: data });
   };
+  componentDidUpdate(prevProps) {
+    if (prevProps.refreshKey !== this.props.refreshKey && this.props.refreshKey) {
+      this.fetchInnerEnvs();
+    }
+  }
   onDeleteVariabl = data => {
     this.setState({ deleteVar: data });
   };
@@ -930,7 +935,7 @@ class EnvironmentVariable extends React.Component {
                   {/* 删除 */}
                   <FormattedMessage id='componentOverview.body.tab.env.table.column.delete'/>
                 </a>
-                {(type === 'Inner' || autoQuery) && !isConfigPort && (
+                {(type === 'Inner' || autoQuery) && !isConfigPort && !this.props.hideTransfer && (
                   <Tooltip
                     title={
                       <p>
@@ -1097,10 +1102,16 @@ class EnvironmentVariable extends React.Component {
             padding: 0
           }}
           loading={loading}
-          title={<>
-            {isConfigPort ?  null : title}
-            {!isConfigPort && <span className={styles.desc}>{formatMessage({ id: 'componentOther.relationMnt.desc' })}</span>}
-          </>}
+          title={
+            isConfigPort ? null : (
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                <span>{title}</span>
+                <Tooltip title={formatMessage({ id: 'componentOther.relationMnt.desc' })}>
+                  <Icon type="question-circle" style={{ color: '#94a3b8', fontSize: 13 }} />
+                </Tooltip>
+              </span>
+            )
+          }
           extra={type === 'Outer' && (
             <div>
               {batchEditButton}
@@ -1121,7 +1132,8 @@ class EnvironmentVariable extends React.Component {
                 placeholder={formatMessage({id:'componentOverview.body.tab.env.table.column.placeholder'})}
                 onSearch={this.handleSearch}
               />
-              <div>
+              <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                {this.props.extraActions}
                 {batchEditButton}
                 {addButton}
               </div>

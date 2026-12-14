@@ -1,21 +1,165 @@
-.portTable {
-	
-}
 .portCard {
-	:global {
-		.ant-card-actions {
-		   text-align:right;
-
-		}
-	    .ant-card-actions li {display:inline-block;width:auto!important;float: none;margin-left: 6px;margin-right:6px;}
-	}
-	.removePort {margin-left: 5px;vertical-align:middle;color:#000}
+  border-radius: 10px;
+  border: 1px solid #e5e7eb;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
 }
-.ulStyle{
-    list-style: none;
-    :global{
-        li {
-            margin-bottom: 5px !important;
-        }
+
+.portNumber {
+  font-family: SFMono-Regular, Consolas, 'Liberation Mono', Menlo, monospace;
+  font-size: 16px;
+  font-weight: 600;
+  color: #0f172a;
+  line-height: 22px;
+}
+
+.protocolRow {
+  margin-top: 6px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.protocolTag {
+  font-family: SFMono-Regular, Consolas, 'Liberation Mono', Menlo, monospace;
+  text-transform: uppercase;
+  font-size: 11px;
+  margin-right: 0;
+}
+
+.accessHeader {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.accessTitle {
+  font-size: 13px;
+  font-weight: 500;
+  color: #334155;
+}
+
+.addressLine {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  font-family: SFMono-Regular, Consolas, 'Liberation Mono', Menlo, monospace;
+  font-size: 12.5px;
+  color: #0f172a;
+  word-break: break-all;
+}
+
+.copyIcon {
+  color: #64748b;
+  cursor: pointer;
+  font-size: 12px;
+  flex-shrink: 0;
+  &:hover {
+    color: #1890ff;
+  }
+}
+
+.envVarsRow {
+  margin-top: 8px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 12px;
+  color: #64748b;
+}
+
+.envChip {
+  font-family: SFMono-Regular, Consolas, 'Liberation Mono', Menlo, monospace;
+  font-size: 11.5px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: #f1f5f9;
+  color: #334155;
+  border: 1px solid #e2e8f0;
+  cursor: pointer;
+  &:hover {
+    border-color: #93c5fd;
+    color: #1677ff;
+  }
+}
+
+.mutedHint {
+  font-size: 12px;
+  color: #94a3b8;
+  line-height: 18px;
+}
+
+.domainList {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.domainItem {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 12.5px;
+  word-break: break-all;
+}
+
+.gatewayLink {
+  margin-top: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: #1677ff;
+}
+
+.previewBox {
+  margin-top: 8px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+}
+
+.previewTitle {
+  font-size: 12px;
+  font-weight: 600;
+  color: #475569;
+  margin-bottom: 8px;
+}
+
+.previewRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-family: SFMono-Regular, Consolas, 'Liberation Mono', Menlo, monospace;
+  font-size: 12px;
+  line-height: 22px;
+  color: #0f172a;
+}
+
+.previewKey {
+  color: #0369a1;
+}
+
+.previewVal {
+  color: #334155;
+}
+
+.ulStyle {
+  list-style: none;
+  padding-left: 0;
+  :global {
+    li {
+      margin-bottom: 6px !important;
     }
+  }
 }

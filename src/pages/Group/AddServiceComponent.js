@@ -25,7 +25,9 @@ import Yaml from '../Create/upload-yaml'
 import Market from '../Create/market';
 import MarketDrawer from '../Create/market-drawer'
 import ImgRepostory from '../../components/ImgRepostory';
-import { getImageRegistryTypeLabel } from '../../utils/imageRegistry';
+import { getImageRegistryTypeLabel, getImageRegistryScopeLabel } from '../../utils/imageRegistry';
+import { listAvailableRegistries as listMockAvailableRegistries } from '../../utils/imageRegistryMock';
+import { listAvailableGitRepos as listMockAvailableGitRepos } from '../../utils/gitRepoMock';
 import styles from './Index.less';
 
 @connect(({ user, application, global, enterprise }) => ({
@@ -112,21 +114,12 @@ export default class AddServiceComponent extends PureComponent {
   }
 
   getGitServerName = item => {
-    const { oauth_type: type, name = '' } = item;
-    const typeMap = {
-      github: 'Github',
-      gitlab: 'Gitlab',
-      gitee: 'Gitee'
-    };
-    const setName = typeMap[type] || '';
-    const tabName = setName
-      ? `${setName} ${name && `(${name})`}`
-      : `${name} ${formatMessage({ id: 'appOverview.list.btn.addComponent.project' })}`;
-    return tabName;
+    const { name = '', scope } = item;
+    return `${getImageRegistryScopeLabel(scope)} · ${name}`;
   };
 
   getImageWarehouse = (item) => {
-    const tabName = `${getImageRegistryTypeLabel(item.hub_type)} (${item.secret_id})`
+    const tabName = `${getImageRegistryScopeLabel(item.scope)} · ${getImageRegistryTypeLabel(item.hub_type)} (${item.secret_id})`
     return tabName;
   }
 
@@ -150,19 +143,11 @@ export default class AddServiceComponent extends PureComponent {
     });
   };
 
-  // 获取个人私有镜像仓库
+  // 获取全局与当前团队镜像仓库（Mock）
   getImageHub = () => {
-    const { dispatch } = this.props
-    dispatch({
-      type: 'global/fetchPlatformImageHub',
-      callback: data => {
-        if (data) {
-          this.setState({
-            imageList: data.list
-          });
-        }
-      }
-    })
+    this.setState({
+      imageList: listMockAvailableRegistries(globalUtil.getCurrTeamName())
+    });
   }
 
   toAddService = () => {
@@ -324,7 +309,7 @@ export default class AddServiceComponent extends PureComponent {
     const yaml_svg = globalUtil.fetchSvg('yaml_svg');
     const helm_svg = globalUtil.fetchSvg('helm_svg');
     const codeDemo_svg = globalUtil.fetchSvg('codeDemo');
-    const servers = oauthUtil.getEnableGitOauthServer(serversList);
+    const servers = listMockAvailableGitRepos(globalUtil.getCurrTeamName());
     const BasisParameter = {
       handleType: 'Service',
       ButtonGroupState,

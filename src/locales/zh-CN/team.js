@@ -620,6 +620,7 @@ const teamManage = {
   'teamManage.tabs.image.table.password':'密码',
   'teamManage.tabs.image.table.hubType':'仓库类型',
   'teamManage.tabs.image.scope.enterprise':'全局',
+  'teamManage.tabs.image.scope.team':'团队',
   'teamManage.tabs.image.scope.user':'个人',
   'teamManage.tabs.image.table.scope':'级别',
   'teamManage.tabs.image.table.operate':'操作',

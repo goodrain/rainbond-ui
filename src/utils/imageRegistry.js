@@ -42,3 +42,10 @@ export function getImageRegistryDomainPlaceholder(type) {
   };
   return placeholders[normalizedType] || formatMessage({ id: 'placeholder.git_url_domain' });
 }
+
+export function getImageRegistryScopeLabel(scope) {
+  if (scope === 'global' || scope === 'enterprise') {
+    return formatMessage({ id: 'teamManage.tabs.image.scope.enterprise', defaultMessage: '全局' });
+  }
+  return formatMessage({ id: 'teamManage.tabs.image.scope.team', defaultMessage: '团队' });
+}

@@ -1,10 +1,10 @@
 /* eslint-disable camelcase */
 import {
   Button,
-  Drawer,
   Form,
   Input,
   message,
+  Modal,
   notification,
   Radio,
   Tooltip,
@@ -252,19 +252,21 @@ export default class AddVolumes extends PureComponent {
     };
     const layoutConfig = language ? formItemLayout : enFormItemLayout;
     return (
-      <Drawer
+      <Modal
         title={this.props.editor ? <FormattedMessage id='componentOverview.body.AddVolumes.edit' /> : <FormattedMessage id='componentOverview.body.AddVolumes.add' />}
-        placement="right"
-        width={500}
-        closable={false}
-        onClose={this.handleCancel}
+        width={560}
+        centered
+        onCancel={this.handleCancel}
         visible
         maskClosable={false}
-        style={{
-          height: '100%',
-          overflow: 'auto',
-          paddingBottom: 53
-        }}
+        footer={[
+          <Button key="cancel" onClick={this.handleCancel}>
+            <FormattedMessage id='componentOverview.body.AddVolumes.cancel' />
+          </Button>,
+          <Button key="submit" data-testid="rbd-volume-submit-btn" onClick={this.handleSubmit} type="primary">
+            <FormattedMessage id='componentOverview.body.AddVolumes.confirm' />
+          </Button>
+        ]}
       >
         <Form onSubmit={this.handleSubmit}>
           <FormItem {...layoutConfig} label={<FormattedMessage id='componentOverview.body.AddVolumes.name' />}>
@@ -382,32 +384,7 @@ export default class AddVolumes extends PureComponent {
             <PriceCard type="Alert" />
           }
         </Form>
-        <div
-          style={{
-            position: 'absolute',
-            bottom: 0,
-            width: '100%',
-            borderTop: '1px solid #e8e8e8',
-            padding: '10px 16px',
-            textAlign: 'right',
-            left: 0,
-            background: '#fff',
-            borderRadius: '0 0 4px 4px'
-          }}
-        >
-          <Button
-            style={{
-              marginRight: 8
-            }}
-            onClick={this.handleCancel}
-          >
-            <FormattedMessage id='componentOverview.body.AddVolumes.cancel' />
-          </Button>
-          <Button data-testid="rbd-volume-submit-btn" onClick={this.handleSubmit} type="primary">
-            <FormattedMessage id='componentOverview.body.AddVolumes.confirm' />
-          </Button>
-        </div>
-      </Drawer>
+      </Modal>
     );
   }
 }

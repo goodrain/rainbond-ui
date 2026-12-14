@@ -52,16 +52,15 @@ import { canShowExpansionTab } from './expansionHelpers';
 import styles from './Index.less';
 import Log from './log';
 import Members from './members';
-import Mnt from './mnt';
-import Monitor from './monitor';
 import Overview from './overview';
-import Plugin from './plugin';
+import Parameter from './parameter';
+import DependencyPage from './DependencyPage';
+import PortPage from './PortPage';
 import Port from './port';
-import Relation from './relation';
-import Resource from './resource';
-import Setting from './setting';
+import ComponentSettingsPage from './ComponentSettingsPage';
 import ComponentPlugin from './componentPlugin'
 import ThirdPartyServices from './ThirdPartyServices';
+import { normalizeComponentTabTarget } from './componentTabHelpers';
 import PluginUtile from '../../utils/pulginUtils'
 import { ResumeContext } from "./funContext";
 import { FormattedMessage } from 'umi';
@@ -1554,67 +1553,42 @@ class Main extends PureComponent {
         tab: formatMessage({ id: 'componentOverview.body.tab.bar.expansion' })
       });
     }
-    if (isServiceMonitor && method != 'vm') {
-      tabs.push({
-        key: 'monitor',
-        // tab: '监控',
-        tab: formatMessage({ id: 'componentOverview.body.tab.bar.monitor' })
-      });
-    }
 
-    if (isEnv) {
+    if ((isEnv || isStorage) && method !== 'kubeblocks_component') {
       tabs.push({
         key: 'environmentConfiguration',
-        // tab: '环境配置',
-        tab: formatMessage({ id: 'componentOverview.body.tab.bar.environmentConfiguration' })
-      });
-    }
-
-    if (isRely) {
-      tabs.push({
-        key: 'relation',
-        // tab: '依赖',
-        tab: formatMessage({ id: 'componentOverview.body.tab.bar.relation' })
-      });
-    }
-
-    if (isStorage) {
-      tabs.push({
-        key: 'mnt',
-        // tab: '存储',
-        tab: formatMessage({ id: 'componentOverview.body.tab.bar.mnt' })
+        // tab: '配置与存储',
+        tab: formatMessage({ id: 'componentOverview.body.tab.bar.configuration' })
       });
     }
 
     if (isPort) {
       tabs.push({
         key: 'port',
-        // tab: '端口',
         tab: formatMessage({ id: 'componentOverview.body.tab.bar.port' })
       });
     }
 
-    if (isPlugin && method != 'vm') {
+    if (isRely) {
       tabs.push({
-        key: 'plugin',
-        // tab: '插件',
-        tab: formatMessage({ id: 'componentOverview.body.tab.bar.plugin' })
+        key: 'relation',
+        tab: formatMessage({ id: 'componentOverview.body.tab.bar.rely' })
       });
     }
 
-    if (isSource && method != 'vm') {
-      tabs.push({
-        key: 'resource',
-        // tab: '构建源',
-        tab: formatMessage({ id: 'componentOverview.body.tab.bar.resource' })
-      });
-    }
-
-    if (isOtherSetting) {
+    if ((isSource || isOtherSetting) && method !== 'kubeblocks_component') {
       tabs.push({
         key: 'setting',
-        // tab: '其他设置',
-        tab: formatMessage({ id: 'componentOverview.body.tab.bar.setting' })
+        // tab: '设置',
+        tab: formatMessage({ id: 'componentOverview.body.tab.bar.settings' })
+      });
+    }
+
+    if (isOtherSetting && method === 'kubeblocks_component') {
+      tabs.push({
+        key: 'parameter',
+        // tab: '参数配置',
+        tab: formatMessage({ id: 'componentOverview.body.tab.bar.parameter' })
       });
     }
     if (CompluginList && CompluginList.length > 0) {
@@ -1681,16 +1655,13 @@ class Main extends PureComponent {
       connectionInformation: ConnectionInformation,
       members: Members,
       overview: isShowThirdParty ? ThirdPartyServices : Overview,
-      monitor: Monitor,
       log: Log,
       expansion: method === 'kubeblocks_component' ? DatabaseExpansion : Expansion,
       environmentConfiguration: EnvironmentConfiguration,
-      relation: Relation,
-      mnt: Mnt,
-      port: Port,
-      plugin: Plugin,
-      resource: Resource,
-      setting: Setting,
+      port: isShowThirdParty ? Port : PortPage,
+      relation: DependencyPage,
+      setting: ComponentSettingsPage,
+      parameter: Parameter,
     };
     if (CompluginList && CompluginList.length > 0) {
       CompluginList.forEach(item => {
@@ -1698,6 +1669,14 @@ class Main extends PureComponent {
       })
     }
     let { type } = this.props.match.params;
+    const normalizedRouteTarget = normalizeComponentTabTarget(
+      type,
+      '',
+      appDetail,
+      isShowThirdParty
+    );
+    type = normalizedRouteTarget.tab;
+    const initialSection = normalizedRouteTarget.section;
     const visibleTabList = tabsShow ? tabList : overviewTabs;
     const defaultTabKey = visibleTabList[0] && visibleTabList[0].key
       ? visibleTabList[0].key
@@ -1907,6 +1886,7 @@ class Main extends PureComponent {
               // appPermissions={appPermissions}
               componentPermissions={componentPermissions}
               status={status}
+              initialSection={initialSection}
               ref={this.saveRef}
               {...this.props.match.params}
               {...this.props}

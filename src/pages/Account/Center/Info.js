@@ -26,18 +26,6 @@ class Info extends Component {
         defaultMessage="Personal"
       />
     );
-    menuMap.img = (
-      <FormattedMessage
-        id="app.settings.menuMap.img"
-        defaultMessage="Private Image Repository"
-      />
-    );
-    menuMap.binding = (
-      <FormattedMessage
-        id="app.settings.menuMap.binding"
-        defaultMessage="Account Binding"
-      />
-    );
     const key = location.pathname.replace(`${match.path}/`, '');
     this.state = {
       mode: 'inline',

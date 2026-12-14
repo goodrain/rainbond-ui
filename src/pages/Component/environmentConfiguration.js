@@ -1,49 +1,57 @@
-import React, { PureComponent } from "react";
-import { connect } from "dva";
-import { routerRedux } from "dva/router";
-import { CopyToClipboard } from "react-copy-to-clipboard";
-import {
-  Row,
-  Col,
-  Card,
-  Form,
-  Button,
-  Select,
-  notification,
-  Spin,
-  Divider,
-  Input
-} from "antd";
-import CustomEnvironmentVariables from "./customEnvironmentVariables";
-
-const { Option } = Select;
-const { Search } = Input;
+import { connect } from 'dva';
+import React, { Fragment, PureComponent } from 'react';
+import NoPermTip from '../../components/NoPermTip';
+import CustomEnvironmentVariables from './customEnvironmentVariables';
+import Mnt from './mnt';
+import UnifiedEnvVariables from './UnifiedEnvVariables';
+import UnifiedVolumeMounts from './UnifiedVolumeMounts';
 
 @connect(
-  ({ user, appControl }) => ({
-    currUser: user.currentUser,
-    baseInfo: appControl.baseInfo,
-    extendInfo: appControl.extendInfo,
-    instances: appControl.pods
+  ({ appControl }) => ({
+    appDetail: appControl.appDetail
   }),
   null,
   null,
   { pure: false, withRef: true }
 )
-@Form.create()
-export default class Index extends PureComponent {
-  constructor(arg) {
-    super(arg);
-    this.state = {
-    };
-  }
- 
-
+export default class EnvironmentConfiguration extends PureComponent {
   render() {
-    return(  <div>
-        <CustomEnvironmentVariables {...this.props}/>
-     
-      </div>
-    )
+    const {
+      componentPermissions: { isEnv, isStorage } = {},
+      appDetail,
+      method,
+      appAlias
+    } = this.props;
+
+    if (!isEnv && !isStorage) {
+      return <NoPermTip />;
+    }
+
+    const currentMethod =
+      method || (appDetail && appDetail.service && appDetail.service.extend_method);
+
+    if (currentMethod === 'vm') {
+      return (
+        <div>
+          {isEnv && (
+            <div style={{ marginBottom: isStorage ? 20 : 0 }}>
+              <CustomEnvironmentVariables {...this.props} />
+            </div>
+          )}
+          {isStorage && <Mnt {...this.props} />}
+        </div>
+      );
+    }
+
+    return (
+      <Fragment>
+        {isEnv && <UnifiedEnvVariables appAlias={appAlias} />}
+        <UnifiedVolumeMounts
+          {...this.props}
+          canEnv={Boolean(isEnv)}
+          canStorage={Boolean(isStorage)}
+        />
+      </Fragment>
+    );
   }
 }

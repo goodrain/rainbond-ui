@@ -20,8 +20,8 @@ import ImageNameForm from '../ImageNameForm';
 import ImageComposeForm from '../ImageComposeForm';
 import ImageVirtualMachineForm from '../ImageVirtualMachineForm';
 import AddOrEditImageRegistry from '../AddOrEditImageRegistry';
+import AddOrEditGitRepo from '../AddOrEditGitRepo';
 import AgentEntryIcon from '../AgentEntryIcon';
-import OauthForm from '../OauthForm';
 import CodeCustomForm from '../CodeCustomForm';
 import CodeJwarForm from '../CodeJwarForm';
 import CodeYamlForm from '../CodeYamlForm';
@@ -33,7 +33,17 @@ import ThirdList from '../ThirdList';
 import oauthUtil from '../../utils/oauth';
 import handleAPIError from '../../utils/error';
 import handleApplicationCreationError from '../../utils/applicationCreationError';
-import { getImageRegistryTypeLabel } from '../../utils/imageRegistry';
+import { getImageRegistryTypeLabel, getImageRegistryScopeLabel } from '../../utils/imageRegistry';
+import {
+  addRegistry as addMockImageRegistry,
+  listAvailableRegistries as listMockAvailableRegistries,
+  subscribeImageRegistryMock
+} from '../../utils/imageRegistryMock';
+import {
+  addGitRepo as addMockGitRepo,
+  listAvailableGitRepos as listMockAvailableGitRepos,
+  subscribeGitRepoMock
+} from '../../utils/gitRepoMock';
 import { newMarketInstallKey, runMarketInstallPreflight } from '../../utils/marketInstallPreflight';
 import { isRainbondInfoAgentEnabled } from '../../utils/agentVisibility';
 import styles from './index.less';
@@ -814,12 +824,12 @@ const CreateComponentModal = ({ visible, onCancel, studio, Canvas, dispatch, cur
       isDivider: true,
       dividerText: formatMessage({ id: 'componentOverview.body.CreateComponentModal.or_select_connected_repo' })
     },
-    // 仓库列表分隔符和列表项
+    // 仓库列表分隔符和列表项（全局 + 当前团队）
     ...(imageHubList.length > 0 ? [
       ...imageHubList.map(hub => ({
         icon: 'block',
         iconSrc: BoxesIcon,
-        title: `${hub.scope === 'enterprise' ? formatMessage({ id: 'teamManage.tabs.image.scope.enterprise' }) : formatMessage({ id: 'teamManage.tabs.image.scope.user' })} · ${getImageRegistryTypeLabel(hub.hub_type)} (${hub.secret_id})`,
+        title: `${getImageRegistryScopeLabel(hub.scope)} · ${getImageRegistryTypeLabel(hub.hub_type)} (${hub.secret_id})`,
         key: `image-hub-${hub.secret_id}`,
         showImgRepostory: true,
         secretId: hub.secret_id,
@@ -828,8 +838,12 @@ const CreateComponentModal = ({ visible, onCancel, studio, Canvas, dispatch, cur
     ] : [])
   ];
 
-  // 使用 oauthUtil 过滤出可用的 Git 仓库
-  const codeRepositoryList = enterpriseInfo ? oauthUtil.getEnableGitOauthServer(enterpriseInfo) : [];
+  const [gitRepoList, setGitRepoList] = useState(() =>
+    listMockAvailableGitRepos(globalUtil.getCurrTeamName())
+  );
+
+  // 已对接的 Git 仓库列表（当前团队 + 全局，Mock）
+  const codeRepositoryList = gitRepoList;
 
   // 根据仓库类型返回对应的图标组件
   const getRepoIcon = (oauthType) => {
@@ -873,7 +887,7 @@ const CreateComponentModal = ({ visible, onCancel, studio, Canvas, dispatch, cur
       ...codeRepositoryList.map(repo => ({
         icon: 'code',
         iconSrc: getRepoIcon(repo.oauth_type),
-        title: `${repo.name}`,
+        title: `${getImageRegistryScopeLabel(repo.scope)} · ${repo.name}`,
         key: `code-repo-${repo.service_id}`,
         showThirdList: true,
         oauthService: repo,
@@ -1097,22 +1111,23 @@ const CreateComponentModal = ({ visible, onCancel, studio, Canvas, dispatch, cur
   };
 
   const fetchImageHubs = () => {
-    setLoadingImageHubs(true);
-    dispatch({
-      type: 'global/fetchPlatformImageHub',
-      callback: data => {
-        if (data) {
-          setImageHubList(data.list || []);
-        }
-        setLoadingImageHubs(false);
-      },
-      handleError: err => {
-        setImageHubList([]);
-        setLoadingImageHubs(false);
-        handleAPIError(err);
-      }
-    });
+    const teamName = globalUtil.getCurrTeamName();
+    setImageHubList(listMockAvailableRegistries(teamName));
+    setLoadingImageHubs(false);
   };
+
+  useEffect(() => {
+    const unsubscribeRegistry = subscribeImageRegistryMock(() => {
+      setImageHubList(listMockAvailableRegistries(globalUtil.getCurrTeamName()));
+    });
+    const unsubscribeGit = subscribeGitRepoMock(() => {
+      setGitRepoList(listMockAvailableGitRepos(globalUtil.getCurrTeamName()));
+    });
+    return () => {
+      unsubscribeRegistry();
+      unsubscribeGit();
+    };
+  }, []);
 
   const fetchClusters = () => {
     if (currentUser?.enterprise_id) {
@@ -2120,41 +2135,24 @@ const CreateComponentModal = ({ visible, onCancel, studio, Canvas, dispatch, cur
 
   const handleAddImageRegistry = (values) => {
     setImageHubLoading(true);
-    dispatch({
-      type: 'global/addPlatformImageHub',
-      payload: {
-        secret_id: values.secret_id,
-        domain: values.domain,
-        username: values.username,
-        password: values.password,
-        hub_type: values.hub_type
-      },
-      callback: res => {
-        if (res && res.response_data && res.response_data.code == 200) {
-          // 添加成功后重新获取镜像仓库列表
-          fetchImageHubs();
-        }
-        setImageHubLoading(false);
-        handleCloseAddImageRegistry();
-      },
-      handleError: err => {
-        setImageHubLoading(false);
-        handleAPIError(err);
-      }
-    });
+    try {
+      addMockImageRegistry({
+        ...values,
+        scope: 'team',
+        team_name: globalUtil.getCurrTeamName()
+      });
+      fetchImageHubs();
+      message.success('已添加至当前团队镜像仓库（Mock）');
+      setImageHubLoading(false);
+      handleCloseAddImageRegistry();
+    } catch (err) {
+      setImageHubLoading(false);
+      message.warning((err && err.message) || '添加镜像仓库失败');
+    }
   };
 
   const handleOpenAddOauth = () => {
-    dispatch({
-      type: 'global/getOauthInfo',
-      payload: { enterprise_id: currentUser.enterprise_id, system: false },
-      callback: res => {
-        if (res?.status_code === 200 && Array.isArray(res.list)) {
-          setOauthTable(res.list);
-          setShowAddOauth(true);
-        }
-      }
-    });
+    setShowAddOauth(true);
   };
 
   const handleCloseAddOauth = () => {
@@ -2162,45 +2160,18 @@ const CreateComponentModal = ({ visible, onCancel, studio, Canvas, dispatch, cur
   };
 
   const handleCreatOauth = (values) => {
-    const { oauth_type, redirect_domain, ...rest } = values;
-    const homeUrls = {
-      github: 'https://github.com',
-      aliyun: 'https://oauth.aliyun.com',
-      dingtalk: 'https://oapi.dingtalk.com'
-    };
-
-    const oauthData = {
-      ...rest,
-      oauth_type: oauth_type.toLowerCase(),
-      home_url: homeUrls[oauth_type.toLowerCase()] || '',
-      redirect_uri: `${redirect_domain}/console/oauth/redirect`,
-      is_auto_login: false,
-      is_console: true,
-      eid: currentUser?.enterprise_id,
-      service_id: null,
-      enable: true,
-      system: false
-    };
-
-    const updatedTable = [...oauthTable, oauthData];
-
-    dispatch({
-      type: 'global/creatOauth',
-      payload: {
-        enterprise_id: currentUser?.enterprise_id,
-        arr: updatedTable
-      },
-      callback: data => {
-        if (data && data.status_code === 200) {
-          handleCloseAddOauth();
-          // 刷新企业信息以获取最新的OAuth仓库列表
-          fetchEnterpriseInfo();
-        }
-      },
-      handleError: err => {
-        handleAPIError(err);
-      }
-    });
+    try {
+      addMockGitRepo({
+        ...values,
+        scope: 'team',
+        team_name: globalUtil.getCurrTeamName()
+      });
+      setGitRepoList(listMockAvailableGitRepos(globalUtil.getCurrTeamName()));
+      message.success('已对接至当前团队 Git 仓库（Mock）');
+      handleCloseAddOauth();
+    } catch (err) {
+      message.warning((err && err.message) || '对接 Git 仓库失败');
+    }
   };
 
   // 导入插件
@@ -3215,16 +3186,16 @@ const CreateComponentModal = ({ visible, onCancel, studio, Canvas, dispatch, cur
           loading={imageHubLoading}
           imageList={imageHubList}
           clusters={clusters}
+          scopeMode="team"
+          defaultScope="team"
           onOk={handleAddImageRegistry}
           onCancel={handleCloseAddImageRegistry}
         />
       )}
 
       {showAddOauth && (
-        <OauthForm
-          title="添加私有Git仓库"
-          type="private"
-          oauthInfo={false}
+        <AddOrEditGitRepo
+          scopeMode="team"
           onOk={handleCreatOauth}
           onCancel={handleCloseAddOauth}
         />

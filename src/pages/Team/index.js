@@ -9,6 +9,8 @@ import TeamImg from '../../../public/images/default_Avatar.png';
 import ConfirmModal from '../../components/ConfirmModal';
 import TeamEventList from '../../components/Team/TeamEventList';
 import TeamMemberList from '../../components/Team/TeamMemberList';
+import ImageRegistryPanel from '../../components/ImageRegistryPanel';
+import GitRepoPanel from '../../components/GitRepoPanel';
 import PageHeaderLayout from '../../layouts/PageHeaderLayout';
 import MenuContext from '../../layouts/MenuContext';
 import EnterprisePluginsPage from '../../components/EnterprisePluginsPage';
@@ -197,6 +199,12 @@ export default class Index extends PureComponent {
     }
     if (requestedScope === 'member' && permissions.memberPermissions.isAccess) {
       return 'member';
+    }
+    if (requestedScope === 'registry') {
+      return 'registry';
+    }
+    if (requestedScope === 'git') {
+      return 'git';
     }
     if (
       requestedScope === 'role' &&
@@ -534,6 +542,14 @@ export default class Index extends PureComponent {
         tab: formatMessage({ id: 'teamManage.tabs.member' })
       });
     }
+    tabList.push({
+      key: 'registry',
+      tab: '镜像仓库'
+    });
+    tabList.push({
+      key: 'git',
+      tab: 'Git 仓库'
+    });
     if (roleAccess && showEnterprisePlugin) {
       tabList.push({
         key: 'role',
@@ -570,6 +586,22 @@ export default class Index extends PureComponent {
       >
         {scope === 'member' && (
           <TeamMemberList memberPermissions={memberPermissions} rolePermissions={rolePermissions} />
+        )}
+
+        {scope === 'registry' && (
+          <ImageRegistryPanel
+            mode="team"
+            teamName={globalUtil.getCurrTeamName()}
+            teamAlias={currentTeam && currentTeam.team_alias}
+          />
+        )}
+
+        {scope === 'git' && (
+          <GitRepoPanel
+            mode="team"
+            teamName={globalUtil.getCurrTeamName()}
+            teamAlias={currentTeam && currentTeam.team_alias}
+          />
         )}
 
         {scope === 'role' && (

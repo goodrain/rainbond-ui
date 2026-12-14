@@ -5,8 +5,8 @@ import { Icon, Modal, notification, Spin, Switch } from 'antd';
 import { connect } from 'dva';
 import React, { Fragment, PureComponent } from 'react';
 import ConfirmModal from '../../components/ConfirmModal';
-import ImageHubForm from '../../components/ImageHubForm';
-import ImageWarehouse from './imageWarehouse';
+import ImageRegistryPanel from '../../components/ImageRegistryPanel';
+import GitRepoPanel from '../../components/GitRepoPanel';
 import SmsConfigForm from '../../components/SmsConfigForm';
 import ScrollerX from '../../components/ScrollerX';
 import rainbondUtil from '../../utils/rainbond';
@@ -14,7 +14,6 @@ import styles from './index.less';
 import { FormattedMessage } from 'umi';
 import { formatMessage } from '@/utils/intl';
 import EnterprisePluginsPage from '../../components/EnterprisePluginsPage';
-import OauthTable from './oauthTable';
 
 @connect(({ loading, global }) => ({
   rainbondInfo: global.rainbondInfo,
@@ -52,7 +51,6 @@ class Infrastructure extends PureComponent {
     dispatch({
       type: 'global/getIsRegist'
     });
-    this.fetchGlobalImageHub();
     this.fetchPlatformSettings();
     this.syncLegacyPluginModalFromLocation();
   }
@@ -452,7 +450,7 @@ class Infrastructure extends PureComponent {
             <div className={styles.settingGroupHeading}>
               <h3 className={styles.settingGroupTitle}>用户与认证</h3>
               <p className={styles.settingGroupDesc}>
-                管理平台账号注册策略与第三方 OAuth 身份集成。
+                管理平台账号注册策略。
               </p>
             </div>
           </div>
@@ -463,27 +461,10 @@ class Infrastructure extends PureComponent {
               checked: this.props.isRegist,
               onChange: this.onRegistChange
             })}
-            {renderSettingRow({
-              title: <FormattedMessage id="enterpriseSetting.basicsSetting.serve.title" />,
-              desc: <FormattedMessage id="enterpriseSetting.basicsSetting.serve.content" />,
-              checked: israinbondTird,
-              onChange: this.handlChooseeOpen,
-              action: israinbondTird ? (
-                <button
-                  type="button"
-                  className={styles.settingConfigBtn}
-                  onClick={() => {
-                    this.setState({ openOauthTable: true });
-                  }}
-                >
-                  <FormattedMessage id="enterpriseSetting.basicsSetting.checkTheConfiguration" />
-                </button>
-              ) : null
-            })}
           </div>
         </section>
 
-        {/* 分组二：镜像仓库 */}
+        {/* 分组二：镜像仓库（全局统一管理：内置/默认构建发布仓 + 全局容器镜像仓库） */}
         <section className={styles.settingGroupCard}>
           <div className={styles.settingGroupHeader}>
             <span className={styles.settingGroupIcon}>
@@ -492,47 +473,30 @@ class Infrastructure extends PureComponent {
             <div className={styles.settingGroupHeading}>
               <h3 className={styles.settingGroupTitle}>镜像仓库</h3>
               <p className={styles.settingGroupDesc}>
-                配置组件库应用模版存储与全局容器镜像仓库连接。
+                统一管理平台默认构建/发布仓库与全局共享容器镜像仓库；各团队专属仓库可在对应「团队设置」中维护。
               </p>
             </div>
           </div>
           <div className={styles.settingGroupBody}>
-            {renderSettingRow({
-              title: <FormattedMessage id="enterpriseSetting.basicsSetting.mirroring.title" />,
-              desc: <FormattedMessage id="enterpriseSetting.basicsSetting.mirroring.content" />,
-              checked: isEnableAppstoreImageHub,
-              onChange: () => {
-                isEnableAppstoreImageHub
-                  ? this.handelOpenCloseImageHub()
-                  : this.handelOpenImageHub();
-              },
-              action: isEnableAppstoreImageHub ? (
-                <button
-                  type="button"
-                  className={styles.settingConfigBtn}
-                  onClick={this.handelOpenImageHub}
-                >
-                  <FormattedMessage id="enterpriseSetting.basicsSetting.checkTheConfiguration" />
-                </button>
-              ) : null
-            })}
-            {renderSettingRow({
-              title: <FormattedMessage id="enterpriseSetting.basicsSetting.globalImageRegistry.title" />,
-              desc: <FormattedMessage id="enterpriseSetting.basicsSetting.globalImageRegistry.content" />,
-              checked: isEnableGlobalImageHub,
-              loading: resourceViewUpdating || globalImageHubLoading,
-              onChange: this.handelIsOpenGlobalImageHub,
-              action:
-                isEnableGlobalImageHub || hasGlobalImageHubConfig ? (
-                  <button
-                    type="button"
-                    className={styles.settingConfigBtn}
-                    onClick={this.handelOpenGlobalImageHub}
-                  >
-                    <FormattedMessage id="enterpriseSetting.basicsSetting.checkTheConfiguration" />
-                  </button>
-                ) : null
-            })}
+            <ImageRegistryPanel mode="global" embedded />
+          </div>
+        </section>
+
+        {/* 分组三：Git 代码仓库（全局对接，无需 OAuth 登录） */}
+        <section className={styles.settingGroupCard}>
+          <div className={styles.settingGroupHeader}>
+            <span className={styles.settingGroupIcon}>
+              <Icon type="branches" />
+            </span>
+            <div className={styles.settingGroupHeading}>
+              <h3 className={styles.settingGroupTitle}>Git 代码仓库</h3>
+              <p className={styles.settingGroupDesc}>
+                对接全局共享的 GitHub、GitLab、Gitee 或 Gitea 代码仓库，用于源码拉取与部署；各团队专属仓库可在「团队设置」中维护。
+              </p>
+            </div>
+          </div>
+          <div className={styles.settingGroupBody}>
+            <GitRepoPanel mode="global" embedded />
           </div>
         </section>
 
@@ -645,70 +609,6 @@ class Infrastructure extends PureComponent {
             loading={smsConfigLoading}
             onOk={values => {
               this.handelIsOpenSmsConfig(true, values);
-            }}
-          />
-        )}
-        {openImageHub && (
-          <ImageHubForm
-            eid={eid}
-            title={
-              !isEnableAppstoreImageHub
-                ? formatMessage({id:'enterpriseSetting.basicsSetting.mirroring.modal.title'})
-                : formatMessage({id:'enterpriseSetting.basicsSetting.mirroring.modal.comp_title'})
-            }
-            loading={imageHubLongin}
-            onCancel={this.handelCloseImageHub}
-            data={AppstoreImageHubValue}
-            onOk={values => {
-              this.handelIsOpenImageHub(true, values);
-            }}
-          />
-        )}
-        {openGlobalImageHub && (
-          <Modal
-            title={formatMessage({ id: 'enterpriseSetting.basicsSetting.globalImageRegistry.title' })}
-            visible
-            width={960}
-            footer={null}
-            onCancel={this.handelCloseGlobalImageHub}
-            destroyOnClose
-          >
-            <ImageWarehouse
-              mode="enterprise"
-              enterpriseId={eid}
-              onChange={this.handleGlobalImageHubChange}
-            />
-          </Modal>
-        )}
-        {(closeImageHub || showDeleteDomain) && (
-          <ConfirmModal
-            loading={closeImageHub ? imageHubLongin : oauthLongin}
-            title={formatMessage({ id: 'confirmModal.close.delete.title' })}
-            desc={
-              closeImageHub
-                ? formatMessage({ id: 'confirmModal.delete.component_ibrary_mirror.desc' })
-                : formatMessage({ id: 'confirmModal.delete.Oauth.desc' })
-            }
-            onOk={() => {
-              closeImageHub
-                ? this.handelIsOpenImageHub(false)
-                : this.handelIsOpen(false);
-            }}
-            onCancel={() => {
-              closeImageHub
-                ? this.handelCloseImageHub()
-                : this.handelClone();
-            }}
-          />
-        )}
-        {openOauthTable && (
-          <OauthTable
-            eid={eid}
-            onOk={() => {
-              this.setState({ openOauthTable: false });
-            }}
-            onCancel={() => {
-              this.setState({ openOauthTable: false });
             }}
           />
         )}

@@ -14,7 +14,7 @@ import {
   Table
 } from 'antd';
 import { connect } from 'dva';
-import { Link } from 'dva/router';
+import { Link, routerRedux } from 'dva/router';
 import React, { PureComponent } from 'react';
 import { CopyToClipboard } from 'react-copy-to-clipboard';
 import appPortUtil from '../../utils/appPort-util';
@@ -576,27 +576,51 @@ export default class Index extends PureComponent {
                     })}
                   </div>
                 )}
-                {/* {port && port.protocol == 'http' && (
-                  <Button
-                    size="small"
-                    style={{ marginTop: '5px' }}
-                    onClick={this.onAddDomain}
-                  >
-                    <FormattedMessage id='componentOverview.body.Ports.add'/>
-                  </Button>
-                )} */}
-                {/* {port && port.protocol != 'http' && (
-                  <Link
-                    to={`/team/${globalUtil.getCurrTeamName()}/region/${globalUtil.getCurrRegionName()}/gateway/control/tcp`}
-                    style={{
-                      wordBreak: 'break-all',
-                      wordWrap: 'break-word',
-                      color: '#0071e3'
-                    }}
-                  >
-                    <Button size="small"><FormattedMessage id='componentOverview.body.Ports.manage'/></Button>
-                  </Link>
-                )} */}
+                {appPortUtil.isOpenOuter(port) ? (
+                  <div style={{ marginTop: 6 }}>
+                    <a
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 4,
+                        fontSize: 12.5,
+                        fontWeight: 500,
+                        color: '#0071e3'
+                      }}
+                      onClick={() => {
+                        const { dispatch } = this.props;
+                        const team = globalUtil.getCurrTeamName();
+                        const region = globalUtil.getCurrRegionName();
+                        const appId = globalUtil.getAppID();
+                        const isHttp = port && port.protocol === 'http';
+                        const svcName =
+                          (port && port.k8s_service_name) ||
+                          (service && (service.k8s_component_name || service.service_alias)) ||
+                          '';
+                        const compAlias = (service && service.service_alias) || '';
+                        const compDisplay = (service && service.service_cname) || svcName;
+                        const query = new URLSearchParams({
+                          type: 'gateway',
+                          gwTab: isHttp ? 'http' : 'l4',
+                          component: svcName,
+                          componentName: compDisplay,
+                          port: String(port.container_port || ''),
+                          fromComponent: compAlias
+                        }).toString();
+                        dispatch(
+                          routerRedux.push(
+                            `/team/${team}/region/${region}/apps/${appId}/overview?${query}`
+                          )
+                        );
+                      }}
+                    >
+                      <span>{port && port.protocol === 'http' ? '管理域名 / HTTPS' : '管理端口映射'}</span>
+                      <Icon type="arrow-right" style={{ fontSize: 11 }} />
+                    </a>
+                  </div>
+                ) : (
+                  <span style={{ fontSize: 12, color: '#9ca3af' }}>开启对外服务后可配置</span>
+                )}
               </td>
             )} 
             <td>

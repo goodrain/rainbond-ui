@@ -27,13 +27,13 @@ export const validateNoChinese = (_, value, callback) => {
  */
 export const createSecretValidator = (imageList) => {
   return (_, value, callback) => {
-    // 只允许输入小写字母
-    const lowercaseOnly = /^[a-z]+$/g;
+    // 允许小写字母开头，包含小写字母、数字和连字符
+    const validIdentifier = /^[a-z][a-z0-9-]*$/;
 
     if (imageList && imageList.some(item => item.secret_id === value)) {
       callback(formatMessage({ id: 'placeholder.warehouse_exist' }));
-    } else if (value && !lowercaseOnly.test(value)) {
-      callback(formatMessage({ id: 'placeholder.lowercase' }));
+    } else if (value && !validIdentifier.test(value)) {
+      callback('仅支持小写字母开头，可包含小写字母、数字和连字符（-）');
     } else {
       callback();
     }
@@ -63,8 +63,8 @@ export const getSecretIdRules = (imageList) => [
     validator: createSecretValidator(imageList)
   },
   {
-    max: 16,
-    message: formatMessage({ id: 'placeholder.max16' })
+    max: 32,
+    message: '最多输入 32 个字符'
   }
 ];
 

@@ -1,63 +1,76 @@
-import React, { Component } from 'react'
-import PageHeader from '../../ComponentPageHeader'
-import globalUtil from '@/utils/global';
-import { Spin } from 'antd';
+import React, { Component } from 'react';
+import { Tabs, Icon } from 'antd';
 import { connect } from 'dva';
+import { routerRedux } from 'dva/router';
+import PageHeader from '../../ComponentPageHeader';
+import globalUtil from '@/utils/global';
 import { formatMessage } from '@/utils/intl';
-import TolerantGateway from '@/components/TolerantGateway';
-import GatewayApi from '../../GatewayApi';
+import UnifiedHttpGateway from '../../UnifiedHttpGateway';
+import GatewayRouteTcp from '../../GatewayRouteTcp';
+import GatewayRouteLoadBalancer from '../../GatewayRouteLoadBalancer';
 import GatewayCertificate from '../../../pages/NewGateway/GatewayCertificate';
-import GatewayRoute from '../../../pages/NewGateway/GatewayRoute';
-import GatewayService from '../../../pages/NewGateway/GatewayService';
 import roleUtil from '@/utils/newRole';
 import styles from './gateway.less';
 
-@connect(({ user, teamControl }) => ({
+const { TabPane } = Tabs;
+
+function parseGatewayQuery() {
+  try {
+    const hash = window.location.hash || '';
+    const qStr = hash.includes('?') ? hash.split('?')[1] : window.location.search.replace(/^\?/, '');
+    const params = new URLSearchParams(qStr);
+    return {
+      gwTab: params.get('gwTab') || '',
+      component: params.get('component') || '',
+      componentName: params.get('componentName') || '',
+      port: params.get('port') || '',
+      fromComponent: params.get('fromComponent') || ''
+    };
+  } catch (e) {
+    return { gwTab: '', component: '', componentName: '', port: '', fromComponent: '' };
+  }
+}
+
+@connect(({ user, teamControl, global }) => ({
   currUser: user.currentUser,
   currentTeamPermissionsInfo: teamControl.currentTeamPermissionsInfo,
-  pluginsList: teamControl.pluginsList
+  rainbondInfo: global.rainbondInfo
 }))
 export default class Gateway extends Component {
   constructor(props) {
     super(props);
     const resolvedPermissions = this.resolvePermissions(props);
+    const query = parseGatewayQuery();
     this.state = {
-      tabKey: this.getInitialTabKey(resolvedPermissions),
-      tabKeys: 'default',
-      gatewayShow: this.hasGatewayPlugin(props.pluginsList),
-      gatewayLoading: Array.isArray(props.pluginsList) && props.pluginsList.length > 0,
-      batchGateway: false,
-      batchGatewayLoading: false,
-      open: false
+      tabKey: query.gwTab || this.getInitialTabKey(resolvedPermissions),
+      l4SubTab: 'tcp',
+      queryContext: query
     };
   }
-  componentDidMount() {
-    this.handleBatchGateWay();
-    if (!this.state.gatewayLoading) {
-      this.fetchGatewayPlugin();
-    }
-  }
+
   componentDidUpdate(prevProps) {
-    if (prevProps.pluginsList !== this.props.pluginsList && Array.isArray(this.props.pluginsList)) {
-      const hasPlugin = this.hasGatewayPlugin(this.props.pluginsList);
-      if (hasPlugin !== this.state.gatewayShow || !this.state.gatewayLoading) {
-        this.setState({
-          gatewayShow: hasPlugin,
-          gatewayLoading: true
-        });
-      }
+    const nextQuery = parseGatewayQuery();
+    const prev = this.state.queryContext;
+    if (
+      nextQuery.gwTab !== prev.gwTab ||
+      nextQuery.component !== prev.component ||
+      nextQuery.port !== prev.port ||
+      nextQuery.fromComponent !== prev.fromComponent
+    ) {
+      this.setState(state => ({
+        tabKey: nextQuery.gwTab || state.tabKey,
+        queryContext: nextQuery
+      }));
     }
   }
-  hasGatewayPlugin = pluginsList => {
-    if (!Array.isArray(pluginsList)) return false;
-    return pluginsList.some(item => item && item.name === 'rainbond-gateway-base');
-  };
+
   mergePermission = (teamPerm = {}, appPerm = {}) => {
     if (appPerm && appPerm.isAccess) {
       return appPerm;
     }
     return teamPerm || {};
   };
+
   resolvePermissions = (props = this.props) => {
     const teamPerms = props.permissions || {};
     const teamActions = props.currentTeamPermissionsInfo && props.currentTeamPermissionsInfo.team;
@@ -66,172 +79,167 @@ export default class Gateway extends Component {
     const appRoutePerm = teamActions
       ? roleUtil.queryPermissionsInfo(teamActions, 'app_route_manage', appScope)
       : {};
-    const appServicePerm = teamActions
-      ? roleUtil.queryPermissionsInfo(teamActions, 'app_target_services', appScope)
-      : {};
     const appCertPerm = teamActions
       ? roleUtil.queryPermissionsInfo(teamActions, 'app_certificate', appScope)
       : {};
     return {
       routePermission: this.mergePermission(teamPerms.routePermission, appRoutePerm),
-      argetServicesPermission: this.mergePermission(teamPerms.argetServicesPermission, appServicePerm),
       certificatePermission: this.mergePermission(teamPerms.certificatePermission, appCertPerm)
     };
   };
-  getInitialTabKey = (permissions) => {
-    const { routePermission, argetServicesPermission, certificatePermission } = permissions;
-    if (routePermission && routePermission.isAccess) return 'route';
-    if (argetServicesPermission && argetServicesPermission.isAccess) return 'service';
+
+  getInitialTabKey = permissions => {
+    const { routePermission, certificatePermission } = permissions;
+    if (routePermission && routePermission.isAccess) return 'http';
     if (certificatePermission && certificatePermission.isAccess) return 'certificate';
-    return 'route';
+    return 'http';
   };
-  fetchGatewayPlugin = () => {
-    const { dispatch, currUser } = this.props;
-    const enterpriseId = currUser && currUser.enterprise_id;
-    const regionName = globalUtil.getCurrRegionName();
-    if (!dispatch || !enterpriseId || !regionName) {
-      this.setState({ gatewayLoading: true });
-      return;
-    }
-    dispatch({
-      type: 'teamControl/fetchPluginUrl',
-      payload: {
-        enterprise_id: enterpriseId,
-        region_name: regionName
-      },
-      callback: res => {
-        const hasPlugin = this.hasGatewayPlugin(res && res.list);
-        this.setState({
-          gatewayShow: hasPlugin,
-          gatewayLoading: true
-        });
-      },
-      handleError: () => {
-        this.setState({
-          gatewayLoading: true
-        });
-      }
-    });
-  };
-  handleBatchGateWay = () => {
-    const { dispatch, currUser } = this.props;
-    const regionName = globalUtil.getCurrRegionName();
 
-    dispatch({
-      type: 'gateWay/getBatchGateWay',
-      payload: {
-        enterprise_id: currUser && currUser.enterprise_id,
-        region_name: regionName
-      },
-      callback: res => {
-        this.setState({
-          batchGateway: !!(res?.list?.length),
-          batchGatewayLoading: true
-        });
-      },
-      handleError: () => {
-        this.setState({
-          batchGatewayLoading: true
-        });
-      }
-    });
+  handleTabChange = key => {
+    this.setState({ tabKey: key });
   };
-  handleTabChange = (key, open = false) => {
-    const { batchGateway, gatewayShow } = this.state;
-    if (batchGateway && gatewayShow) {
-      this.setState({ tabKeys: key, open });
-    } else {
-      this.setState({ tabKey: key, open });
-    }
-  };
-  renderContent = (permissions) => {
-    const { open, batchGateway, gatewayShow, tabKeys, tabKey } = this.state;
-    const { routePermission, certificatePermission, argetServicesPermission } = permissions;
+
+  handleBackToComponent = () => {
+    const { dispatch } = this.props;
+    const { queryContext } = this.state;
+    const team = globalUtil.getCurrTeamName();
+    const region = globalUtil.getCurrRegionName();
     const appID = globalUtil.getAppID();
-    if (batchGateway && gatewayShow) {
-      if (tabKeys === 'default') {
-        return <TolerantGateway open={open} tabKey={tabKey} appID={appID} />;
-      }
-      return <GatewayApi appID={appID} />;
-    }
-    const contentMap = {
-      certificate: <GatewayCertificate open={open} permission={certificatePermission} appID={appID} />,
-      route: <GatewayRoute open={open} onTabChange={this.handleTabChange} permission={routePermission} appID={appID} />,
-      service: <GatewayService open={open} permission={argetServicesPermission} appID={appID} />
-    };
-
-    return contentMap[tabKey] || null;
+    if (!queryContext.fromComponent) return;
+    dispatch(
+      routerRedux.push(
+        `/team/${team}/region/${region}/apps/${appID}/overview?type=components&componentID=${queryContext.fromComponent}&tab=port`
+      )
+    );
   };
-  handleTabList = (permissions, isGateway) => {
-    if (isGateway) {
-      return [
-        {
-          key: 'default',
-          tab: formatMessage({ id: 'teamGateway.control.table.default' }),
-        },
-        {
-          key: 'GatewayApi',
-          tab: formatMessage({ id: 'teamGateway.control.table.GatewayApi' }),
-        }
-      ];
-    }
-    const { routePermission, argetServicesPermission, certificatePermission } = permissions;
+
+  handleClearFocus = () => {
+    const { dispatch } = this.props;
+    const team = globalUtil.getCurrTeamName();
+    const region = globalUtil.getCurrRegionName();
+    const appID = globalUtil.getAppID();
+    this.setState({
+      queryContext: { gwTab: this.state.tabKey, component: '', componentName: '', port: '', fromComponent: '' }
+    });
+    dispatch(
+      routerRedux.replace(
+        `/team/${team}/region/${region}/apps/${appID}/overview?type=gateway`
+      )
+    );
+  };
+
+  handleTabList = permissions => {
+    const { routePermission, certificatePermission } = permissions;
     const arr = [];
     if (routePermission && routePermission.isAccess) {
-      arr.push({
-        key: 'route',
-        tab: formatMessage({ id: 'teamNewGateway.NewGateway.index.management' }),
-      });
-    }
-    if (argetServicesPermission && argetServicesPermission.isAccess) {
-      arr.push({
-        key: 'service',
-        tab: formatMessage({ id: 'teamNewGateway.NewGateway.index.Services' }),
-      });
+      arr.push(
+        { key: 'http', tab: '域名访问' },
+        { key: 'l4', tab: 'TCP / UDP 端口' }
+      );
     }
     if (certificatePermission && certificatePermission.isAccess) {
-      arr.push({
-        key: 'certificate',
-        tab: formatMessage({ id: 'teamNewGateway.NewGateway.index.certificate' }),
-      });
+      arr.push({ key: 'certificate', tab: 'HTTPS 证书' });
     }
     return arr;
   };
 
+  renderContent = permissions => {
+    const { tabKey, l4SubTab, queryContext } = this.state;
+    const { currUser, rainbondInfo } = this.props;
+    const { routePermission, certificatePermission } = permissions;
+    const appID = globalUtil.getAppID();
+    const isEnterpriseAdmin = !!(currUser && currUser.is_enterprise_admin);
+    const canAccessLoadBalancer = !(rainbondInfo && rainbondInfo.is_saas) || isEnterpriseAdmin;
+
+    if (tabKey === 'http') {
+      return (
+        <UnifiedHttpGateway
+          appID={appID}
+          permission={routePermission}
+          focusComponent={queryContext.component}
+          focusComponentName={queryContext.componentName}
+          focusPort={queryContext.port ? Number(queryContext.port) : undefined}
+          onClearFocus={this.handleClearFocus}
+        />
+      );
+    }
+
+    if (tabKey === 'l4') {
+      return (
+        <Tabs
+          activeKey={canAccessLoadBalancer || l4SubTab !== 'loadbalancer' ? l4SubTab : 'tcp'}
+          onChange={key => this.setState({ l4SubTab: key })}
+        >
+          <TabPane tab="TCP / UDP (NodePort)" key="tcp">
+            <GatewayRouteTcp type="tcp" appID={appID} permission={routePermission} />
+          </TabPane>
+          {canAccessLoadBalancer && (
+            <TabPane tab="LoadBalancer" key="loadbalancer">
+              <GatewayRouteLoadBalancer type="loadbalancer" appID={appID} permission={routePermission} />
+            </TabPane>
+          )}
+        </Tabs>
+      );
+    }
+
+    if (tabKey === 'certificate') {
+      return <GatewayCertificate permission={certificatePermission} appID={appID} />;
+    }
+
+    return null;
+  };
+
   render() {
-    const { batchGatewayLoading, gatewayLoading, batchGateway, gatewayShow, tabKeys, tabKey } = this.state;
+    const { tabKey, queryContext } = this.state;
     const permissions = this.resolvePermissions();
-    const { routePermission, argetServicesPermission, certificatePermission } = permissions;
+    const { routePermission, certificatePermission } = permissions;
     if (
       !(routePermission && routePermission.isAccess) &&
-      !(argetServicesPermission && argetServicesPermission.isAccess) &&
       !(certificatePermission && certificatePermission.isAccess)
     ) {
       return roleUtil.noPermission();
     }
-    const isGateway = batchGateway && gatewayShow;
+
     return (
-      <>
-        {batchGatewayLoading && gatewayLoading ? (
-          <div className={styles.container}>
-            <PageHeader
-              {...this.props.pageHeader}
-              tabList={this.handleTabList(permissions, isGateway)}
-              onTabChange={this.handleTabChange}
-              tabActiveKey={isGateway ? tabKeys : tabKey}
-              content={formatMessage({ id: 'versionUpdata_6_2.gateway.desc' })}
-              title={formatMessage({ id: 'teamGateway.strategy.title' })}
-            />
-            <div className={styles.content}>
-              {this.renderContent(permissions)}
-            </div>
-          </div>
-        ) : (
-          <div className={styles.loadingContainer}>
-            <Spin size="large" />
+      <div className={styles.container}>
+        {queryContext.fromComponent && (
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              padding: '8px 24px',
+              background: '#f8f9fb',
+              borderBottom: '1px solid #eef0f3',
+              fontSize: 13
+            }}
+          >
+            <a
+              onClick={this.handleBackToComponent}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: '#111827', fontWeight: 500 }}
+            >
+              <Icon type="left" style={{ fontSize: 11 }} />
+              <span>返回组件「{queryContext.componentName || queryContext.fromComponent}」端口</span>
+            </a>
+            {queryContext.port && (
+              <span style={{ fontSize: 12, color: '#6b7280' }}>
+                当前定位端口：{queryContext.port}
+              </span>
+            )}
           </div>
         )}
-      </>
+        <PageHeader
+          {...this.props.pageHeader}
+          tabList={this.handleTabList(permissions)}
+          onTabChange={this.handleTabChange}
+          tabActiveKey={tabKey}
+          content="管理应用的对外访问域名、端口与 HTTPS 证书。"
+          title={formatMessage({ id: 'teamGateway.strategy.title', defaultMessage: '应用网关' })}
+        />
+        <div className={styles.content}>
+          {this.renderContent(permissions)}
+        </div>
+      </div>
     );
   }
 }

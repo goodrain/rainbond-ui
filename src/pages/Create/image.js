@@ -15,7 +15,12 @@ import globalUtil from '../../utils/global';
 import ImgRepostory from '../../components/ImgRepostory';
 import AddOrEditImageRegistry from '../../components/AddOrEditImageRegistry';
 import rainbondUtil from '../../utils/rainbond';
-import { getImageRegistryTypeLabel } from '../../utils/imageRegistry';
+import { getImageRegistryTypeLabel, getImageRegistryScopeLabel } from '../../utils/imageRegistry';
+import {
+  addRegistry as addMockImageRegistry,
+  listAvailableRegistries as listMockAvailableRegistries,
+  subscribeImageRegistryMock
+} from '../../utils/imageRegistryMock';
 
 
 import { createEnterprise, createTeam } from '../../utils/breadcrumb';
@@ -50,6 +55,14 @@ export default class Main extends PureComponent {
     this.getImageHub()
     this.loadClusters()
   }
+  componentDidMount() {
+    this.unsubscribeRegistry = subscribeImageRegistryMock(this.getImageHub);
+  }
+  componentWillUnmount() {
+    if (this.unsubscribeRegistry) {
+      this.unsubscribeRegistry();
+    }
+  }
   handleArchCpuInfo = () => {
     const { dispatch } = this.props;
     dispatch({
@@ -68,17 +81,9 @@ export default class Main extends PureComponent {
     });
   }
   getImageHub = () => {
-    const { dispatch } = this.props
-    dispatch({
-      type: 'global/fetchPlatformImageHub',
-      callback: data => {
-        if (data) {
-          this.setState({
-            imageList: data.list
-          });
-        }
-      }
-    })
+    this.setState({
+      imageList: listMockAvailableRegistries(globalUtil.getCurrTeamName())
+    });
   }
   loadClusters = () => {
     const {
@@ -122,32 +127,28 @@ export default class Main extends PureComponent {
     }
   };
   handleAddImageHub = (values) => {
-    const { dispatch } = this.props
-    dispatch({
-      type: 'global/addPlatformImageHub',
-      payload: {
-        secret_id: values.secret_id,
-        domain: values.domain,
-        access_key: values.access_key,
-        access_secret: values.access_secret,
-        username: values.username,
-        password: values.password,
-        hub_type: values.hub_type
-      },
-      callback: res => {
-        if (res && res.response_data && res.response_data.code == 200) {
-          notification.success({
-            message: formatMessage({ id: 'notification.success.add' })
-          })
-          this.getImageHub()
-        }
-        this.setState({
-          imageHubLoading: false,
-          visible: false
-
-        })
-      }
-    })
+    try {
+      addMockImageRegistry({
+        ...values,
+        scope: 'team',
+        team_name: globalUtil.getCurrTeamName()
+      });
+      notification.success({
+        message: '已添加至当前团队镜像仓库（Mock）'
+      });
+      this.getImageHub();
+      this.setState({
+        imageHubLoading: false,
+        visible: false
+      });
+    } catch (err) {
+      notification.warning({
+        message: (err && err.message) || '添加镜像仓库失败'
+      });
+      this.setState({
+        imageHubLoading: false
+      });
+    }
   }
   handelClone = () => {
     this.setState({
@@ -185,7 +186,7 @@ export default class Main extends PureComponent {
         map[item.secret_id] = ImgRepostory
         tabList.push({
           key: item.secret_id,
-          tab: `${getImageRegistryTypeLabel(item.hub_type)} (${item.secret_id})`
+          tab: `${getImageRegistryScopeLabel(item.scope)} · ${getImageRegistryTypeLabel(item.hub_type)} (${item.secret_id})`
         })
       })
     }
@@ -242,6 +243,9 @@ export default class Main extends PureComponent {
             loading={imageHubLoading}
             imageList={imageList}
             clusters={clusters}
+            scopeMode="team"
+            defaultScope="team"
+            teamAlias={currentTeam && currentTeam.team_alias}
             onOk={this.handleAddImageHub}
             onCancel={this.handelClone}
           />

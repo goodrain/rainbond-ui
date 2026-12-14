@@ -11,6 +11,7 @@ import globalUtil from '../../utils/global';
 import handleApplicationCreationError from '../../utils/applicationCreationError';
 import oauthUtil from '../../utils/oauth';
 import rainbondUtil from '../../utils/rainbond';
+import { findGitRepoById } from '../../utils/gitRepoMock';
 import roleUtil from '../../utils/newRole';
 import styles from './index.less';
 
@@ -34,6 +35,13 @@ export default class Index extends PureComponent {
   }
   setInfo = () => {
     const { rainbondInfo, enterprise, type } = this.props;
+    const mockRepo = findGitRepoById(type, globalUtil.getCurrTeamName());
+    if (mockRepo) {
+      if (!this.state.isAuth) {
+        this.setState({ isAuth: true });
+      }
+      return;
+    }
     const oauthType = this.setType();
     const gitinfo = oauthUtil.getGitOauthServer(rainbondInfo, type, enterprise);
     if (gitinfo) {

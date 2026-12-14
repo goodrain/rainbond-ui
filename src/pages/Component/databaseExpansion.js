@@ -734,7 +734,7 @@ export default class Index extends PureComponent {
                 <Link
                   to={
                     // `/team/${teamName}/region/${regionName}/components/${appAlias}/setting`
-                  `/team/${teamName}/region/${regionName}/apps/${globalUtil.getAppID()}/overview?type=components&componentID=${appAlias}&tab=advancedSettings`
+                  `/team/${teamName}/region/${regionName}/apps/${globalUtil.getAppID()}/overview?type=components&componentID=${appAlias}&tab=parameter`
                   }
                 >
                   <FormattedMessage id='componentOverview.body.Expansion.set' />

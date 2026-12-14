@@ -770,7 +770,7 @@ export default [
             routes: [
               {
                 path: '/account/center',
-                redirect: '/account/center/binding'
+                redirect: '/account/center/personal'
               },
               {
                 path: '/account/center/binding',
