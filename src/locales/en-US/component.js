@@ -1422,7 +1422,7 @@ const componentOverview = {
     'componentOverview.body.CNBVersion.forbidden': 'Version {version} is disabled or hidden by the administrator. Choose an allowed version.',
     'componentOverview.body.CNBVersion.unavailable': 'Unavailable',
     'componentOverview.body.CNBVersion.retired': 'Saved version {version} is no longer supported and this environment has no available default. Contact your administrator to check the build environment.',
-    'componentOverview.body.CNBVersion.fallback': 'Saved version {version} is no longer supported. This build will use {replacement}. You can select another supported version.',
+    'componentOverview.body.CNBVersion.fallback': 'Saved version {version} is no longer supported. {replacement} is preselected (takes effect after saving). You can choose another supported version.',
     'componentOverview.body.CNBVersion.automatic_unknown': 'The automatic default is not confirmed for this environment. Refresh or explicitly select a version.',
   'componentOverview.body.CNBVersion.no_versions': 'The current build environment has no available versions. This build configuration cannot be saved yet.',
     'componentOverview.body.CNBVersion.select_supported': 'Select a version supported by the current build environment.',

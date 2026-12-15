@@ -1435,7 +1435,7 @@ const componentOverview = {
     'componentOverview.body.CNBVersion.forbidden': '版本 {version} 已被管理员禁用或隐藏，请选择管理员允许的版本。',
     'componentOverview.body.CNBVersion.unavailable': '不可用',
     'componentOverview.body.CNBVersion.retired': '原版本 {version} 已不支持，当前构建环境没有可用的默认版本，请联系管理员检查构建环境。',
-    'componentOverview.body.CNBVersion.fallback': '原版本 {version} 已不支持，本次构建将使用 {replacement}。你可以选择其他受支持的版本。',
+    'componentOverview.body.CNBVersion.fallback': '原版本 {version} 已不支持，已预选 {replacement}（保存配置后生效）。你可以选择其他受支持的版本。',
     'componentOverview.body.CNBVersion.automatic_unknown': '当前环境尚未确认自动默认版本。请刷新，或明确选择一个版本。',
   'componentOverview.body.CNBVersion.no_versions': '当前构建环境未提供可用版本，暂时无法保存此构建配置。',
     'componentOverview.body.CNBVersion.select_supported': '请选择当前构建环境支持的版本。',

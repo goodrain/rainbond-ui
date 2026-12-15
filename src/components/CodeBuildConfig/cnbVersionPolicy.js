@@ -31,11 +31,16 @@ const normalizeCnbPolicyVersion = (policyKey, version) => {
   return value;
 };
 
+const extractCnbMajorVersion = version => {
+  const match = String(version || '').trim().match(/^(\d+)(?:\.|$)/);
+  return match ? match[1] : '';
+};
+
 const resolveCnbPolicyVersion = (policyKey, versions = [], currentValue = '', defaultValue = '', runtimePolicy = {}) => {
   const visibleVersions = Array.isArray(versions) ? versions.filter(Boolean) : [];
   const normalizedCurrent = normalizeCnbPolicyVersion(policyKey, currentValue);
-  // Keep supported selections; retired selections use this environment's
-  // declared default, never an arbitrary first or newest version.
+  // Keep supported selections; retired selections prefer same-major Node.js updates
+  // before falling back to this environment's declared default.
   const availableVersions = Array.isArray(runtimePolicy.available_versions) ? runtimePolicy.available_versions : runtimePolicy.visible_versions || visibleVersions;
   if (normalizedCurrent && availableVersions.includes(normalizedCurrent)) {
     return normalizedCurrent;
@@ -44,6 +49,22 @@ const resolveCnbPolicyVersion = (policyKey, versions = [], currentValue = '', de
   if (runtimePolicy.runtime_state && runtimePolicy.runtime_state !== 'verified' ||
       runtimePolicy.version_source === 'default' && runtimePolicy.runtime_state !== 'verified') {
     return '';
+  }
+
+  if (policyKey === 'nodejs' && normalizedCurrent) {
+    const currentMajor = extractCnbMajorVersion(normalizedCurrent);
+    if (currentMajor) {
+      const sameMajorVersions = visibleVersions.filter(
+        version => extractCnbMajorVersion(version) === currentMajor
+      );
+      if (sameMajorVersions.length) {
+        const normalizedDefault = normalizeCnbPolicyVersion(policyKey, defaultValue);
+        if (normalizedDefault && sameMajorVersions.includes(normalizedDefault)) {
+          return normalizedDefault;
+        }
+        return sameMajorVersions[sameMajorVersions.length - 1];
+      }
+    }
   }
 
   const normalizedDefault = normalizeCnbPolicyVersion(policyKey, defaultValue);

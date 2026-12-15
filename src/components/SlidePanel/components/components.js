@@ -62,6 +62,7 @@ import PluginUtile from '../../../utils/pulginUtils'
 import { ResumeContext } from "../../../pages/Component/funContext";
 import { FormattedMessage } from 'umi';
 import { formatMessage } from '@/utils/intl';
+import { resolveDeployErrorNotification } from '@/pages/Component/deployError';
 import DatabaseOverview from '../../../pages/Component/databaseOverview';
 import DatabaseExpansion from '../../../pages/Component/databaseExpansion';
 import DatabaseBackup from '../../../pages/Component/databaseBackup';
@@ -960,16 +961,8 @@ class Main extends PureComponent {
       },
       handleError: err => {
         this.handleCancelBuild();
-        const errorStatus = (err && err.status) || (err && err.response && err.response.status);
-        if (errorStatus === 409) {
-          notification.warning({ message: formatMessage({ id: 'notification.warn.building' }) });
-        } else {
-          const errorMessage =
-            (err && err.data && err.data.msg_show) ||
-            (err && err.response && err.response.data && err.response.data.msg_show) ||
-            formatMessage({ id: 'notification.warn.error' });
-          notification.error({ message: errorMessage });
-        }
+        const notice = resolveDeployErrorNotification(err, formatMessage);
+        notification[notice.type]({ message: notice.message });
         this.handleOffHelpfulHints();
         this.finishDeployRequest();
       }

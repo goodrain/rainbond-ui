@@ -70,6 +70,12 @@ describe('CodeBuildConfig CNB version policy helpers', () => {
     expect(callback).toHaveBeenLastCalledWith(undefined);
   });
 
+  it('prefers the same major line when a saved nodejs patch version is retired', () => {
+    expect(
+      resolveCnbPolicyVersion('nodejs', ['22.22.0', '24.23.0'], '24.13.0', '22.22.0')
+    ).toEqual('24.23.0');
+  });
+
   it('does not invent a fallback when the declared default is absent or unavailable', () => {
     expect(resolveCnbPolicyVersion('java', ['17', '21'], '13', '')).toEqual('');
     expect(resolveCnbPolicyVersion('java', ['17', '21'], '13', '25')).toEqual('');
