@@ -7,7 +7,7 @@ import Application from '../../../public/images/application.svg';
 import Branches from '../../../public/images/branches.svg';
 import styless from '../CreateTeam/index.less';
 import styles from './Index.less';
-import { isIdentityType, callbackPath, callbackDomain, providerLabel } from '../../utils/identityOauth';
+import { isIdentityType, callbackPath, callbackDomain, providerLabel, isValidHttpsOrigin } from '../../utils/identityOauth';
 
 const { Option } = Select;
 
@@ -83,14 +83,15 @@ class CreateOAuthForm extends PureComponent {
     const identity = isIdentityType(oauthType);
     const httpsOriginRule = {
       validator: (_rule, value, done) => {
-        try {
-          const url = new URL(value);
-          if (url.protocol !== 'https:' || url.username || url.password ||
-              url.search || url.hash || !['', '/'].includes(url.pathname)) throw new Error();
+        if (value === undefined || value === null || value === '') {
           done();
-        } catch (error) {
-          done(formatMessage({ id: 'identity.httpsOrigin' }));
+          return;
         }
+        if (isValidHttpsOrigin(value)) {
+          done();
+          return;
+        }
+        done(formatMessage({ id: 'identity.httpsOrigin' }));
       }
     };
     return (
@@ -174,6 +175,7 @@ class CreateOAuthForm extends PureComponent {
               >
                 {getFieldDecorator('home_url', {
                   initialValue: oauthInfo ? oauthInfo.home_url : '',
+                  validateFirst: true,
                   rules: [
                     { required: true, message: formatMessage({ id: identity ? 'identity.httpsOrigin' : 'placeholder.oauth.home_url' }) },
                     identity ? httpsOriginRule : { type: 'url', message: formatMessage({ id: 'placeholder.oauth.not_url' }) },
@@ -241,6 +243,7 @@ class CreateOAuthForm extends PureComponent {
               initialValue: oauthInfo
                 ? callbackDomain(oauthInfo.redirect_uri)
                 : `${window.location.protocol}//${window.location.host}`,
+              validateFirst: true,
               rules: [
                 { required: true, message: formatMessage({ id: 'placeholder.oauth.redirect_domain' }) },
                 ...(identity ? [httpsOriginRule] : []),
@@ -258,7 +261,7 @@ class CreateOAuthForm extends PureComponent {
             )}
 
             <div className={styles.conformDesc}>
-              {formatMessage({ id: 'enterpriseSetting.basicsSetting.serve.form.label.redirect_domain.desc' })}
+              {formatMessage({ id: identity ? 'identity.callback.help' : 'enterpriseSetting.basicsSetting.serve.form.label.redirect_domain.desc' })}
             </div>
           </Form.Item>
           {type !== 'private' && (oauthType === 'gitlab' || identity) && (

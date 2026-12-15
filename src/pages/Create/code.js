@@ -10,6 +10,7 @@ import PageHeaderLayout from '../../layouts/PageHeaderLayout';
 import { createEnterprise, createTeam } from '../../utils/breadcrumb';
 import globalUtil from '../../utils/global';
 import oauthUtil from '../../utils/oauth';
+import { privateOAuthRecords } from '../../utils/identityOauth';
 import rainbondUtil from '../../utils/rainbond';
 import roleUtil from '../../utils/newRole';
 import CodeCustom from './code-custom';
@@ -143,7 +144,7 @@ export default class Main extends PureComponent {
     const oauthData = {
       ...rest,
       oauth_type: oauth_type.toLowerCase(),
-      home_url: homeUrls[oauth_type.toLowerCase()] || '',
+      home_url: homeUrls[oauth_type.toLowerCase()] || values.home_url || '',
       redirect_uri: `${redirect_domain}/console/oauth/redirect`,
       is_auto_login: false,
       is_console: true
@@ -164,7 +165,7 @@ export default class Main extends PureComponent {
       system: false
     };
 
-    const updatedTable = [...oauthTable];
+    const updatedTable = privateOAuthRecords(oauthTable);
     if (oauthInfo) {
       const index = updatedTable.findIndex(item => item.service_id === updatedData.service_id);
       if (index > -1) {
