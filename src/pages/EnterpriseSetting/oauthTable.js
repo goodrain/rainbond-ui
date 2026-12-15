@@ -104,23 +104,22 @@ export default class OauthTable extends PureComponent {
   handelRequest = (obj = {}, isclone) => {
     const { dispatch, eid } = this.props;
     const { oauthInfo, oauthTable, isOpen } = this.state;
-    const arr = [...oauthTable];
-    obj.eid = eid;
-    oauthInfo
-      ? (obj.service_id = oauthInfo.service_id)
-      : (obj.service_id = null);
-    isclone ? (obj.enable = false) : (obj.enable = true);
-
-    if (oauthTable && oauthTable.length > 0) {
-      oauthTable.map((item, index) => {
-        const { service_id } = item;
-        arr[index].is_console = true;
-        if (oauthInfo && service_id === obj.service_id) {
-          arr[index] = Object.assign(arr[index], obj);
-        }
-      });
+    const nextObj = {
+      ...obj,
+      eid,
+      service_id: oauthInfo ? oauthInfo.service_id : null,
+      enable: !isclone
+    };
+    const arr = (oauthTable || []).map(item => {
+      const nextItem = { ...item, is_console: true };
+      if (oauthInfo && item.service_id === nextObj.service_id) {
+        return { ...nextItem, ...nextObj };
+      }
+      return nextItem;
+    });
+    if (!oauthInfo) {
+      arr.push(nextObj);
     }
-    !oauthInfo && arr.push(obj);
     dispatch({
       type: 'global/creatOauth',
       payload: {

@@ -37,6 +37,7 @@ import DatabaseCreateForm from '../DatabaseCreateForm';
 import ImgRepostory from '../ImgRepostory';
 import ThirdList from '../ThirdList';
 import oauthUtil from '../../utils/oauth';
+import { privateOAuthRecords } from '../../utils/identityOauth';
 import handleAPIError from '../../utils/error';
 import handleApplicationCreationError from '../../utils/applicationCreationError';
 import { getImageRegistryTypeLabel } from '../../utils/imageRegistry';
@@ -2439,7 +2440,7 @@ const CreateComponentModal = ({ visible, onCancel, dispatch, currentEnterprise, 
     const oauthData = {
       ...rest,
       oauth_type: oauth_type.toLowerCase(),
-      home_url: homeUrls[oauth_type.toLowerCase()] || '',
+      home_url: homeUrls[oauth_type.toLowerCase()] || values.home_url || '',
       redirect_uri: `${redirect_domain}/console/oauth/redirect`,
       is_auto_login: false,
       is_console: true,
@@ -2449,7 +2450,7 @@ const CreateComponentModal = ({ visible, onCancel, dispatch, currentEnterprise, 
       system: false
     };
 
-    const updatedTable = [...oauthTable, oauthData];
+    const updatedTable = [...privateOAuthRecords(oauthTable), oauthData];
 
     dispatch({
       type: 'global/creatOauth',

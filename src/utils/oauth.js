@@ -1,13 +1,14 @@
 /* eslint-disable react/react-in-jsx-scope */
 import { Icon } from 'antd';
 import rainbondUtil from './rainbond';
+import { isIdentityType } from './identityOauth';
 
 const oauthUtil = {
   getEnableGitOauthServer(enterprise) {
     const servers = [];
     if (rainbondUtil.OauthEnterpriseEnable(enterprise)) {
       enterprise.oauth_services.value.map((item) => {
-        if (item.is_git && item.enable) {
+        if (item.is_git && item.enable && !isIdentityType(item.oauth_type)) {
           servers.push(item);
         }
       });
@@ -220,7 +221,7 @@ const oauthUtil = {
       rainbondUtil.OauthEnterpriseEnable(enterprise)
     ) {
       enterprise.oauth_services.value.map((item) => {
-        if (item.is_git && item.service_id == service_id) {
+        if (item.is_git && !isIdentityType(item.oauth_type) && item.service_id == service_id) {
           selectServer = item;
         }
       });

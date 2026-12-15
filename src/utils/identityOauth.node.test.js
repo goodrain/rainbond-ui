@@ -1,7 +1,7 @@
 const assert = require('assert');
 const {
   callbackPath, callbackDomain, platformOAuthPayload, privateOAuthRecords,
-  identityErrorCode, providerAuthorizeUrl
+  identityErrorCode, isValidHttpsOrigin, providerAuthorizeUrl
 } = require('./identityOauth');
 
 const base = {
@@ -42,4 +42,15 @@ assert.strictEqual(providerAuthorizeUrl('javascript:alert(1)'), null);
 assert.strictEqual(providerAuthorizeUrl('https://user:password@example.com/authorize'), null);
 assert.strictEqual(providerAuthorizeUrl('http://example.com/authorize'), null);
 assert.strictEqual(providerAuthorizeUrl('https://tenant.auth0.com/authorize?state=placeholder'), 'https://tenant.auth0.com/authorize?state=placeholder');
+assert.strictEqual(isValidHttpsOrigin('https://tenant.auth0.com'), true);
+assert.strictEqual(isValidHttpsOrigin('https://tenant.auth0.com/'), true);
+assert.strictEqual(isValidHttpsOrigin('https://10.254.62.195:8443'), true);
+assert.strictEqual(isValidHttpsOrigin('http://10.254.62.195:7070'), false);
+assert.strictEqual(isValidHttpsOrigin('tenant.auth0.com'), false);
+assert.strictEqual(isValidHttpsOrigin('https://tenant.auth0.com/authorize'), false);
+assert.strictEqual(isValidHttpsOrigin('https://user:pass@tenant.auth0.com'), false);
+assert.strictEqual(isValidHttpsOrigin('https://tenant.auth0.com?a=1'), false);
+assert.strictEqual(isValidHttpsOrigin('https://tenant.auth0.com#frag'), false);
+assert.strictEqual(isValidHttpsOrigin(' https://tenant.auth0.com '), false);
+assert.strictEqual(isValidHttpsOrigin(''), false);
 console.log('identity OAuth payload, privacy and error contract tests passed');

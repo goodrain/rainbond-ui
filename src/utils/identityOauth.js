@@ -22,6 +22,25 @@ function identityErrorCode(error) {
   return identityErrors.includes(code) ? code : 'authentication_failed';
 }
 
+function isValidHttpsOrigin(value) {
+  if (typeof value !== 'string' || !value || /\s/.test(value)) {
+    return false;
+  }
+  try {
+    const url = new URL(value);
+    return (
+      url.protocol === 'https:' &&
+      !url.username &&
+      !url.password &&
+      !url.search &&
+      !url.hash &&
+      ['', '/'].includes(url.pathname)
+    );
+  } catch (error) {
+    return false;
+  }
+}
+
 function providerAuthorizeUrl(value) {
   try {
     const url = new URL(value);
@@ -64,5 +83,5 @@ function privateOAuthRecords(records = []) {
 
 module.exports = {
   isIdentityType, callbackPath, callbackDomain, providerLabel, identityErrorCode,
-  providerAuthorizeUrl, platformOAuthPayload, privateOAuthRecords
+  isValidHttpsOrigin, providerAuthorizeUrl, platformOAuthPayload, privateOAuthRecords
 };
