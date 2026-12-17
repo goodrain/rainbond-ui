@@ -33,6 +33,7 @@ test('real React 16 mount reaches ready while React owns the reserved context pr
       Layout: box, GlobalHeader: box, TeamHeader: box,
       fetchMyTeams: async () => ({ list: [{ team_name: 't', team_alias: 'T', region: [{ team_region_name: 'r', team_region_alias: 'R' }] }] }),
       text: key => key, styles: {}, Button: box, Icon: box, Spin: box,
+      createAgentWorkbenchBridge: () => ({}),
       createAgentChatBridge: () => ({}),
       createAgentUserReader: read => async () => policy.publicAgentUser(read()),
       getAgentPageAccess: async () => ({ can_open_agent: true }),

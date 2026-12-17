@@ -114,6 +114,38 @@ export default class AgentPage extends Component {
     );
   };
 
+  regionAlias = (props = this.props) => {
+    const region = this.regionName(props);
+    if (!region) return '';
+    const teamName = this.teamName(props);
+    const teams =
+      props === this.props
+        ? this.getAvailableTeams()
+        : (props.currentUser && Array.isArray(props.currentUser.teams)
+            ? props.currentUser.teams
+            : this.state.userTeams || []);
+    const orderedTeams = teamName
+      ? [
+          ...teams.filter((item) => (item.team_name || item.tenant_name) === teamName),
+          ...teams.filter((item) => (item.team_name || item.tenant_name) !== teamName)
+        ]
+      : teams;
+    for (const team of orderedTeams) {
+      const regions = team && (team.region_list || team.region);
+      if (!Array.isArray(regions)) continue;
+      const matched = regions.find(
+        (item) =>
+          item &&
+          typeof item === 'object' &&
+          (item.team_region_name || item.region_name) === region
+      );
+      if (matched && (matched.team_region_alias || matched.region_alias)) {
+        return matched.team_region_alias || matched.region_alias;
+      }
+    }
+    return region;
+  };
+
   isEmbeddedInTeamLayout = (props = this.props) =>
     !!(props.match && props.match.params && props.match.params.teamName);
 
@@ -259,10 +291,12 @@ export default class AgentPage extends Component {
     return JSON.stringify([
       this.enterpriseId(props) || user.enterprise_id,
       this.regionName(props),
+      this.regionAlias(props),
       this.teamName(props),
       query.get('appId') || '',
       query.get('componentId') || '',
       query.get('componentName') || '',
+      query.get('entryScope') || '',
       cookie.get('language') || 'zh-CN',
       globalUtil.getPublicColor('primary-color') || ''
     ]);
@@ -271,14 +305,24 @@ export default class AgentPage extends Component {
   buildContext = () => {
     const user = publicAgentUser(this.props.currentUser);
     const query = this.query();
+    const entryScope =
+      query.get('entryScope') ||
+      (!this.isEmbeddedInTeamLayout() &&
+      !query.get('teamName') &&
+      !query.get('appId') &&
+      user.is_enterprise_admin
+        ? 'cluster'
+        : '');
     return {
       user,
       enterpriseId: this.enterpriseId() || user.enterprise_id,
       regionName: this.regionName(),
+      regionAlias: this.regionAlias(),
       teamName: this.teamName(),
       appId: query.get('appId') || '',
       componentId: query.get('componentId') || '',
       componentName: query.get('componentName') || '',
+      ...(entryScope ? { entryScope } : {}),
       locale: cookie.get('language') || 'zh-CN',
       theme: { primaryColor: globalUtil.getPublicColor('primary-color') },
       initialDraft: this.initialDraft || ''
@@ -343,6 +387,7 @@ export default class AgentPage extends Component {
               query.delete('componentName');
             }
             query.delete('sessionId');
+            query.delete('entryScope');
             if (targetTeamName && regionName) {
               this.syncWorkspaceCookies(targetTeamName, regionName);
             }
@@ -540,18 +585,24 @@ export default class AgentPage extends Component {
       this.syncWorkspaceCookies(activeTeamName, regionName);
       if (!embedded) {
         const query = this.query();
-        this.props.dispatch(
-          routerRedux.replace(
-            buildAgentPagePath({
-              regionName,
-              teamName: activeTeamName,
-              appId: query.get('appId') || '',
-              componentId: query.get('componentId') || '',
-              componentName: query.get('componentName') || '',
-              returnTo: query.get('returnTo') || ''
-            })
-          )
-        );
+        const isClusterAdminEntry =
+          Boolean(
+            this.props.currentUser && this.props.currentUser.is_enterprise_admin
+          ) &&
+          !query.get('teamName') &&
+          !query.get('appId');
+        const targetPath = buildAgentPagePath({
+          regionName,
+          teamName: activeTeamName,
+          appId: query.get('appId') || '',
+          componentId: query.get('componentId') || '',
+          componentName: query.get('componentName') || '',
+          returnTo: query.get('returnTo') || ''
+        });
+        const nextPath = isClusterAdminEntry
+          ? `${targetPath}${targetPath.includes('?') ? '&' : '?'}entryScope=cluster`
+          : targetPath;
+        this.props.dispatch(routerRedux.replace(nextPath));
         return;
       }
       const currentUser = this.props.currentUser;

@@ -104,3 +104,61 @@ test('getMessages forwards optional pagination parameters while keeping executio
   assert.match(calls[0].url, /\/sessions\/sess-1\/messages\?include_execution_history=true$/);
   assert.match(calls[1].url, /\/sessions\/sess-1\/messages\?include_execution_history=true&limit_turns=12&before_run_id=run-9$/);
 });
+
+test('getSidebarSummary, listAllApplications pagination, and typed createSession forward expected payloads', async () => {
+  const pageCalls = [];
+  const fetchCalls = [];
+  const { bridge } = make({
+    getTeamAppList: async (params) => {
+      pageCalls.push(params);
+      if (params.page === 1) {
+        return {
+          list: [
+            { group_id: 101, group_name: 'Orders', tenant_id: 'tid-1' },
+            { group_id: 102, group_name: 'Portal', tenant_id: 'tid-1' }
+          ],
+          bean: { total: 3 }
+        };
+      }
+      return {
+        list: [{ group_id: 103, group_name: 'Billing', tenant_id: 'tid-1' }],
+        bean: { total: 3 }
+      };
+    },
+    fetchImpl: async (url, options) => {
+      fetchCalls.push({ url, options });
+      return { ok: true, status: 200, json: async () => ({ data: { cluster_session: null, app_sessions: {}, uncategorized_sessions: [] } }) };
+    }
+  });
+
+  const all = await bridge.listAllApplications({
+    team: { team_id: 'tid-1', team_name: 'team-alpha' },
+    pageSize: 2
+  });
+  assert.equal(pageCalls.length, 2);
+  assert.deepEqual([...all.map((item) => item.app_id)], ['101', '102', '103']);
+
+  await bridge.getSidebarSummary({ teamName: 'team-alpha' });
+  assert.match(fetchCalls[0].url, /\/api\/v1\/copilot\/sidebar-summary$/);
+  assert.equal(fetchCalls[0].options.headers['X-Team-Name'], 'team-alpha');
+
+  await bridge.createSession({ sessionKind: 'cluster', requestId: 'c-req-1' });
+  assert.deepEqual(JSON.parse(fetchCalls[1].options.body), {
+    session_kind: 'cluster',
+    client_request_id: 'c-req-1'
+  });
+
+  await bridge.createSession({
+    sessionKind: 'uncategorized',
+    teamName: 'team-alpha',
+    teamId: 'tid-1',
+    requestId: 'u-req-1'
+  });
+  assert.equal(fetchCalls[2].options.headers['X-Team-Name'], 'team-alpha');
+  assert.deepEqual(JSON.parse(fetchCalls[2].options.body), {
+    session_kind: 'uncategorized',
+    team_name: 'team-alpha',
+    team_id: 'tid-1',
+    client_request_id: 'u-req-1'
+  });
+});

@@ -42,6 +42,7 @@ function harness(overrides = {}) {
     styles: {},
     text: key => key,
     fetchMyTeams: async () => ({ list: [] }),
+    createAgentWorkbenchBridge: () => ({}),
     createAgentChatBridge: ({ onSelect } = {}) => {
       calls.onSelect = onSelect;
       return {};
@@ -310,4 +311,56 @@ test('buildContext and onSelect preserve TeamLayout route, ignore stale team cal
   const countBeforeNoop = calls.dispatches.filter(d => d.type === 'replace').length;
   calls.onSelect({ teamName: 't', appId: '9', componentId: 'svc-2', componentName: 'Worker' });
   assert.equal(calls.dispatches.filter(d => d.type === 'replace').length, countBeforeNoop);
+});
+
+test('AgentPage passes regionAlias, marks enterprise admin cluster entry, and clears appId on non-app selection', async () => {
+  const adminEntry = harness({
+    props: {
+      currentUser: {
+        user_id: 1,
+        enterprise_id: 'e',
+        is_enterprise_admin: true,
+        teams: [
+          {
+            team_name: 'target-team',
+            team_alias: 'Target Team',
+            region: [{ team_region_name: 'a', team_region_alias: '华东集群 A' }]
+          }
+        ]
+      },
+      match: { params: { regionName: 'a' } },
+      location: { pathname: '/agent/a', search: '' }
+    }
+  });
+  assert.equal(adminEntry.page.buildContext().regionAlias, '华东集群 A');
+  assert.equal(adminEntry.page.buildContext().entryScope, 'cluster');
+  await adminEntry.page.load();
+  const redirect = adminEntry.calls.dispatches.find((d) => d.type === 'replace');
+  assert.equal(redirect.path, '/team/target-team/region/a/agent?entryScope=cluster');
+
+  // Selecting non-app session (cluster / new draft) clears appId, componentId, and entryScope from URL
+  const embedded = harness({
+    props: {
+      currentUser: {
+        user_id: 1,
+        enterprise_id: 'e',
+        is_enterprise_admin: true,
+        teams: [
+          {
+            team_name: 't',
+            team_alias: 'Team T',
+            region: [{ team_region_name: 'a', team_region_alias: '华东集群 A' }]
+          }
+        ]
+      },
+      match: { params: { teamName: 't', regionName: 'a' } },
+      location: { pathname: '/team/t/region/a/agent', search: '?appId=9&componentId=svc-1&entryScope=cluster' }
+    }
+  });
+  await embedded.page.load();
+  assert.equal(embedded.page.buildContext().regionAlias, '华东集群 A');
+  assert.equal(embedded.page.buildContext().entryScope, 'cluster');
+  embedded.calls.onSelect({ teamName: 't' });
+  const cleared = embedded.calls.dispatches.filter((d) => d.type === 'replace').at(-1);
+  assert.equal(cleared.path, '/team/t/region/a/agent');
 });

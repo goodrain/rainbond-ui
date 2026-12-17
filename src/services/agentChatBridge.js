@@ -193,6 +193,43 @@ export function createAgentChatBridge({
         total: Number((response.bean || {}).total || 0)
       };
     },
+    async listAllApplications({ team, query = '', pageSize = 100 } = {}) {
+      if (!team || !team.team_name) return [];
+      const size = Math.max(1, Number(pageSize) || 100);
+      const resourceScope = scoped({ teamName: team.team_name });
+      const seen = new Set();
+      const all = [];
+      let page = 1;
+      let total = Infinity;
+      const maxPages = 50;
+      while (all.length < total && page <= maxPages) {
+        const response = await read(() =>
+          getTeamAppList({
+            team_name: team.team_name,
+            page,
+            page_size: size,
+            query,
+            agent_scope: resourceScope,
+            agent_should_apply: valid
+          })
+        );
+        const list = Array.isArray(response.list) ? response.list : [];
+        const reportedTotal = Number((response.bean || {}).total || 0);
+        if (reportedTotal > 0) total = reportedTotal;
+        for (const item of list) {
+          const mapped = application(item, team);
+          if (!seen.has(mapped.app_id)) {
+            seen.add(mapped.app_id);
+            all.push(mapped);
+          }
+        }
+        if (list.length === 0 || list.length < size || all.length >= total) {
+          break;
+        }
+        page += 1;
+      }
+      return all;
+    },
     async getApplication({ scope }) {
       const response = await read(() =>
         getGroupDetail(
@@ -223,6 +260,7 @@ export function createAgentChatBridge({
       );
       return application(response.bean || {}, team);
     },
+    getSidebarSummary: (value) => request('GET', '/sidebar-summary', value),
     listPinnedApplications: (value) => request('GET', '/sidebar-apps', value),
     pinApplication: (value) =>
       request(
@@ -250,7 +288,16 @@ export function createAgentChatBridge({
     listLegacySessions: () => request('GET', '/sessions'),
     createSession: (value) =>
       request('POST', '/sessions', value, {
-        resource_scope: value.scope,
+        ...(value.scope ? { resource_scope: value.scope } : {}),
+        ...(value.sessionKind || value.session_kind
+          ? { session_kind: value.sessionKind || value.session_kind }
+          : {}),
+        ...(value.teamName || value.team_name
+          ? { team_name: value.teamName || value.team_name }
+          : {}),
+        ...(value.teamId || value.team_id
+          ? { team_id: value.teamId || value.team_id }
+          : {}),
         client_request_id: value.requestId,
         initial_model_selection: value.modelSelection,
         initial_approval_mode: value.approvalMode
@@ -450,7 +497,7 @@ export function createAgentChatBridge({
       };
     }
   };
-  ['listTeams', 'listApplications', 'getApplication'].forEach((name) => {
+  ['listTeams', 'listApplications', 'listAllApplications', 'getApplication'].forEach((name) => {
     const operation = capabilities[name];
     capabilities[name] = (value) =>
       dedup(JSON.stringify([name, value]), () => operation(value));
