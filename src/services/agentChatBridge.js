@@ -421,6 +421,40 @@ export function createAgentChatBridge({
         patch
       ),
     listImSessions: () => request('GET', '/im/sessions'),
+    listSchedules: () => request('GET', '/schedules'),
+    listScheduleNotifyTargets: () => request('GET', '/schedules/notify-targets'),
+    createSchedule: ({ payload }) =>
+      request('POST', '/schedules', undefined, payload),
+    updateSchedule: ({ taskId, payload }) =>
+      request(
+        'PUT',
+        `/schedules/${encodeURIComponent(taskId)}`,
+        undefined,
+        payload
+      ),
+    toggleSchedule: ({ taskId, enabled }) =>
+      request(
+        'POST',
+        `/schedules/${encodeURIComponent(taskId)}/toggle`,
+        undefined,
+        { enabled }
+      ),
+    testSchedule: ({ taskId }) =>
+      request(
+        'POST',
+        `/schedules/${encodeURIComponent(taskId)}/test`,
+        undefined,
+        {}
+      ),
+    deleteSchedule: ({ taskId }) =>
+      request('DELETE', `/schedules/${encodeURIComponent(taskId)}`),
+    listScheduleRuns: ({ taskId, limit = 30 }) =>
+      request(
+        'GET',
+        `/schedules/${encodeURIComponent(taskId)}/runs?limit=${encodeURIComponent(
+          limit
+        )}`
+      ),
     selectResource(value) {
       check();
       if (onSelect) onSelect(value);
