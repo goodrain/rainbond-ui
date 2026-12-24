@@ -204,7 +204,7 @@ class BindingView extends Component {
       {
         title: formatMessage({ id: 'versionUpdata_6_1.oauth_type' }),
         dataIndex: 'oauth_type',
-        render: providerLabel,
+        render: value => providerLabel(value, formatMessage({ id: 'identity.custom.label' })),
         key: 'oauth_type'
       },
       {

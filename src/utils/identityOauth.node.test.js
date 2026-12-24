@@ -1,7 +1,8 @@
 const assert = require('assert');
 const {
   callbackPath, callbackDomain, platformOAuthPayload, privateOAuthRecords,
-  identityErrorCode, isValidHttpsOrigin, providerAuthorizeUrl
+  identityErrorCode, isValidHttpsOrigin, providerAuthorizeUrl, providerLabel,
+  isValidCustomEndpointPath, buildCustomEndpointUrl, extractCustomEndpointPath
 } = require('./identityOauth');
 
 const base = {
@@ -53,4 +54,40 @@ assert.strictEqual(isValidHttpsOrigin('https://tenant.auth0.com?a=1'), false);
 assert.strictEqual(isValidHttpsOrigin('https://tenant.auth0.com#frag'), false);
 assert.strictEqual(isValidHttpsOrigin(' https://tenant.auth0.com '), false);
 assert.strictEqual(isValidHttpsOrigin(''), false);
+
+// Custom OAuth service URL + path tests
+assert.strictEqual(providerLabel('custom'), '自定义');
+assert.strictEqual(providerLabel('custom', 'Custom'), 'Custom');
+assert.strictEqual(callbackPath('custom'), '/console/oauth/redirect');
+assert.strictEqual(isValidCustomEndpointPath('/esc-sso/oauth2.0/authorize'), true);
+assert.strictEqual(isValidCustomEndpointPath('esc-sso/oauth2.0/authorize'), true);
+assert.strictEqual(isValidCustomEndpointPath('/'), false);
+assert.strictEqual(isValidCustomEndpointPath('//evil.com/auth'), false);
+assert.strictEqual(isValidCustomEndpointPath(''), false);
+assert.strictEqual(
+  buildCustomEndpointUrl('https://iam.qiuer.net/', '/esc-sso/oauth2.0/authorize'),
+  'https://iam.qiuer.net/esc-sso/oauth2.0/authorize'
+);
+assert.strictEqual(
+  extractCustomEndpointPath('https://iam.qiuer.net/esc-sso/oauth2.0/authorize', 'https://iam.qiuer.net', '/oauth/authorize'),
+  '/esc-sso/oauth2.0/authorize'
+);
+const customPayload = platformOAuthPayload({
+  name: '竹云SSO',
+  oauth_type: 'custom',
+  home_url: 'https://iam.qiuer.net/',
+  auth_path: '/esc-sso/oauth2.0/authorize',
+  access_token_path: '/esc-sso/oauth2.0/accessToken',
+  api_path: '/esc-sso/oauth2.0/profile',
+  client_id: 'f7318ccc55954e4cd578',
+  client_secret: 'sec-1',
+  redirect_domain: 'https://rainbond-lab.gtjaqh.cloud/'
+});
+assert.strictEqual(customPayload.home_url, 'https://iam.qiuer.net');
+assert.strictEqual(customPayload.auth_path, '/esc-sso/oauth2.0/authorize');
+assert.strictEqual(customPayload.auth_url, 'https://iam.qiuer.net/esc-sso/oauth2.0/authorize');
+assert.strictEqual(customPayload.access_token_url, 'https://iam.qiuer.net/esc-sso/oauth2.0/accessToken');
+assert.strictEqual(customPayload.api_url, 'https://iam.qiuer.net/esc-sso/oauth2.0/profile');
+assert.strictEqual(customPayload.redirect_uri, 'https://rainbond-lab.gtjaqh.cloud/console/oauth/redirect');
+assert.strictEqual(customPayload.is_git, false);
 console.log('identity OAuth payload, privacy and error contract tests passed');

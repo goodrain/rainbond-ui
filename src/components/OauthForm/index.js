@@ -3,11 +3,16 @@ import { Button, Form, Input, Modal, Select, Switch } from 'antd';
 import { connect } from 'dva';
 import React, { PureComponent } from 'react';
 import { formatMessage } from '@/utils/intl';
-import Application from '../../../public/images/application.svg';
-import Branches from '../../../public/images/branches.svg';
-import styless from '../CreateTeam/index.less';
 import styles from './Index.less';
-import { isIdentityType, callbackPath, callbackDomain, providerLabel, isValidHttpsOrigin } from '../../utils/identityOauth';
+import {
+  isIdentityType,
+  callbackPath,
+  callbackDomain,
+  providerLabel,
+  isValidHttpsOrigin,
+  isValidCustomEndpointPath,
+  extractCustomEndpointPath
+} from '../../utils/identityOauth';
 
 const { Option } = Select;
 
@@ -19,10 +24,10 @@ class CreateOAuthForm extends PureComponent {
       oauthList: [],
       edit: false,
       privateList: [
-        "github",
-        "gitlab",
-        "gitee",
-        "gitea"
+        'github',
+        'gitlab',
+        'gitee',
+        'gitea'
       ]
     };
   }
@@ -46,10 +51,10 @@ class CreateOAuthForm extends PureComponent {
     dispatch({
       type: 'user/fetchOauthType',
       callback: res => {
-        if (res && res.status_code === 200) {          
+        if (res && res.status_code === 200) {
           this.setState({
             oauthList: res.bean && res.bean.oauth_type
-          })
+          });
         }
       }
     });
@@ -81,6 +86,8 @@ class CreateOAuthForm extends PureComponent {
     };
     const oauthType = getFieldValue('oauth_type') || (oauthInfo && oauthInfo.oauth_type) || 'github';
     const identity = isIdentityType(oauthType);
+    const isCustom = oauthType === 'custom';
+    const customTypeLabel = formatMessage({ id: 'identity.custom.label' });
     const httpsOriginRule = {
       validator: (_rule, value, done) => {
         if (value === undefined || value === null || value === '') {
@@ -94,6 +101,19 @@ class CreateOAuthForm extends PureComponent {
         done(formatMessage({ id: 'identity.httpsOrigin' }));
       }
     };
+    const customPathRule = {
+      validator: (_rule, value, done) => {
+        if (value === undefined || value === null || value === '') {
+          done();
+          return;
+        }
+        if (isValidCustomEndpointPath(value)) {
+          done();
+          return;
+        }
+        done(formatMessage({ id: 'identity.custom.path.invalid' }));
+      }
+    };
     return (
       <Modal
         visible
@@ -103,10 +123,10 @@ class CreateOAuthForm extends PureComponent {
         onCancel={onCancel}
         width={600}
         footer={[
-          <Button type="primary" loading={loading} onClick={this.handleSubmit}>
+          <Button key="submit" type="primary" loading={loading} onClick={this.handleSubmit}>
             {formatMessage({ id: 'button.confirm' })}
           </Button>,
-          <Button onClick={onCancel}> {formatMessage({ id: 'button.cancel' })}</Button>
+          <Button key="cancel" onClick={onCancel}> {formatMessage({ id: 'button.cancel' })}</Button>
         ]}
       >
         <Form layout="horizontal" hideRequiredMark onSubmit={this.handleSubmit}>
@@ -125,17 +145,17 @@ class CreateOAuthForm extends PureComponent {
                 placeholder={formatMessage({ id: 'placeholder.oauth.oauth_type' })}
               >
                 {type === 'private' ? (
-                  oauthList&&
+                  oauthList &&
                   privateList.map(item => (
                     <Option key={item} value={item}>
-                      {providerLabel(item)}
+                      {providerLabel(item, customTypeLabel)}
                     </Option>
                   ))
                 ) : (
                   oauthList &&
                   oauthList.map(item => (
                     <Option key={item} value={item}>
-                      {providerLabel(item)}
+                      {providerLabel(item, customTypeLabel)}
                     </Option>
                   ))
                 )}
@@ -184,10 +204,90 @@ class CreateOAuthForm extends PureComponent {
                       message: formatMessage({ id: 'placeholder.max255' })
                     }
                   ]
-                })(<Input disabled={edit && !identity} placeholder={formatMessage({ id: oauthType === 'auth0' ? 'identity.auth0.domain.placeholder' : 'placeholder.oauth.home_url' })} />)}
-                <div className={styles.conformDesc}>{formatMessage({ id: oauthType === 'auth0' ? 'identity.auth0.domain.help' : 'enterpriseSetting.basicsSetting.serve.form.label.home_url.desc' })}</div>
+                })(
+                  <Input
+                    disabled={edit && !identity && !isCustom}
+                    placeholder={formatMessage({
+                      id: oauthType === 'auth0'
+                        ? 'identity.auth0.domain.placeholder'
+                        : isCustom
+                          ? 'identity.custom.home_url.placeholder'
+                          : 'placeholder.oauth.home_url'
+                    })}
+                  />
+                )}
+                <div className={styles.conformDesc}>
+                  {formatMessage({
+                    id: oauthType === 'auth0'
+                      ? 'identity.auth0.domain.help'
+                      : isCustom
+                        ? 'identity.custom.home_url.help'
+                        : 'enterpriseSetting.basicsSetting.serve.form.label.home_url.desc'
+                  })}
+                </div>
               </Form.Item>
             )}
+
+          {isCustom && (
+            <>
+              <Form.Item
+                className={styles.clearConform}
+                {...formItemLayout}
+                label={formatMessage({ id: 'identity.custom.auth_path' })}
+              >
+                {getFieldDecorator('auth_path', {
+                  initialValue: oauthInfo
+                    ? extractCustomEndpointPath(oauthInfo.auth_url, oauthInfo.home_url, '/oauth/authorize')
+                    : '',
+                  validateFirst: true,
+                  rules: [
+                    { required: true, message: formatMessage({ id: 'identity.custom.auth_path.required' }) },
+                    customPathRule,
+                    { max: 200, message: formatMessage({ id: 'placeholder.max255' }) }
+                  ]
+                })(<Input placeholder={formatMessage({ id: 'identity.custom.auth_path.placeholder' })} />)}
+                <div className={styles.conformDesc}>{formatMessage({ id: 'identity.custom.auth_path.help' })}</div>
+              </Form.Item>
+
+              <Form.Item
+                className={styles.clearConform}
+                {...formItemLayout}
+                label={formatMessage({ id: 'identity.custom.token_path' })}
+              >
+                {getFieldDecorator('access_token_path', {
+                  initialValue: oauthInfo
+                    ? extractCustomEndpointPath(oauthInfo.access_token_url, oauthInfo.home_url, '/oauth/token')
+                    : '',
+                  validateFirst: true,
+                  rules: [
+                    { required: true, message: formatMessage({ id: 'identity.custom.token_path.required' }) },
+                    customPathRule,
+                    { max: 200, message: formatMessage({ id: 'placeholder.max255' }) }
+                  ]
+                })(<Input placeholder={formatMessage({ id: 'identity.custom.token_path.placeholder' })} />)}
+                <div className={styles.conformDesc}>{formatMessage({ id: 'identity.custom.token_path.help' })}</div>
+              </Form.Item>
+
+              <Form.Item
+                className={styles.clearConform}
+                {...formItemLayout}
+                label={formatMessage({ id: 'identity.custom.api_path' })}
+              >
+                {getFieldDecorator('api_path', {
+                  initialValue: oauthInfo
+                    ? extractCustomEndpointPath(oauthInfo.api_url, oauthInfo.home_url, '/oauth/userinfo')
+                    : '',
+                  validateFirst: true,
+                  rules: [
+                    { required: true, message: formatMessage({ id: 'identity.custom.api_path.required' }) },
+                    customPathRule,
+                    { max: 200, message: formatMessage({ id: 'placeholder.max255' }) }
+                  ]
+                })(<Input placeholder={formatMessage({ id: 'identity.custom.api_path.placeholder' })} />)}
+                <div className={styles.conformDesc}>{formatMessage({ id: 'identity.custom.api_path.help' })}</div>
+              </Form.Item>
+            </>
+          )}
 
           {oauthType === 'feishu' && (
             <Form.Item {...formItemLayout} label={formatMessage({ id: 'identity.feishu.tenant' })}>
@@ -212,7 +312,7 @@ class CreateOAuthForm extends PureComponent {
                   message: formatMessage({ id: 'placeholder.appShare.max255' })
                 }
               ]
-            })(<Input disabled={edit && !identity} placeholder={formatMessage({ id: 'placeholder.oauth.client_id' })} />)}
+            })(<Input disabled={edit && !identity && !isCustom} placeholder={formatMessage({ id: 'placeholder.oauth.client_id' })} />)}
             <div className={styles.conformDesc}>{formatMessage({ id: 'enterpriseSetting.basicsSetting.serve.form.label.client_id.desc' })}</div>
           </Form.Item>
           <Form.Item
@@ -231,7 +331,7 @@ class CreateOAuthForm extends PureComponent {
               ]
             })(identity
               ? <Input.Password autoComplete="new-password" placeholder={formatMessage({ id: edit ? 'identity.secret.keep' : 'placeholder.oauth.client_secret' })} />
-              : <Input disabled={edit} placeholder={formatMessage({ id: 'placeholder.oauth.client_secret' })} />)}
+              : <Input disabled={edit && !isCustom} placeholder={formatMessage({ id: 'placeholder.oauth.client_secret' })} />)}
             <div className={styles.conformDesc}>{formatMessage({ id: identity ? 'identity.secret.help' : 'enterpriseSetting.basicsSetting.serve.form.label.client_secret.desc' })}</div>
           </Form.Item>
           <Form.Item
@@ -290,18 +390,18 @@ class CreateOAuthForm extends PureComponent {
               {...formItemLayout}
               label={formatMessage({ id: 'enterpriseSetting.basicsSetting.serve.form.label.is_auto_login' })}
             >
-            {getFieldDecorator('is_auto_login', {
-              initialValue: oauthInfo ? oauthInfo.is_auto_login : false,
-              rules: [{ required: true, message: formatMessage({ id: 'placeholder.oauth.is_auto_login' }) }]
-            })(
-              <Switch
-                checkedChildren={formatMessage({ id: 'button.switch.open' })}
-                unCheckedChildren={formatMessage({ id: 'button.switch.close' })}
-                defaultChecked={oauthInfo ? oauthInfo.is_auto_login : false}
-              />
-            )}
-            <div className={styles.conformDesc}>
-              {formatMessage({ id: 'enterpriseSetting.basicsSetting.serve.form.label.is_auto_login.desc' })}
+              {getFieldDecorator('is_auto_login', {
+                initialValue: oauthInfo ? oauthInfo.is_auto_login : false,
+                rules: [{ required: true, message: formatMessage({ id: 'placeholder.oauth.is_auto_login' }) }]
+              })(
+                <Switch
+                  checkedChildren={formatMessage({ id: 'button.switch.open' })}
+                  unCheckedChildren={formatMessage({ id: 'button.switch.close' })}
+                  defaultChecked={oauthInfo ? oauthInfo.is_auto_login : false}
+                />
+              )}
+              <div className={styles.conformDesc}>
+                {formatMessage({ id: 'enterpriseSetting.basicsSetting.serve.form.label.is_auto_login.desc' })}
               </div>
             </Form.Item>
           )}
