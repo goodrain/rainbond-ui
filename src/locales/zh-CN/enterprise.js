@@ -1957,7 +1957,23 @@ const identityOAuth = {
   "identity.error.identity_conflict": "该身份或账号已有其他绑定，请联系管理员处理。",
   "identity.error.identity_unavailable": "认证服务或关联账号不可用，请联系管理员。",
   "identity.error.invalid_flow": "认证流程已失效，请重新发起登录或绑定。",
-  "identity.error.authentication_failed": "身份认证失败，请重试或检查认证服务配置。"
+  "identity.error.authentication_failed": "身份认证失败，请重试或检查认证服务配置。",
+  "identity.custom.label": "自定义",
+  "identity.custom.home_url.placeholder": "例如：https://iam.qiuer.net",
+  "identity.custom.home_url.help": "填写 SSO 认证服务的根地址（如 https://iam.qiuer.net），具体接口路径在下方填写。",
+  "identity.custom.auth_path": "授权路径",
+  "identity.custom.auth_path.required": "请输入授权接口路径",
+  "identity.custom.auth_path.placeholder": "例如：/esc-sso/oauth2.0/authorize",
+  "identity.custom.auth_path.help": "填写授权跳转路径（如 /esc-sso/oauth2.0/authorize），后端将直接与服务地址拼接使用。",
+  "identity.custom.token_path": "获取 Token 路径",
+  "identity.custom.token_path.required": "请输入获取 Token 的接口路径",
+  "identity.custom.token_path.placeholder": "例如：/esc-sso/oauth2.0/accessToken 或 /oauth/token",
+  "identity.custom.token_path.help": "填写用授权码换取 Access Token 的接口路径。",
+  "identity.custom.api_path": "用户信息路径",
+  "identity.custom.api_path.required": "请输入获取用户信息的接口路径",
+  "identity.custom.api_path.placeholder": "例如：/esc-sso/oauth2.0/profile 或 /oauth/userinfo",
+  "identity.custom.api_path.help": "填写获取当前登录用户信息的接口路径。",
+  "identity.custom.path.invalid": "请输入以 / 开头的有效接口路径（不能包含空格或 #）"
 };
 
 export default Object.assign({}, identityOAuth, enterpriseOverview, applicationMarket, enterpriseTeamManagement, enterpriseColony, enterpriseUser, enterpriseSetting, otherEnterprise, LogEnterprise, extensionEnterprise, platformUpgrade, auditEnterprise, containerLog, monitarEnterprise);

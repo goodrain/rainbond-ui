@@ -13,8 +13,11 @@ function callbackDomain(uri = '') {
   return uri.replace(/\/console\/oauth\/(?:identity\/callback|redirect)$/, '');
 }
 
-function providerLabel(type) {
-  return type === 'auth0' ? 'Auth0' : type === 'feishu' ? 'Feishu' : type;
+function providerLabel(type, customLabel) {
+  if (type === 'auth0') return 'Auth0';
+  if (type === 'feishu') return 'Feishu';
+  if (type === 'custom') return customLabel || '自定义';
+  return type;
 }
 
 function identityErrorCode(error) {
@@ -41,6 +44,71 @@ function isValidHttpsOrigin(value) {
   }
 }
 
+function normalizeCustomEndpointPath(pathValue) {
+  const trimmed = typeof pathValue === 'string' ? pathValue.trim() : '';
+  if (!trimmed) {
+    return '';
+  }
+  if (/^https?:\/\//i.test(trimmed)) {
+    return trimmed;
+  }
+  return `/${trimmed.replace(/^\/+/, '')}`;
+}
+
+function isValidCustomEndpointPath(value) {
+  if (typeof value !== 'string' || !value.trim() || /\s/.test(value.trim())) {
+    return false;
+  }
+  const trimmed = value.trim();
+  if (trimmed.startsWith('//') || trimmed.includes('#')) {
+    return false;
+  }
+  if (/^https?:\/\//i.test(trimmed)) {
+    try {
+      const url = new URL(trimmed);
+      return !url.username && !url.password && Boolean(url.pathname) && url.pathname !== '/';
+    } catch (error) {
+      return false;
+    }
+  }
+  const normalized = normalizeCustomEndpointPath(trimmed);
+  return normalized.length > 1 && !normalized.startsWith('//');
+}
+
+function buildCustomEndpointUrl(homeUrl, pathValue) {
+  const base = String(homeUrl || '').trim().replace(/\/+$/, '');
+  const normalizedPath = normalizeCustomEndpointPath(pathValue);
+  if (!normalizedPath) {
+    return '';
+  }
+  if (/^https?:\/\//i.test(normalizedPath)) {
+    return normalizedPath;
+  }
+  return base ? `${base}${normalizedPath}` : normalizedPath;
+}
+
+function extractCustomEndpointPath(fullUrl, homeUrl, fallback = '') {
+  const full = String(fullUrl || '').trim();
+  if (!full) {
+    return fallback;
+  }
+  const base = String(homeUrl || '').trim().replace(/\/+$/, '');
+  if (base && full.startsWith(base)) {
+    const rest = full.slice(base.length);
+    if (!rest || rest === '/') {
+      return fallback;
+    }
+    return rest.startsWith('/') ? rest : `/${rest}`;
+  }
+  try {
+    const parsed = new URL(full);
+    const extracted = `${parsed.pathname || ''}${parsed.search || ''}`;
+    return extracted && extracted !== '/' ? extracted : fallback;
+  } catch (error) {
+    return full.startsWith('/') ? full : `/${full}`;
+  }
+}
+
 function providerAuthorizeUrl(value) {
   try {
     const url = new URL(value);
@@ -51,7 +119,14 @@ function providerAuthorizeUrl(value) {
 }
 
 function platformOAuthPayload(values) {
-  const { redirect_domain, tenant_key, ...rest } = values;
+  const {
+    redirect_domain,
+    tenant_key,
+    auth_path,
+    access_token_path,
+    api_path,
+    ...rest
+  } = values;
   const oauth_type = String(values.oauth_type || '').toLowerCase();
   const identity = isIdentityType(oauth_type);
   const homes = {
@@ -60,10 +135,13 @@ function platformOAuthPayload(values) {
     dingtalk: 'https://oapi.dingtalk.com',
     feishu: 'https://open.feishu.cn'
   };
+  const cleanHome = oauth_type === 'custom'
+    ? String(values.home_url || '').trim().replace(/\/+$/, '')
+    : (homes[oauth_type] || values.home_url);
   const payload = {
     ...rest,
     oauth_type,
-    home_url: homes[oauth_type] || values.home_url,
+    home_url: cleanHome,
     redirect_uri: String(redirect_domain || '').replace(/\/$/, '') + callbackPath(oauth_type),
     auto_create_user: (identity || oauth_type === 'gitlab') && values.auto_create_user === true,
     is_console: true,
@@ -73,15 +151,36 @@ function platformOAuthPayload(values) {
     payload.is_git = false;
     payload.provider_config = oauth_type === 'feishu' ? { tenant_key: tenant_key || '' } : {};
     if (!payload.client_secret) delete payload.client_secret;
+  } else if (oauth_type === 'custom') {
+    payload.is_git = false;
+    payload.auth_path = normalizeCustomEndpointPath(auth_path);
+    payload.access_token_path = normalizeCustomEndpointPath(access_token_path);
+    payload.api_path = normalizeCustomEndpointPath(api_path);
+    payload.auth_url = buildCustomEndpointUrl(cleanHome, auth_path) || values.auth_url || '';
+    payload.access_token_url = buildCustomEndpointUrl(cleanHome, access_token_path) || values.access_token_url || '';
+    payload.api_url = buildCustomEndpointUrl(cleanHome, api_path) || values.api_url || '';
   }
   return payload;
 }
 
 function privateOAuthRecords(records = []) {
-  return records.filter(item => !item.system && !isIdentityType(item.oauth_type)).map(item => ({ ...item }));
+  return records
+    .filter(item => !item.system && !isIdentityType(item.oauth_type) && item.oauth_type !== 'custom')
+    .map(item => ({ ...item }));
 }
 
 module.exports = {
-  isIdentityType, callbackPath, callbackDomain, providerLabel, identityErrorCode,
-  isValidHttpsOrigin, providerAuthorizeUrl, platformOAuthPayload, privateOAuthRecords
+  isIdentityType,
+  callbackPath,
+  callbackDomain,
+  providerLabel,
+  identityErrorCode,
+  isValidHttpsOrigin,
+  normalizeCustomEndpointPath,
+  isValidCustomEndpointPath,
+  buildCustomEndpointUrl,
+  extractCustomEndpointPath,
+  providerAuthorizeUrl,
+  platformOAuthPayload,
+  privateOAuthRecords
 };

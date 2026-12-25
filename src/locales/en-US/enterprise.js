@@ -1934,7 +1934,23 @@ const identityOAuth = {
   "identity.error.identity_conflict": "The identity or account has another binding. Contact your administrator.",
   "identity.error.identity_unavailable": "The identity service or linked account is unavailable. Contact your administrator.",
   "identity.error.invalid_flow": "This authentication flow has expired. Start sign-in or binding again.",
-  "identity.error.authentication_failed": "Authentication failed. Retry or check the identity service configuration."
+  "identity.error.authentication_failed": "Authentication failed. Retry or check the identity service configuration.",
+  "identity.custom.label": "Custom",
+  "identity.custom.home_url.placeholder": "e.g. https://iam.qiuer.net",
+  "identity.custom.home_url.help": "Enter the SSO base URL (e.g. https://iam.qiuer.net); configure endpoint paths below.",
+  "identity.custom.auth_path": "Authorize Path",
+  "identity.custom.auth_path.required": "Enter the authorization endpoint path",
+  "identity.custom.auth_path.placeholder": "e.g. /esc-sso/oauth2.0/authorize",
+  "identity.custom.auth_path.help": "Path appended directly to the service URL for authorization redirects.",
+  "identity.custom.token_path": "Access Token Path",
+  "identity.custom.token_path.required": "Enter the access token endpoint path",
+  "identity.custom.token_path.placeholder": "e.g. /esc-sso/oauth2.0/accessToken or /oauth/token",
+  "identity.custom.token_path.help": "Path used to exchange the authorization code for an access token.",
+  "identity.custom.api_path": "UserInfo Path",
+  "identity.custom.api_path.required": "Enter the userinfo endpoint path",
+  "identity.custom.api_path.placeholder": "e.g. /esc-sso/oauth2.0/profile or /oauth/userinfo",
+  "identity.custom.api_path.help": "Path used to fetch the authenticated user profile.",
+  "identity.custom.path.invalid": "Enter a valid endpoint path starting with / (no spaces or #)"
 };
 
 export default Object.assign({}, identityOAuth, enterpriseOverview, applicationMarket, enterpriseTeamManagement, enterpriseColony, enterpriseUser, enterpriseSetting, otherEnterprise, LogEnterprise, extensionEnterprise, platformUpgrade, auditEnterprise, containerLog, monitarEnterprise);

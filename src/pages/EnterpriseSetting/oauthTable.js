@@ -269,7 +269,7 @@ export default class OauthTable extends PureComponent {
               {
                 title: formatMessage({id:'enterpriseSetting.basicsSetting.serve.Modal.table.oauth_type'}),
                 dataIndex: 'oauth_type',
-                render: providerLabel,
+                render: value => providerLabel(value, formatMessage({ id: 'identity.custom.label' })),
                 key: '1',
                 width: '10%'
               },
