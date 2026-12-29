@@ -143,7 +143,7 @@ function platformOAuthPayload(values) {
     oauth_type,
     home_url: cleanHome,
     redirect_uri: String(redirect_domain || '').replace(/\/$/, '') + callbackPath(oauth_type),
-    auto_create_user: (identity || oauth_type === 'gitlab') && values.auto_create_user === true,
+    auto_create_user: (identity || oauth_type === 'gitlab' || oauth_type === 'custom') && values.auto_create_user === true,
     is_console: true,
     system: true
   };

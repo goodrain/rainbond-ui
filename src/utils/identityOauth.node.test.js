@@ -90,4 +90,19 @@ assert.strictEqual(customPayload.access_token_url, 'https://iam.qiuer.net/esc-ss
 assert.strictEqual(customPayload.api_url, 'https://iam.qiuer.net/esc-sso/oauth2.0/profile');
 assert.strictEqual(customPayload.redirect_uri, 'https://rainbond-lab.gtjaqh.cloud/console/oauth/redirect');
 assert.strictEqual(customPayload.is_git, false);
+assert.strictEqual(customPayload.auto_create_user, false);
+
+const customAutoCreatePayload = platformOAuthPayload({
+  name: '竹云SSO',
+  oauth_type: 'custom',
+  home_url: 'https://iam.qiuer.net/',
+  auth_path: '/esc-sso/oauth2.0/authorize',
+  access_token_path: '/esc-sso/oauth2.0/accessToken',
+  api_path: '/esc-sso/oauth2.0/profile',
+  client_id: 'f7318ccc55954e4cd578',
+  client_secret: 'sec-1',
+  redirect_domain: 'https://rainbond-lab.gtjaqh.cloud/',
+  auto_create_user: true
+});
+assert.strictEqual(customAutoCreatePayload.auto_create_user, true);
 console.log('identity OAuth payload, privacy and error contract tests passed');

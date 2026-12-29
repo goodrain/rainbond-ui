@@ -1950,7 +1950,8 @@ const identityOAuth = {
   "identity.custom.api_path.required": "Enter the userinfo endpoint path",
   "identity.custom.api_path.placeholder": "e.g. /esc-sso/oauth2.0/profile or /oauth/userinfo",
   "identity.custom.api_path.help": "Path used to fetch the authenticated user profile.",
-  "identity.custom.path.invalid": "Enter a valid endpoint path starting with / (no spaces or #)"
+  "identity.custom.path.invalid": "Enter a valid endpoint path starting with / (no spaces or #)",
+  "identity.custom.provision.help": "Create a regular Rainbond account when a new user authenticates with this custom OAuth service. An administrator grants team access afterward. This setting is independent of public registration."
 };
 
 export default Object.assign({}, identityOAuth, enterpriseOverview, applicationMarket, enterpriseTeamManagement, enterpriseColony, enterpriseUser, enterpriseSetting, otherEnterprise, LogEnterprise, extensionEnterprise, platformUpgrade, auditEnterprise, containerLog, monitarEnterprise);

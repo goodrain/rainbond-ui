@@ -66,7 +66,7 @@ class CreateOAuthForm extends PureComponent {
         this.props.onOk({
           ...values,
           auto_create_user: this.props.type !== 'private' &&
-            (values.oauth_type === 'gitlab' || isIdentityType(values.oauth_type)) && values.auto_create_user === true
+            (values.oauth_type === 'gitlab' || values.oauth_type === 'custom' || isIdentityType(values.oauth_type)) && values.auto_create_user === true
         });
       }
     });
@@ -364,7 +364,7 @@ class CreateOAuthForm extends PureComponent {
               {formatMessage({ id: identity ? 'identity.callback.help' : 'enterpriseSetting.basicsSetting.serve.form.label.redirect_domain.desc' })}
             </div>
           </Form.Item>
-          {type !== 'private' && (oauthType === 'gitlab' || identity) && (
+          {type !== 'private' && (oauthType === 'gitlab' || isCustom || identity) && (
             <Form.Item
               className={styles.clearConform}
               {...formItemLayout}
@@ -380,7 +380,13 @@ class CreateOAuthForm extends PureComponent {
                 />
               )}
               <div className={styles.conformDesc}>
-                {formatMessage({ id: identity ? (oauthType === 'feishu' ? 'identity.feishu.provision.help' : 'identity.auth0.provision.help') : 'enterpriseSetting.basicsSetting.serve.form.label.auto_create_user.desc' })}
+                {formatMessage({
+                  id: identity
+                    ? (oauthType === 'feishu' ? 'identity.feishu.provision.help' : 'identity.auth0.provision.help')
+                    : isCustom
+                      ? 'identity.custom.provision.help'
+                      : 'enterpriseSetting.basicsSetting.serve.form.label.auto_create_user.desc'
+                })}
               </div>
             </Form.Item>
           )}

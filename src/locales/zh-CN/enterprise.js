@@ -1973,7 +1973,8 @@ const identityOAuth = {
   "identity.custom.api_path.required": "请输入获取用户信息的接口路径",
   "identity.custom.api_path.placeholder": "例如：/esc-sso/oauth2.0/profile 或 /oauth/userinfo",
   "identity.custom.api_path.help": "填写获取当前登录用户信息的接口路径。",
-  "identity.custom.path.invalid": "请输入以 / 开头的有效接口路径（不能包含空格或 #）"
+  "identity.custom.path.invalid": "请输入以 / 开头的有效接口路径（不能包含空格或 #）",
+  "identity.custom.provision.help": "开启后，通过此自定义 OAuth 认证的新用户将自动创建 Rainbond 普通账号，后续由管理员加入团队并授权。此设置独立于公开注册。"
 };
 
 export default Object.assign({}, identityOAuth, enterpriseOverview, applicationMarket, enterpriseTeamManagement, enterpriseColony, enterpriseUser, enterpriseSetting, otherEnterprise, LogEnterprise, extensionEnterprise, platformUpgrade, auditEnterprise, containerLog, monitarEnterprise);
