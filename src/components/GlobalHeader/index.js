@@ -27,6 +27,13 @@ import { isPluginBaseId, shouldFetchUserBalanceForPlugins } from '../../utils/pl
 import { isRainbondInfoAgentEnabled } from '../../utils/agentVisibility';
 import { buildPortalSsoUrl } from '../../utils/portal';
 import { cacheCopilotPluginNameFromList } from '../../services/agent';
+import {
+  getCachedAgentHostRegion,
+  setCachedAgentHostRegion,
+  clearCachedAgentHostRegion,
+  pickAgentHostRegion,
+  resolveAgentPluginHostRegion
+} from '../../utils/agentHostRegion';
 import * as agentLauncherAction from './agentLauncherAction';
 import { isSuccessfulPluginResponse } from '../../utils/pluginInitialization';
 
@@ -150,6 +157,7 @@ class GlobalHeader extends PureComponent {
     this.lastPluginListKey = null;
     this.lastAgentAccessKey = null;
     this.lastAgentPluginFetchKey = null;
+    this.lastTeamCrossRegionProbeKey = null;
     this.agentPluginFetchInFlight = false;
     this.agentPluginFetchGeneration = 0;
     this.agentPluginRequest = null;
@@ -197,6 +205,7 @@ class GlobalHeader extends PureComponent {
       this.lastPluginListKey = null;
       this.lastAgentAccessKey = null;
       this.lastAgentPluginFetchKey = null;
+      this.lastTeamCrossRegionProbeKey = null;
       this.agentPluginFetchGeneration += 1;
       this.agentPluginRequest = null;
       this.agentPluginFetchInFlight = false;
@@ -357,15 +366,31 @@ class GlobalHeader extends PureComponent {
     return true;
   };
 
-  syncPluginStatusFromList = (pluginsList, pluginsLoaded) => {
+  recordAgentHostRegion = (enterpriseId, hostRegions, allSucceeded) => {
+    if (!enterpriseId) {
+      return;
+    }
+    const chosenRegion = pickAgentHostRegion(hostRegions, globalUtil.getCurrRegionName());
+    if (chosenRegion) {
+      setCachedAgentHostRegion(enterpriseId, chosenRegion);
+    } else if (allSucceeded) {
+      clearCachedAgentHostRegion(enterpriseId);
+    }
+  };
+
+  syncPluginStatusFromList = (pluginsList, pluginsLoaded, options = {}) => {
     if (!pluginsLoaded) {
       return;
     }
 
+    const source = options.source || 'region';
+    const isEnterpriseScope = source === 'enterprise';
+    const enterpriseId = this.getEnterpriseId();
+    const regionName = globalUtil.getCurrRegionName();
     const pluginList = Array.isArray(pluginsList) ? pluginsList : [];
-    const pluginListKey = pluginList
+    const pluginListKey = `${source}:${regionName || ''}:${pluginList
       .map(item => `${item.name || ''}:${item.plugin_id || ''}:${item.enable_status || item.status || ''}:${item.installed}`)
-      .join('|');
+      .join('|')}`;
     if (this.lastPluginListKey === pluginListKey) {
       this.loadAgentAccessState();
       return;
@@ -373,8 +398,39 @@ class GlobalHeader extends PureComponent {
     this.lastPluginListKey = pluginListKey;
 
     cacheCopilotPluginNameFromList(pluginList);
-    const hasAgentPlugin = pluginList.some(item => this.isInstalledPlugin(item, 'rainbond-agent'));
+    const hasAgentInList = pluginList.some(item => this.isInstalledPlugin(item, 'rainbond-agent'));
     const hasBillPlugin = shouldFetchUserBalanceForPlugins(pluginList);
+
+    if (hasAgentInList && !isEnterpriseScope && enterpriseId && regionName) {
+      setCachedAgentHostRegion(enterpriseId, regionName);
+    }
+
+    let hasAgentPlugin = hasAgentInList;
+    if (!hasAgentInList && !isEnterpriseScope && this.checkIsTeamView()) {
+      const cachedHostRegion = enterpriseId ? getCachedAgentHostRegion(enterpriseId) : '';
+      if (cachedHostRegion && cachedHostRegion !== regionName) {
+        hasAgentPlugin = true;
+      } else {
+        if (cachedHostRegion && cachedHostRegion === regionName) {
+          clearCachedAgentHostRegion(enterpriseId);
+        }
+        const probeKey = `${enterpriseId}:${regionName}:${this.props.pluginInitializationScope || ''}:${this.props.pluginInitializationVersion || 0}`;
+        if (enterpriseId && this.lastTeamCrossRegionProbeKey !== probeKey) {
+          this.lastTeamCrossRegionProbeKey = probeKey;
+          this.setState(
+            { showBill: hasBillPlugin },
+            () => {
+              if (hasBillPlugin) {
+                this.fetchBalance();
+              }
+            }
+          );
+          this.fetchAgentPluginStatus({ force: true });
+          return;
+        }
+      }
+    }
+
     this.props.dispatch({
       type: 'agent/saveEntryGate',
       payload: {
@@ -388,10 +444,11 @@ class GlobalHeader extends PureComponent {
           })
       }
     });
-    const enterpriseId = this.getEnterpriseId();
-    const regionName = globalUtil.getCurrRegionName();
-    if (hasAgentPlugin && enterpriseId && regionName) {
-      this.scheduleAgentUpdate(enterpriseId, [regionName]);
+    const updateRegion = hasAgentInList
+      ? regionName
+      : (enterpriseId ? getCachedAgentHostRegion(enterpriseId) : '');
+    if (hasAgentPlugin && enterpriseId && updateRegion) {
+      this.scheduleAgentUpdate(enterpriseId, [updateRegion]);
     }
 
     this.setState(
@@ -494,7 +551,10 @@ class GlobalHeader extends PureComponent {
       if (!uniqueRegionNames.length) {
         if (canConfirmEmpty) {
           this.lastAgentPluginFetchKey = fetchKey;
-          this.syncPluginStatusFromList([], true);
+          if (typeof this.recordAgentHostRegion === 'function') {
+            this.recordAgentHostRegion(enterpriseId, [], true);
+          }
+          this.syncPluginStatusFromList([], true, { source: 'enterprise' });
         }
         complete(canConfirmEmpty ? 'missing' : this.state.agentPluginStatus);
         return;
@@ -503,6 +563,7 @@ class GlobalHeader extends PureComponent {
       let pending = uniqueRegionNames.length;
       let successCount = 0;
       let pluginList = [];
+      let agentHostRegions = [];
 
       const finish = () => {
         if (!isCurrent()) return;
@@ -516,8 +577,11 @@ class GlobalHeader extends PureComponent {
         const hasAgentPlugin = pluginList.some(item => this.isInstalledPlugin(item, 'rainbond-agent'));
         if (allSucceeded || hasAgentPlugin) {
           if (allSucceeded) this.lastAgentPluginFetchKey = fetchKey;
+          if (typeof this.recordAgentHostRegion === 'function') {
+            this.recordAgentHostRegion(enterpriseId, agentHostRegions, allSucceeded);
+          }
           cacheCopilotPluginNameFromList(pluginList);
-          this.syncPluginStatusFromList(pluginList, true);
+          this.syncPluginStatusFromList(pluginList, true, { source: 'enterprise' });
           const nextStatus = hasAgentPlugin ? 'installed' : 'missing';
           complete(nextStatus);
           return;
@@ -534,6 +598,9 @@ class GlobalHeader extends PureComponent {
           if (isSuccessfulPluginResponse(res)) {
             successCount += 1;
             pluginList = pluginList.concat(res.list);
+            if (res.list.some(item => this.isInstalledPlugin(item, 'rainbond-agent'))) {
+              agentHostRegions.push(regionName);
+            }
           }
           finish();
         };
@@ -850,7 +917,11 @@ class GlobalHeader extends PureComponent {
       enterprise?.enterprise_id ||
       globalUtil.getCurrEnterpriseId() ||
       eid;
-    const regionName = this.getFallbackPluginRegionName() || 'rainbond';
+    const regionName = resolveAgentPluginHostRegion({
+      enterpriseId,
+      currentRegion: globalUtil.getCurrRegionName(),
+      fallbackRegion: this.getFallbackPluginRegionName()
+    });
 
     return enterpriseId ? `/enterprise/${enterpriseId}/plugins/${regionName}/rainbond-agent` : '';
   };

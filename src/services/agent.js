@@ -1,5 +1,9 @@
 import cookie from '../utils/cookie';
 import globalUtil from '../utils/global';
+import {
+  getCachedAgentHostRegion,
+  resolveCopilotApiRegion
+} from '../utils/agentHostRegion';
 import agentPayload from './agentPayload';
 import * as agentStream from './agentStream';
 
@@ -22,9 +26,13 @@ let cachedCopilotPluginName = '';
 // copilot 后端 API 经 console 的插件后端代理访问，路径形如：
 //   /console/regions/{region}/backend/plugins/{plugin}/api/v1/copilot/...
 // 这样无论控制台是域名还是 IP:端口访问都同源可达。region 取当前页面 region，
-// 企业级页面 URL 不含 region 段时回退到 region_name cookie。
+// 企业级页面 URL 不含 region 段时优先使用当前企业已发现的 AI 助手宿主集群，再回退到 region_name cookie。
 function resolveCopilotRegion() {
-  return globalUtil.getCurrRegionName() || cookie.get('region_name') || '';
+  return resolveCopilotApiRegion({
+    enterpriseId: globalUtil.getCurrEnterpriseId(),
+    currentRegion: globalUtil.getCurrRegionName(),
+    cookieRegion: cookie.get('region_name')
+  });
 }
 
 function readCachedCopilotPluginName() {
@@ -80,7 +88,7 @@ async function resolveCopilotPluginName() {
   }
 
   const enterpriseId = globalUtil.getCurrEnterpriseId();
-  const region = resolveCopilotRegion();
+  const region = getCachedAgentHostRegion(enterpriseId) || resolveCopilotRegion();
   if (!enterpriseId || !region) {
     return DEFAULT_COPILOT_PLUGIN_NAME;
   }
