@@ -66,18 +66,38 @@ function pageFixture(options = {}) {
     if (name.endsWith('.less')) return {};
     throw new Error(`Unexpected page dependency: ${name}`);
   };
-  const window = { localStorage: { getItem: key => values.get(key) || null, setItem: (key, value) => values.set(key, value) } };
+  const window = {
+    localStorage: {
+      getItem: key => values.get(key) || null,
+      setItem: (key, value) => values.set(key, value),
+      removeItem: key => values.delete(key)
+    }
+  };
   vm.runInNewContext(source, { module, exports: module.exports, require: fakeRequire, window,
     setTimeout: callback => { timers.push(callback); return timers.length; }, clearTimeout: () => {} });
   const clusters = options.clusters || names.map(region_name => ({ region_name }));
-  const page = new module.exports.default({ cluster_info: clusters, dispatch: action => {
-    calls.push({ operation: 'clusters', enterprise: action.payload.enterprise_id });
-    action.callback({ list: options.freshClusters || clusters });
-  } });
+  const page = new module.exports.default({
+    cluster_info: clusters,
+    rainbondInfo: options.rainbondInfo,
+    dispatch: action => {
+      if (action.type === 'global/fetchRainbondInfo') {
+        calls.push({ operation: 'rainbondInfo' });
+        if (action.callback) action.callback(options.refreshedRainbondInfo || options.rainbondInfo || {});
+        return;
+      }
+      calls.push({ operation: 'clusters', enterprise: action.payload.enterprise_id });
+      if (options.clustersError && options.clustersError()) {
+        action.handleError(new Error('clusters unavailable'));
+        return;
+      }
+      action.callback({ list: options.freshClusters || clusters });
+    }
+  });
   page.setState = (patch, callback) => { page.state = { ...page.state, ...patch }; if (callback) callback(); };
   page.request = async payload => {
     calls.push(payload);
-    if (payload.operation === 'images') return { response_data: options.images || targets };
+    if (payload.operation === 'versions') return options.versionsReply ? options.versionsReply(payload) : { response_data: [] };
+    if (payload.operation === 'images') return options.imagesReply ? options.imagesReply(payload) : { response_data: options.images || targets };
     return options.reply ? options.reply(payload) : Promise.reject(new Error('fixture disconnected'));
   };
   return { page, calls, timers, values };
@@ -208,13 +228,90 @@ for (const mutation of [saved => { delete saved.regions[1].targets['rbd-app-ui']
 
 test('a legitimate nonempty original subset remains a subset through submission, storage and polling', async () => {
   const original = { 'rbd-worker': targets['rbd-worker'], 'rbd-app-ui': targets['rbd-app-ui'] };
+  let phaseState = 'Upgrading';
   const fixture = await submitted({ images: original, reply: payload => payload.operation === 'start'
-    ? receipt(plan(original)) : status(payload.regionPlan) });
+    ? receipt(plan(original)) : status(payload.regionPlan, phaseState) });
+  assert.equal(fixture.page.state.rollout.phase, 'pending');
+  assert.deepEqual(JSON.parse(fixture.values.get(fixture.page.storageKey())).targets, original);
+  phaseState = 'Completed';
+  await fixture.page.poll(); await settle();
   assert.equal(fixture.page.state.rollout.phase, 'completed');
   const polls = fixture.calls.filter(call => call.operation === 'status');
-  assert.deepEqual(polls.map(call => Object.keys(call.targets).length), [2, 1]);
+  assert.deepEqual(polls.slice(-2).map(call => Object.keys(call.targets).length), [2, 1]);
   assert(polls.every(call => call.targets['rbd-api'] === undefined && call.targets['rbd-chaos'] === undefined));
-  assert.deepEqual(JSON.parse(fixture.values.get(fixture.page.storageKey())).targets, original);
+  assert.equal(fixture.values.get(fixture.page.storageKey()), undefined);
+  assert.equal(fixture.calls.filter(call => call.operation === 'rainbondInfo').length, 1);
+});
+
+test('verified completion clears localStorage and refreshes platform version; post-upgrade reload returns directly to current version view', async () => {
+  const first = await submitted();
+  assert.notEqual(first.values.get(first.page.storageKey()), undefined);
+
+  const resumed = pageFixture({
+    values: first.values,
+    rainbondInfo: { version: { value: 'v6.13.0-release-abc1234-2026-12-29-14' } },
+    versionsReply: () => ({ response_data: ['v6.13.0-release'] }),
+    reply: payload => status(payload.regionPlan, 'Completed')
+  });
+  await resumed.page.restore(); await settle();
+  assert.equal(resumed.calls.filter(call => call.operation === 'status').length, 2);
+  assert.equal(resumed.values.get(resumed.page.storageKey()), undefined);
+  assert.equal(resumed.page.state.rollout, null);
+  assert.equal(resumed.page.state.completedBannerVersion, 'v6.13.0');
+  assert.equal(resumed.page.state.feedStatus, 'up_to_date');
+  assert.equal(resumed.calls.filter(call => call.operation === 'rainbondInfo').length, 1);
+});
+
+test('restore auto-retries on transient Console restart errors for proved records, then resumes live polling', async () => {
+  const first = await submitted();
+  let offline = true;
+  const resumed = pageFixture({
+    values: first.values,
+    imagesReply: () => {
+      if (offline) return Promise.reject(new Error('502 Bad Gateway'));
+      return { response_data: targets };
+    },
+    reply: payload => status(payload.regionPlan, 'Upgrading')
+  });
+  await resumed.page.restore(); await settle();
+  assert.equal(resumed.page.state.restoring, true);
+  assert.equal(resumed.page.state.reconnecting, true);
+  assert.equal(resumed.page.state.rollout.phase, 'pending');
+  assert.equal(resumed.timers.length, 1);
+  assert.equal(resumed.calls.filter(call => call.operation === 'status').length, 0);
+
+  offline = false;
+  await resumed.timers[0](); await settle();
+  assert.equal(resumed.page.state.restoring, false);
+  assert.equal(resumed.page.state.reconnecting, false);
+  assert.equal(resumed.page.state.rollout.phase, 'pending');
+  assert.equal(resumed.calls.filter(call => call.operation === 'status').length, 2);
+});
+
+test('loadVersions distinguishes up_to_date from unavailable feed', async () => {
+  const upToDate = pageFixture({
+    rainbondInfo: { version: { value: 'v6.13.1-release-4313116-2026-12-15-05' } },
+    versionsReply: () => ({ response_data: ['v6.13.1-release', 'v6.13.0-release'] })
+  });
+  await upToDate.page.loadVersions(); await settle();
+  assert.equal(upToDate.page.state.feedStatus, 'up_to_date');
+  assert.deepEqual(upToDate.page.state.versions, []);
+
+  const offline = pageFixture({
+    rainbondInfo: { version: { value: 'v6.13.1-release-4313116-2026-12-15-05' } },
+    versionsReply: () => ({ response_data: [] })
+  });
+  await offline.page.loadVersions(); await settle();
+  assert.equal(offline.page.state.feedStatus, 'unavailable');
+  assert.deepEqual(offline.page.state.versions, []);
+});
+
+test('failed rollout retains localStorage record across reload so admin never misses failures', async () => {
+  const first = await submitted({
+    reply: payload => payload.operation === 'start' ? receipt() : status(payload.regionPlan, 'Failed')
+  });
+  assert.equal(first.page.state.rollout.phase, 'failed');
+  assert.notEqual(first.values.get(first.page.storageKey()), undefined);
 });
 
 test('every original extra role must be preserved instead of silently dropping it from regional targets', async () => {
