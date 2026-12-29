@@ -64,11 +64,24 @@ export async function getOnlineUpgradePlan(targets, expectedRegionNames) {
   return { ...response, upgrade_request_phase: 'preview' };
 }
 
-export async function submitOnlineUpgrade(targets, expectedRegionNames) {
+export async function submitOnlineUpgrade(targets, expectedRegionNames, version = '') {
   const preview = await getOnlineUpgradePlan(targets, expectedRegionNames);
   if (preview.__onlineUpgradeRequestFailure) return preview;
   // The Console independently revalidates the plan; retain the original flat map.
-  return onlineRequest('/console/update', { method: 'post', data: JSON.stringify(targets) });
+  const headers = version ? { 'X-Upgrade-Version': version } : undefined;
+  return onlineRequest('/console/update', { method: 'post', data: JSON.stringify(targets), headers });
+}
+
+export function getOnlineUpgradeRecord() {
+  return onlineRequest('/console/update/record', { method: 'get' });
+}
+
+export function updateOnlineUpgradeRecord(action, recordId = '') {
+  if (!['complete', 'dismiss'].includes(action)) return Promise.resolve(failureResponse());
+  return onlineRequest('/console/update/record', {
+    method: 'post',
+    data: JSON.stringify({ action, record_id: recordId || '' })
+  });
 }
 
 export function getOnlineUpgradeStatus(regionName, targets) {
@@ -92,14 +105,16 @@ export function getOnlineUpgradeImages(version) {
   return onlineRequest(`/console/update/versions/${encodeURIComponent(version)}/images`, { method: 'get' });
 }
 
-export function requestOnlineUpgrade({ operation, version, region, targets, expectedRegionNames } = {}) {
+export function requestOnlineUpgrade({ operation, version, region, targets, expectedRegionNames, action, recordId } = {}) {
   switch (operation) {
     case 'versions': return getOnlineUpgradeVersions();
     case 'details': return getOnlineUpgradeVersion(version);
     case 'images': return getOnlineUpgradeImages(version);
     case 'plan': return getOnlineUpgradePlan(targets, expectedRegionNames);
-    case 'start': return submitOnlineUpgrade(targets, expectedRegionNames);
+    case 'start': return submitOnlineUpgrade(targets, expectedRegionNames, version);
     case 'status': return getOnlineUpgradeStatus(region, targets);
+    case 'record': return getOnlineUpgradeRecord();
+    case 'recordUpdate': return updateOnlineUpgradeRecord(action, recordId);
     default: return Promise.resolve(failureResponse());
   }
 }

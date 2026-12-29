@@ -46,6 +46,25 @@ const hasSavedProof = candidate => Boolean(
       && Array.isArray(candidate.regions))
   )
 );
+const isEmptyObject = value => Boolean(value && typeof value === 'object' && !Array.isArray(value) && Object.keys(value).length === 0);
+const serverRecordToCandidate = record => {
+  if (!record || typeof record !== 'object' || Array.isArray(record)) return null;
+  if (!['submitting', 'upgrading', 'partial_failed'].includes(record.status)) return null;
+  const targets = record.original_targets;
+  const expectedRegionNames = record.expected_regions;
+  if (!validTargets(targets) || !Array.isArray(expectedRegionNames) || !expectedRegionNames.length) return null;
+  const version = typeof record.version === 'string' && record.version ? record.version : 'platform-upgrade';
+  return {
+    recordId: typeof record.record_id === 'string' ? record.record_id : '',
+    version,
+    targets,
+    expectedRegionNames,
+    plan: record.plan || null,
+    submissionReceipt: record.submission_receipt || null,
+    fromServerRecord: true,
+    serverStatus: record.status
+  };
+};
 const localizeStatus = status => {
   if (status === 'Completed') return t('statusCompleted');
   if (status === 'Upgrading') return t('statusUpgrading');
@@ -99,11 +118,13 @@ export default class OnlineUpgrade extends PureComponent {
   };
   persist = rollout => {
     if (rollout.legacy) return;
-    const { version, targets, expectedRegionNames, plan, submissionReceipt } = rollout;
+    const { recordId, version, targets, expectedRegionNames, plan, submissionReceipt, hadSubmissionError, submissionError } = rollout;
     try {
       window.localStorage.setItem(this.storageKey(), JSON.stringify({
+        ...(recordId ? { recordId } : {}),
         version, targets, expectedRegionNames,
-        plan: plan || null, submissionReceipt: submissionReceipt || null
+        plan: plan || null, submissionReceipt: submissionReceipt || null,
+        ...(hadSubmissionError ? { hadSubmissionError: true, submissionError: submissionError || '' } : {})
       }));
     } catch (_) { /* Optional recovery. */ }
   };
@@ -113,6 +134,22 @@ export default class OnlineUpgrade extends PureComponent {
         window.localStorage.removeItem(this.storageKey());
       }
     } catch (_) { /* Optional cleanup. */ }
+  };
+  fetchServerRecord = async () => {
+    try {
+      const response = await this.request({ operation: 'record' });
+      if (response?.__onlineUpgradeRequestFailure) return null;
+      const envelope = response?.response_data && typeof response.response_data === 'object' ? response.response_data : response;
+      const data = envelope?.data && typeof envelope.data === 'object' ? envelope.data : envelope;
+      const record = data?.record || data?.bean || null;
+      return serverRecordToCandidate(record);
+    } catch (_) {
+      return null;
+    }
+  };
+  syncServerRecord = (action, recordId = '') => {
+    if (!recordId) return;
+    Promise.resolve(this.request({ operation: 'recordUpdate', action, recordId })).catch(() => {});
   };
   fetchClusters = () => new Promise((resolve, reject) => this.props.dispatch({
     type: 'region/fetchEnterpriseClusters', payload: { enterprise_id: globalUtil.getCurrEnterpriseId() },
@@ -139,18 +176,26 @@ export default class OnlineUpgrade extends PureComponent {
 
   restore = async () => {
     clearTimeout(this.timer);
-    const candidate = this.saved();
-    if (!candidate) return;
+    let candidate = this.saved();
     const generation = this.generation;
     const sequence = this.restoreSequence = (this.restoreSequence || 0) + 1;
+    if (!candidate || !hasSavedProof(candidate)) {
+      const serverCandidate = await this.fetchServerRecord();
+      if (!this.current(generation) || sequence !== this.restoreSequence) return;
+      if (serverCandidate) {
+        candidate = serverCandidate;
+      }
+    }
+    if (!candidate) return;
     const names = expectedUpgradeRegions(Array.isArray(candidate.expectedRegionNames)
       ? candidate.expectedRegionNames.map(region_name => ({ region_name })) : []);
     const unconfirmed = {
+      recordId: candidate.recordId || '',
       version: candidate.version, targets: candidate.targets, expectedRegionNames: names,
       regions: names.map(region_name => ({ region_name, components: [] })),
       phase: 'unconfirmed', unverified: true, fromRestore: true
     };
-    const retryable = hasSavedProof(candidate);
+    const retryable = hasSavedProof(candidate) || candidate.serverStatus === 'submitting';
     const initialRollout = retryable
       ? { ...unconfirmed, phase: 'pending', unverified: false }
       : unconfirmed;
@@ -159,6 +204,11 @@ export default class OnlineUpgrade extends PureComponent {
       if (typeof candidate.version !== 'string' || !candidate.version || !validTargets(candidate.targets) || !names.length) {
         throw nonRetryableError(t('restoreInvalid'));
       }
+      if (candidate.serverStatus === 'submitting' && !hasSavedProof(candidate)) {
+        this.setState({ rollout: initialRollout, restoring: true, reconnecting: true, restoreError: '' });
+        this.timer = setTimeout(this.restore, 2500);
+        return;
+      }
       if (!retryable) {
         throw nonRetryableError(t('restoreInvalid'));
       }
@@ -166,18 +216,23 @@ export default class OnlineUpgrade extends PureComponent {
         this.request({ operation: 'images', version: candidate.version }), this.fetchClusters()
       ]);
       if (!this.current(generation) || sequence !== this.restoreSequence) return;
-      if (!validTargets(images.response_data) || !sameUpgradeTargets(candidate.targets, images.response_data)
+      const feedImages = images && images.response_data;
+      const feedUnavailable = isEmptyObject(feedImages);
+      // When the external version feed is temporarily offline/empty, rely on the
+      // saved proved target map instead of discarding recovery into unconfirmed.
+      const referenceTargets = feedUnavailable ? candidate.targets : feedImages;
+      if (!validTargets(referenceTargets) || !sameUpgradeTargets(candidate.targets, referenceTargets)
         || !matchesExpectedUpgradeRegions(names, clusters)) {
         throw nonRetryableError(t('restoreMismatch'));
       }
       let plan;
       let submission;
       let legacy = false;
-      if (acceptedLegacyUpgrade(candidate, images.response_data, names)) {
+      if (acceptedLegacyUpgrade(candidate, referenceTargets, names)) {
         legacy = true;
       } else {
-        const validated = validateUpgradePlan(candidate.plan, images.response_data, names);
-        submission = normalizeUpgradeSubmission(candidate.submissionReceipt, images.response_data, names);
+        const validated = validateUpgradePlan(candidate.plan, referenceTargets, names);
+        submission = normalizeUpgradeSubmission(candidate.submissionReceipt, referenceTargets, names);
         if (!validated.success || !submission.plan || !sameUpgradePlans(validated.plan, submission.plan)) {
           throw nonRetryableError(t('restoreInvalid'));
         }
@@ -187,8 +242,12 @@ export default class OnlineUpgrade extends PureComponent {
         : plan.regions).map(region => ({ ...region, components: [], error: '' }));
       const failed = !legacy && !submission.success;
       const rollout = {
+        recordId: candidate.recordId || '',
         version: candidate.version, targets: { ...candidate.targets }, expectedRegionNames: [...names],
-        plan, submissionReceipt: candidate.submissionReceipt, legacy, regions, submissionFailed: failed,
+        plan, submissionReceipt: candidate.submissionReceipt, legacy, regions,
+        submissionFailed: failed,
+        hadSubmissionError: Boolean(failed || candidate.hadSubmissionError),
+        submissionError: failed ? (submission.errors.join('; ') || t('partialFailure')) : (candidate.submissionError || ''),
         fromRestore: true, phase: failed ? 'failed' : 'pending'
       };
       this.persist(rollout);
@@ -296,7 +355,9 @@ export default class OnlineUpgrade extends PureComponent {
   };
 
   dismissCompleted = () => {
+    const recordId = this.state.rollout?.recordId || '';
     this.clearSaved();
+    this.syncServerRecord('complete', recordId);
     this.setState({
       rollout: null,
       showRolloutDetails: false,
@@ -318,8 +379,10 @@ export default class OnlineUpgrade extends PureComponent {
       cancelText: t('cancel'),
       onOk: () => {
         if (this.disposed) return;
+        const recordId = this.state.rollout?.recordId || '';
         clearTimeout(this.timer);
         this.clearSaved();
+        this.syncServerRecord('dismiss', recordId);
         this.setState({
           rollout: null,
           restoring: false,
@@ -361,8 +424,17 @@ export default class OnlineUpgrade extends PureComponent {
       };
       this.persist(rollout);
       this.setState({ rollout });
-      const response = await this.request({ operation: 'start', targets, expectedRegionNames });
-      if (!this.current(generation)) return;
+      const response = await this.request({ operation: 'start', version, targets, expectedRegionNames });
+      const responseData = response?.response_data?.data || response?.data || response || {};
+      const activeDupRecord = (response?.status_code === 409 || response?._code === 409)
+        && responseData?.preflight_code === 'UPGRADE_ALREADY_IN_PROGRESS'
+        && serverRecordToCandidate(responseData.upgrade_record || responseData?.bean?.upgrade_record);
+      if (activeDupRecord) {
+        this.persist(activeDupRecord);
+        if (!this.current(generation)) return;
+        this.restore();
+        return;
+      }
       const result = normalizeUpgradeSubmission(response, targets, expectedRegionNames);
       const completeRegionSet = matchesExpectedUpgradeRegions(expectedRegionNames, result.regions);
       const plan = result.plan;
@@ -376,23 +448,29 @@ export default class OnlineUpgrade extends PureComponent {
       });
       const accepted = result.success && completeRegionSet && !!plan;
       const submissionReceipt = projectUpgradeReceipt(response);
+      const recordId = responseData?.upgrade_record?.record_id || '';
       rollout = {
-        ...rollout, plan, submissionReceipt, regions,
+        ...rollout, recordId, plan, submissionReceipt, regions,
         phase: accepted ? 'pending' : plan ? 'failed' : 'unconfirmed',
-        submissionFailed: !accepted, unverified: !plan, fromRestore: false
+        submissionFailed: !accepted,
+        hadSubmissionError: !accepted,
+        submissionError: accepted ? '' : (result.errors.join('; ') || t(plan ? 'partialFailure' : 'unconfirmed')),
+        unverified: !plan, fromRestore: false
       };
+      // Always persist the received receipt even if the user switched pages while POST was in flight.
       this.persist(rollout);
+      if (!this.current(generation)) return;
       this.setState({
         rollout, loading: false, error: accepted ? '' : t(plan ? 'partialFailure' : 'unconfirmed')
       }, () => { if (accepted) this.poll(); });
     } catch (error) {
-      if (!this.current(generation)) return;
       // Preserve exact targets when the response is lost during API replacement.
       // The administrator can explicitly refresh status without resubmitting.
       if (rollout) {
         rollout = { ...rollout, plan: null, submissionReceipt: null, unverified: true, phase: 'unconfirmed' };
         this.persist(rollout);
       }
+      if (!this.current(generation)) return;
       this.setState({
         loading: false, error: rollout ? t('unconfirmed') : messageOf(error),
         ...(rollout ? { rollout, reconnecting: false } : {})
@@ -452,12 +530,23 @@ export default class OnlineUpgrade extends PureComponent {
       if (!this.current(generation) || sequence !== this.pollSequence) return;
       const snapshots = regions.reduce((result, region) => ({ ...result, [region.region_name]: region.snapshot }), {});
       const complete = isUpgradeComplete(rollout.expectedRegionNames, snapshots, rollout.targets, rollout.legacy ? undefined : rollout.plan);
-      const failed = rollout.submissionFailed || regions.some(region => region.components.some(component => component.status === 'Failed'));
-      const reconnecting = !failed && regions.some(region => !region.snapshot.success);
+      const componentFailed = regions.some(region => region.components.some(component => component.status === 'Failed'));
+      const hadSubmissionError = Boolean(rollout.hadSubmissionError || rollout.submissionFailed);
+      // Fresh verified completion across every cluster overrides an earlier partial submission error
+      // while preserving hadSubmissionError / submissionError for audit visibility.
+      const failed = !complete && (rollout.submissionFailed || componentFailed);
+      const reconnecting = !failed && !complete && regions.some(region => !region.snapshot.success);
 
-      const next = { ...rollout, regions, phase: failed ? 'failed' : complete ? 'completed' : 'pending' };
-      if (complete && !failed) {
+      const next = {
+        ...rollout,
+        regions,
+        hadSubmissionError,
+        submissionFailed: complete ? false : rollout.submissionFailed,
+        phase: complete && !componentFailed ? 'completed' : failed ? 'failed' : 'pending'
+      };
+      if (complete && !componentFailed) {
         this.clearSaved();
+        this.syncServerRecord('complete', rollout.recordId || '');
         const installedVersion = this.props.rainbondInfo?.version?.value;
         const alreadyOnTarget = rollout.fromRestore && isVersionAtLeast(installedVersion, rollout.version);
         if (alreadyOnTarget) {
@@ -594,6 +683,14 @@ export default class OnlineUpgrade extends PureComponent {
               </Button>
             </div>
             <div className={styles.completedHint}>{t('completedHint')}</div>
+            {rollout.hadSubmissionError && (
+              <Alert
+                className={styles.section}
+                type="info"
+                showIcon
+                message={t('completedAfterSubmissionError')}
+              />
+            )}
           </div>
           {showRolloutDetails && (
             <div className={styles.section}>

@@ -39,6 +39,7 @@ export default {
   'onlineUpgrade.completedDesc': 'Running version: {current}. Verified {components} target component(s) across {regions} cluster(s).',
   'onlineUpgrade.completedBanner': 'Platform successfully upgraded to {version}. All target components are verified ready.',
   'onlineUpgrade.completedHint': 'This completed upgrade record has been cleared automatically. Refreshing or revisiting this page will show the current version state directly.',
+  'onlineUpgrade.completedAfterSubmissionError': 'Note: the initial submission reported an error, but live verification confirmed all target components across every cluster are now running the requested images.',
   'onlineUpgrade.stepSubmit': 'Preflight & Submit',
   'onlineUpgrade.stepRollout': 'Rollout & Verification',
   'onlineUpgrade.stepComplete': 'Version Synced',

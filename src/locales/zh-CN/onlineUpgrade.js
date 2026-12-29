@@ -39,6 +39,7 @@ export default {
   'onlineUpgrade.completedDesc': '当前运行版本：{current}，已核实 {regions} 个集群、{components} 个目标组件均已就绪。',
   'onlineUpgrade.completedBanner': '平台已成功升级至 {version}，所有目标组件均已核实就绪。',
   'onlineUpgrade.completedHint': '本次升级记录已自动清理，刷新或重新进入本页将直接显示当前版本状态。',
+  'onlineUpgrade.completedAfterSubmissionError': '注：本次升级首次提交曾出现异常，但经最新核实，所有集群的目标组件镜像和运行状态均已完成就绪。',
   'onlineUpgrade.stepSubmit': '预检与升级提交',
   'onlineUpgrade.stepRollout': '滚动更新与镜像核实',
   'onlineUpgrade.stepComplete': '同步版本并完成',

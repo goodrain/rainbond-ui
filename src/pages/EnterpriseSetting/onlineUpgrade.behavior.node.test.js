@@ -322,3 +322,109 @@ test('every original extra role must be preserved instead of silently dropping i
   assert.equal(fixture.calls.filter(call => call.operation === 'status').length, 0);
   assert.deepEqual(plain(fixture.page.state.rollout.targets), original);
 });
+
+test('navigating away while start POST is in flight still persists receipt and resumes polling on re-entry', async () => {
+  let resolveStart;
+  const startPromise = new Promise(resolve => { resolveStart = resolve; });
+  const first = pageFixture({
+    reply: payload => payload.operation === 'start' ? startPromise : status(payload.regionPlan, 'Upgrading')
+  });
+  const pendingStart = first.page.start('v6.13.0');
+  await settle();
+  // User immediately navigates away before POST response returns.
+  first.page.componentWillUnmount();
+  // POST resolves with valid receipt after unmount.
+  resolveStart(receipt());
+  await pendingStart;
+  await settle();
+
+  // Re-entering page must recover full proved receipt and poll cluster progress (NOT unconfirmed).
+  const resumed = pageFixture({
+    values: first.values,
+    reply: payload => status(payload.regionPlan, 'Upgrading')
+  });
+  await resumed.page.restore(); await settle();
+  assert.equal(resumed.page.state.rollout.phase, 'pending');
+  assert.equal(resumed.calls.filter(call => call.operation === 'status').length, 2);
+});
+
+test('restore recovers active server-side upgrade record on a fresh browser without localStorage', async () => {
+  const savedReceipt = regions.projectUpgradeReceipt(receipt());
+  const serverRecord = {
+    record_id: 'rec-server-1',
+    version: 'v6.13.0',
+    status: 'upgrading',
+    plan_version: 1,
+    expected_regions: [...names],
+    original_targets: clone(targets),
+    plan: plan(),
+    submission_receipt: savedReceipt
+  };
+  const freshBrowser = pageFixture({
+    reply: payload => {
+      if (payload.operation === 'record') return { _code: 200, response_data: { code: 200, data: { record: serverRecord } } };
+      return status(payload.regionPlan, 'Upgrading');
+    }
+  });
+  await freshBrowser.page.restore(); await settle();
+  assert.equal(freshBrowser.calls.filter(call => call.operation === 'record').length, 1);
+  assert.equal(freshBrowser.calls.filter(call => call.operation === 'start').length, 0);
+  assert.equal(freshBrowser.calls.filter(call => call.operation === 'status').length, 2);
+  assert.equal(freshBrowser.page.state.rollout.phase, 'pending');
+  assert.equal(freshBrowser.page.state.rollout.recordId, 'rec-server-1');
+});
+
+test('restore keeps polling proved receipt even when external version feed returns empty images', async () => {
+  const first = await submitted();
+  const resumed = pageFixture({
+    values: first.values,
+    imagesReply: () => ({ response_data: {} }),
+    reply: payload => status(payload.regionPlan, 'Upgrading')
+  });
+  await resumed.page.restore(); await settle();
+  assert.equal(resumed.page.state.rollout.phase, 'pending');
+  assert.equal(resumed.page.state.restoreError, '');
+  assert.equal(resumed.calls.filter(call => call.operation === 'status').length, 2);
+});
+
+test('manual status verification promotes partial submission failure to completed when all clusters verify Completed', async () => {
+  const fixture = await submitted({
+    reply: payload => {
+      if (payload.operation === 'start') {
+        return receipt(plan(), data => {
+          data.success = false;
+          data.regions[1].success = false;
+          data.regions[1].components[0].status = 'Failed';
+          data.regions[1].components[0].message = 'transient patch error';
+        });
+      }
+      return status(payload.regionPlan, 'Completed');
+    }
+  });
+  assert.equal(fixture.page.state.rollout.phase, 'failed');
+  assert.equal(fixture.page.state.rollout.submissionFailed, true);
+
+  // Admin manually refreshes status and both clusters return verified Completed evidence.
+  await fixture.page.poll(); await settle();
+  assert.equal(fixture.page.state.rollout.phase, 'completed');
+  assert.equal(fixture.page.state.rollout.hadSubmissionError, true);
+  assert.equal(fixture.values.get(fixture.page.storageKey()), undefined);
+  assert.equal(fixture.calls.filter(call => call.operation === 'rainbondInfo').length, 1);
+});
+
+test('projectUpgradeReceipt preserves previous_targets and component previous_image on partial failure', () => {
+  const partial = receipt(plan(), data => {
+    data.success = false;
+    data.regions[0].previous_targets = { 'rbd-api': 'registry.invalid/api:v6.12.0' };
+    data.regions[0].components[0].previous_image = 'registry.invalid/api:v6.12.0';
+    data.regions[1].success = false;
+    data.regions[1].previous_targets = { 'rbd-api': 'registry.invalid/api:v6.12.0' };
+    data.regions[1].components[0].previous_image = 'registry.invalid/api:v6.12.0';
+    data.regions[1].components[0].status = 'Failed';
+  });
+  const projected = regions.projectUpgradeReceipt(partial);
+  assert.equal(projected.response_data.data.regions[0].previous_targets['rbd-api'], 'registry.invalid/api:v6.12.0');
+  assert.equal(projected.response_data.data.regions[0].components[0].previous_image, 'registry.invalid/api:v6.12.0');
+  assert.equal(projected.response_data.data.regions[1].previous_targets['rbd-api'], 'registry.invalid/api:v6.12.0');
+  assert.equal(projected.response_data.data.regions[1].components[0].previous_image, 'registry.invalid/api:v6.12.0');
+});
