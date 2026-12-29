@@ -60,7 +60,8 @@ function projectUpgradeReceipt(response) {
   data.expected_regions = Array.isArray(payload && payload.expected_regions) ? payload.expected_regions.map(scalar) : null;
   data.regions = Array.isArray(payload && payload.regions) ? payload.regions.map(region => {
     if (!record(region)) return null;
-    const result = pick(region, ['region_name', 'namespace', 'phase', 'success', 'error', 'preflight_code', 'http_status']);
+    const result = pick(region, ['region_name', 'namespace', 'phase', 'success', 'error', 'preflight_code', 'http_status',
+      'upgrade_id', 'watchdog_status', 'watchdog_job']);
     result.targets = record(region.targets) ? Object.fromEntries(Object.entries(region.targets).map(([name, image]) => [name, scalar(image)])) : null;
     if (record(region.previous_targets)) {
       result.previous_targets = Object.fromEntries(Object.entries(region.previous_targets).map(([name, image]) => [name, scalar(image)]));

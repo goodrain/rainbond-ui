@@ -887,3 +887,93 @@ test('supervisor_state CandidateVerifying never false-alarms Failed and RolledBa
   assert.equal(fixture.timers.length, timersBefore);
   assert.equal(fixture.values.get(fixture.page.storageKey()), undefined);
 });
+
+test('multi-cluster supervisor consensus handles Observing, RollbackFailed, partial AutoRollingBack, version mismatch, and stale upgrade_id', async () => {
+  const mkSupervisedReceipt = () => receipt(plan(), data => {
+    data.regions[0].upgrade_id = 'upg-one-run2';
+    data.regions[0].watchdog_status = 'launched';
+    data.regions[1].upgrade_id = 'upg-two-run2';
+    data.regions[1].watchdog_status = 'launched';
+  });
+
+  // Case 1: A=Completed, B=Observing (even when pods report Completed and Console version matches!)
+  // -> MUST NOT declare completed or clear storage; MUST keep polling!
+  let phaseMap = {
+    one: { upgrade_id: 'upg-one-run2', phase: 'Completed', old_version_available: false },
+    two: { upgrade_id: 'upg-two-run2', phase: 'Observing', old_version_available: false }
+  };
+  const f1 = await submitted({
+    rainbondInfo: { version: { value: 'v6.13.0-release-new' } },
+    reply: payload => {
+      if (payload.operation === 'start') return mkSupervisedReceipt();
+      if (payload.operation === 'status') {
+        return status(payload.regionPlan, 'Completed', data => {
+          data.supervisor_state = phaseMap[payload.region];
+        });
+      }
+      return {};
+    }
+  });
+  await f1.page.poll(); await settle();
+  assert.equal(f1.page.state.rollout.phase, 'pending');
+  assert.equal(f1.page.state.rollout.observingSupervisor, true);
+  assert.notEqual(f1.values.get(f1.page.storageKey()), undefined);
+
+  // Case 2: A=Completed, B=RollbackFailed -> MUST transition to failed, name cluster two, and PRESERVE storage!
+  phaseMap = {
+    one: { upgrade_id: 'upg-one-run2', phase: 'Completed', old_version_available: false },
+    two: { upgrade_id: 'upg-two-run2', phase: 'RollbackFailed', old_version_available: false, failure_reason: 'old pod CrashLoopBackOff' }
+  };
+  const timersBefore2 = f1.timers.length;
+  await f1.page.poll(); await settle();
+  assert.equal(f1.page.state.rollout.phase, 'failed');
+  assert.equal(f1.page.state.rollout.supervisorDiagnosticSummary.includes('two'), true);
+  assert.equal(f1.page.state.rollout.supervisorDiagnosticSummary.includes('自动回退失败'), true);
+  assert.notEqual(f1.values.get(f1.page.storageKey()), undefined);
+  assert.equal(f1.timers.length, timersBefore2);
+
+  // Case 3: A=AutoRollingBack, B=RolledBack -> MUST NOT report all rolled back or stop polling!
+  phaseMap = {
+    one: { upgrade_id: 'upg-one-run2', phase: 'AutoRollingBack', old_version_available: false },
+    two: { upgrade_id: 'upg-two-run2', phase: 'RolledBack', old_version_available: true, failure_reason: 'login 500' }
+  };
+  const timersBefore3 = f1.timers.length;
+  await f1.page.poll(); await settle();
+  assert.equal(f1.page.state.rollout.phase, 'rolling_back');
+  assert.equal(f1.page.state.rollout.autoRollingBack, true);
+  assert.notEqual(f1.values.get(f1.page.storageKey()), undefined);
+  assert.equal(f1.timers.length, timersBefore3 + 1);
+
+  // Case 4: A=Completed, B=RolledBack (cross-cluster version mismatch!)
+  // -> MUST NOT declare completed or all rolled_back; MUST name both clusters and KEEP storage!
+  phaseMap = {
+    one: { upgrade_id: 'upg-one-run2', phase: 'Completed', old_version_available: false },
+    two: { upgrade_id: 'upg-two-run2', phase: 'RolledBack', old_version_available: true }
+  };
+  await f1.page.poll(); await settle();
+  assert.equal(f1.page.state.rollout.phase, 'failed');
+  assert.equal(f1.page.state.rollout.versionMismatch, true);
+  assert.equal(f1.page.state.rollout.supervisorDiagnosticSummary.includes('one'), true);
+  assert.equal(f1.page.state.rollout.supervisorDiagnosticSummary.includes('two'), true);
+  assert.notEqual(f1.values.get(f1.page.storageKey()), undefined);
+
+  // Case 5: Stale upgrade_id from a PREVIOUS task ('upg-one-OLD' != 'upg-one-run2')
+  // -> MUST NEVER trust stale Completed state; MUST keep waiting/polling!
+  phaseMap = {
+    one: { upgrade_id: 'upg-one-OLD', phase: 'Completed', old_version_available: false },
+    two: { upgrade_id: 'upg-two-run2', phase: 'Completed', old_version_available: false }
+  };
+  await f1.page.poll(); await settle();
+  assert.equal(f1.page.state.rollout.phase, 'pending');
+  assert.equal(f1.page.state.rollout.waitingSupervisor, true);
+  assert.notEqual(f1.values.get(f1.page.storageKey()), undefined);
+
+  // Case 6: Both clusters match current upgrade_id AND report Completed -> NOW completes cleanly!
+  phaseMap = {
+    one: { upgrade_id: 'upg-one-run2', phase: 'Completed', old_version_available: false },
+    two: { upgrade_id: 'upg-two-run2', phase: 'Completed', old_version_available: false }
+  };
+  await f1.page.poll(); await settle();
+  assert.equal(f1.page.state.rollout.phase, 'completed');
+  assert.equal(f1.values.get(f1.page.storageKey()), undefined);
+});

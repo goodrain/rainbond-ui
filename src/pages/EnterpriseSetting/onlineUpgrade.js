@@ -119,6 +119,137 @@ const isRegionFailed = region => Boolean(
     (Array.isArray(region.components) && region.components.some(c => c && c.status === 'Failed'))
   )
 );
+const ACTIVE_SUPERVISOR_PHASES = new Set(['CandidateVerifying', 'RollingOut', 'Observing', 'AutoRollingBack']);
+
+const resolveRegionSupervisor = (region, rolloutVersion) => {
+  const expectedId = typeof region?.upgrade_id === 'string' && region.upgrade_id.trim() ? region.upgrade_id.trim() : '';
+  const isSupervised = Boolean(expectedId || region?.watchdog_status === 'launched');
+  const raw = region?.supervisor_state && typeof region.supervisor_state === 'object' ? region.supervisor_state : null;
+  if (!raw) {
+    return isSupervised
+      ? { known: false, stale: false, missing: true, isSupervised, phase: 'Unknown', state: null }
+      : { known: false, stale: false, missing: false, isSupervised: false, phase: '', state: null };
+  }
+  const actualId = typeof raw.upgrade_id === 'string' ? raw.upgrade_id.trim() : '';
+  if (expectedId && actualId !== expectedId) {
+    // Supervisor ConfigMap still reflects a different/previous upgrade task; NEVER trust it.
+    return { known: false, stale: true, missing: false, isSupervised: true, phase: 'Stale', state: raw };
+  }
+  if (!expectedId && raw.target_version && parseSemver(rolloutVersion)) {
+    const diff = compareSemver(raw.target_version, rolloutVersion);
+    if (diff !== null && diff !== 0) {
+      return { known: false, stale: true, missing: false, isSupervised, phase: 'Stale', state: raw };
+    }
+  }
+  const phase = typeof raw.phase === 'string' && raw.phase ? raw.phase : 'Unknown';
+  return { known: true, stale: false, missing: false, isSupervised: true, phase, state: raw };
+};
+
+const evaluateClusterSupervisorConsensus = (regions, rolloutVersion) => {
+  const activeRegions = [];
+  const autoRollingBackRegions = [];
+  const candidateVerifyingRegions = [];
+  const observingRegions = [];
+  const staleOrMissingRegions = [];
+  const rollbackFailedRegions = [];
+  const abortedRegions = [];
+  const rolledBackRegions = [];
+  const completedRegions = [];
+  const nonRolledBackRegions = [];
+
+  regions.forEach(region => {
+    const info = resolveRegionSupervisor(region, rolloutVersion);
+    const name = region.region_name;
+    if (info.missing || info.stale) {
+      activeRegions.push(name);
+      staleOrMissingRegions.push(name);
+      return;
+    }
+    if (!info.known) {
+      // Unsupervised / legacy region: check snapshot readiness only for cross-cluster rollback checks.
+      if (region?.snapshot?.success === true && region?.snapshot?.completed === true) {
+        completedRegions.push(name);
+      } else {
+        nonRolledBackRegions.push(name);
+      }
+      return;
+    }
+    if (ACTIVE_SUPERVISOR_PHASES.has(info.phase)) {
+      activeRegions.push(name);
+      if (info.phase === 'AutoRollingBack') autoRollingBackRegions.push(name);
+      else if (info.phase === 'CandidateVerifying') candidateVerifyingRegions.push(name);
+      else observingRegions.push(name);
+      return;
+    }
+    if (info.phase === 'RollbackFailed') {
+      rollbackFailedRegions.push({ region_name: name, state: info.state });
+      return;
+    }
+    if (info.phase === 'AbortedBeforeCutover') {
+      abortedRegions.push({ region_name: name, state: info.state });
+      return;
+    }
+    if (info.phase === 'RolledBack') {
+      rolledBackRegions.push({ region_name: name, state: info.state });
+      return;
+    }
+    if (info.phase === 'Completed') {
+      completedRegions.push(name);
+      return;
+    }
+    // Any unknown non-terminal supervisor phase MUST block terminal decisions!
+    activeRegions.push(name);
+    staleOrMissingRegions.push(name);
+  });
+
+  // Rule 1: ANY cluster still verifying, rolling out, observing, auto-rolling-back, or stale/unknown -> KEEP POLLING!
+  if (activeRegions.length > 0) {
+    return {
+      decision: 'continue_polling',
+      activeRegions,
+      autoRollingBackRegions,
+      candidateVerifyingRegions,
+      observingRegions,
+      staleOrMissingRegions
+    };
+  }
+  // Rule 2: ANY cluster RollbackFailed or AbortedBeforeCutover -> FAILED (preserve record, name exact clusters!)
+  if (rollbackFailedRegions.length > 0 || abortedRegions.length > 0) {
+    return {
+      decision: 'supervisor_failed',
+      rollbackFailedRegions,
+      abortedRegions,
+      rolledBackRegions,
+      completedRegions
+    };
+  }
+  // Rule 3: ANY cluster RolledBack -> check whether ALL clusters rolled back vs version mismatch vs still pending!
+  if (rolledBackRegions.length > 0) {
+    if (nonRolledBackRegions.length > 0) {
+      return {
+        decision: 'continue_polling',
+        activeRegions: nonRolledBackRegions,
+        autoRollingBackRegions: [],
+        candidateVerifyingRegions: [],
+        observingRegions: nonRolledBackRegions,
+        staleOrMissingRegions: []
+      };
+    }
+    if (completedRegions.length > 0) {
+      return {
+        decision: 'version_mismatch',
+        rolledBackRegions,
+        completedRegions
+      };
+    }
+    return {
+      decision: 'all_rolled_back',
+      rolledBackRegions
+    };
+  }
+  return { decision: 'normal', completedRegions };
+};
+
 const extractEnvelopeError = (response, fallback) => {
   const envelope = response?.response_data && typeof response.response_data === 'object' ? response.response_data : response;
   const payload = envelope?.data && typeof envelope.data === 'object' ? envelope.data : envelope;
@@ -143,7 +274,9 @@ const buildFailureGuidance = rollout => {
     r => !isRegionFailed(r) && !(r?.snapshot?.success === true && r?.snapshot?.completed === true)
   );
   const failedItems = [];
-  if (rollout?.abortedBeforeCutover && rollout?.supervisorFailureReason) {
+  if (rollout?.supervisorDiagnosticSummary) {
+    failedItems.push(rollout.supervisorDiagnosticSummary);
+  } else if (rollout?.abortedBeforeCutover && rollout?.supervisorFailureReason) {
     failedItems.push(localizeMessage(rollout.supervisorFailureReason));
   }
   failedRegions.forEach(region => {
@@ -433,15 +566,24 @@ export default class OnlineUpgrade extends PureComponent {
       }
       const isServerRollback = candidate.serverStatus === 'rolling_back' || candidate.mode === 'rollback';
       const rbTargetsMap = candidate.rollbackState?.targets_by_region || null;
+      const receiptRegions = Array.isArray(candidate.submissionReceipt?.response_data?.data?.regions)
+        ? candidate.submissionReceipt.response_data.data.regions
+        : [];
       const regions = (legacy ? names.map(region_name => ({ region_name, targets: { ...candidate.targets }, omitted_components: [] }))
-        : plan.regions).map(region => ({
-        ...region,
-        targets: isServerRollback && rbTargetsMap && rbTargetsMap[region.region_name]
-          ? { ...rbTargetsMap[region.region_name] }
-          : region.targets,
-        components: [],
-        error: ''
-      }));
+        : plan.regions).map(region => {
+        const recReg = receiptRegions.find(item => item && item.region_name === region.region_name) || {};
+        return {
+          ...region,
+          ...(recReg.upgrade_id ? { upgrade_id: recReg.upgrade_id } : {}),
+          ...(recReg.watchdog_status ? { watchdog_status: recReg.watchdog_status } : {}),
+          ...(recReg.watchdog_job ? { watchdog_job: recReg.watchdog_job } : {}),
+          targets: isServerRollback && rbTargetsMap && rbTargetsMap[region.region_name]
+            ? { ...rbTargetsMap[region.region_name] }
+            : region.targets,
+          components: [],
+          error: ''
+        };
+      });
       const failed = !legacy && !isServerRollback && !submission.success;
       const rollout = {
         recordId: candidate.recordId || '',
@@ -1044,64 +1186,25 @@ export default class OnlineUpgrade extends PureComponent {
         return { ...region, snapshot, supervisor_state: supervisorState, components: snapshot.components, error: snapshot.error };
       }));
       if (!this.current(generation) || sequence !== this.pollSequence) return;
-      // Handle cluster-side independent watchdog phases BEFORE normal failure classification:
-      // 1) CandidateVerifying: old CRs are intentionally untouched — NEVER report Failed!
-      // 2) AutoRollingBack: switch view to rolling_back progress!
-      // 3) RolledBack: STOP polling new targets immediately and show recovered old version!
-      // 4) AbortedBeforeCutover: STOP polling new targets immediately and show aborted + old version intact!
-      const supervisorStates = regions.map(r => r.supervisor_state).filter(Boolean);
-      const anyRolledBack = supervisorStates.find(s => s.phase === 'RolledBack');
-      if (anyRolledBack) {
-        const freshVer = await this.fetchFreshPlatformVersion();
-        if (!this.current(generation) || sequence !== this.pollSequence) return;
-        this.clearSaved();
-        this.setState({
-          rollout: {
-            ...rollout,
-            regions,
-            phase: 'rolled_back',
-            oldVersionAvailable: Boolean(anyRolledBack.old_version_available),
-            supervisorFailureReason: anyRolledBack.failure_reason || anyRolledBack.message || ''
-          },
-          verifiedPlatformVersion: freshVer || '',
-          verifyingPlatformVersion: false,
-          loading: false,
-          reconnecting: false,
-          error: ''
-        });
-        this.loadVersions(freshVer || undefined);
-        return;
-      }
-      const anyAborted = supervisorStates.find(s => s.phase === 'AbortedBeforeCutover');
-      if (anyAborted) {
-        const abortedRollout = {
-          ...rollout,
-          regions,
-          phase: 'failed',
-          abortedBeforeCutover: true,
-          oldVersionAvailable: Boolean(anyAborted.old_version_available),
-          supervisorFailureReason: anyAborted.failure_reason || anyAborted.message || '',
-          submissionError: anyAborted.message || t('abortedBeforeCutoverTitle')
-        };
-        this.persist(abortedRollout);
-        this.setState({
-          rollout: abortedRollout,
-          verifyingPlatformVersion: false,
-          loading: false,
-          reconnecting: false,
-          error: anyAborted.message || t('abortedBeforeCutoverTitle')
-        });
-        return;
-      }
-      const anyCandidateVerifying = supervisorStates.some(s => s.phase === 'CandidateVerifying');
-      const anyAutoRollingBack = supervisorStates.some(s => s.phase === 'AutoRollingBack');
-      if (anyCandidateVerifying || anyAutoRollingBack) {
+
+      // Strict multi-cluster supervisor consensus bound to each region's upgrade_id:
+      // NEVER declare completed or rolled_back while ANY cluster is still observing, verifying,
+      // auto-rolling-back, or reporting stale/unknown state; NEVER clear records on RollbackFailed
+      // or cross-cluster version mismatch!
+      const consensus = evaluateClusterSupervisorConsensus(regions, rollout.version);
+      if (consensus.decision === 'continue_polling') {
+        const anyAutoRollingBack = consensus.autoRollingBackRegions.length > 0;
+        const anyCandidateVerifying = consensus.candidateVerifyingRegions.length > 0;
+        const anyObserving = consensus.observingRegions.length > 0;
+        const anyWaitingSupervisor = consensus.staleOrMissingRegions.length > 0;
         const watchNext = {
           ...rollout,
           regions,
           phase: anyAutoRollingBack ? 'rolling_back' : 'pending',
           candidateVerifying: anyCandidateVerifying,
-          autoRollingBack: anyAutoRollingBack
+          autoRollingBack: anyAutoRollingBack,
+          observingSupervisor: anyObserving,
+          waitingSupervisor: anyWaitingSupervisor
         };
         this.persist(watchNext);
         this.setState({
@@ -1112,6 +1215,90 @@ export default class OnlineUpgrade extends PureComponent {
           error: ''
         });
         this.timer = setTimeout(this.poll, 2500);
+        return;
+      }
+      if (consensus.decision === 'supervisor_failed') {
+        const parts = [];
+        consensus.rollbackFailedRegions.forEach(({ region_name, state }) => {
+          parts.push(`集群 ${region_name} 自动回退失败：${localizeMessage(state?.failure_reason || state?.message || '旧版本未恢复就绪')}`);
+        });
+        consensus.abortedRegions.forEach(({ region_name, state }) => {
+          parts.push(`集群 ${region_name} 候选版本验证未通过已中止升级：${localizeMessage(state?.failure_reason || state?.message || '')}`);
+        });
+        if (consensus.completedRegions.length > 0) {
+          parts.push(`集群 ${consensus.completedRegions.join('、')} 已完成目标版本切换，存在多集群版本不一致`);
+        }
+        const summary = parts.join('；');
+        const allAbortedOnly = consensus.rollbackFailedRegions.length === 0 && consensus.completedRegions.length === 0 && consensus.abortedRegions.length > 0;
+        const failedRollout = {
+          ...rollout,
+          regions,
+          phase: 'failed',
+          abortedBeforeCutover: allAbortedOnly,
+          rollbackFailedRegions: consensus.rollbackFailedRegions.map(item => item.region_name),
+          oldVersionAvailable: allAbortedOnly && consensus.abortedRegions.every(item => item.state?.old_version_available === true),
+          supervisorDiagnosticSummary: summary,
+          supervisorFailureReason: summary,
+          submissionError: summary
+        };
+        // MUST preserve record so admin sees exact failing clusters and duplicate submits stay blocked!
+        this.persist(failedRollout);
+        this.setState({
+          rollout: failedRollout,
+          verifyingPlatformVersion: false,
+          loading: false,
+          reconnecting: false,
+          error: consensus.rollbackFailedRegions.length > 0 ? t('rollbackFailedTitle') : t('abortedBeforeCutoverTitle')
+        });
+        return;
+      }
+      if (consensus.decision === 'version_mismatch') {
+        const rolledNames = consensus.rolledBackRegions.map(item => item.region_name).join('、');
+        const newNames = consensus.completedRegions.join('、');
+        const summary = `多集群版本不一致：集群 ${newNames} 已切换至新版本，集群 ${rolledNames} 已自动回退至旧版本；已保留本次升级记录，请核实后再处理，切勿重复提交`;
+        const mismatchRollout = {
+          ...rollout,
+          regions,
+          phase: 'failed',
+          versionMismatch: true,
+          oldVersionAvailable: false,
+          supervisorDiagnosticSummary: summary,
+          supervisorFailureReason: summary,
+          submissionError: summary
+        };
+        this.persist(mismatchRollout);
+        this.setState({
+          rollout: mismatchRollout,
+          verifyingPlatformVersion: false,
+          loading: false,
+          reconnecting: false,
+          error: t('versionMismatchTitle')
+        });
+        return;
+      }
+      if (consensus.decision === 'all_rolled_back') {
+        const reasons = consensus.rolledBackRegions
+          .map(({ region_name, state }) => `${region_name}: ${localizeMessage(state?.failure_reason || state?.message || '')}`)
+          .filter(Boolean)
+          .join('；');
+        const freshVer = await this.fetchFreshPlatformVersion();
+        if (!this.current(generation) || sequence !== this.pollSequence) return;
+        this.clearSaved();
+        this.setState({
+          rollout: {
+            ...rollout,
+            regions,
+            phase: 'rolled_back',
+            oldVersionAvailable: consensus.rolledBackRegions.every(item => item.state?.old_version_available === true),
+            supervisorFailureReason: reasons
+          },
+          verifiedPlatformVersion: freshVer || '',
+          verifyingPlatformVersion: false,
+          loading: false,
+          reconnecting: false,
+          error: ''
+        });
+        this.loadVersions(freshVer || undefined);
         return;
       }
 
@@ -1437,13 +1624,17 @@ export default class OnlineUpgrade extends PureComponent {
                     ? t('autoRollingBack')
                     : rollout.candidateVerifying
                       ? t('candidateVerifying')
-                      : verifyingPlatformVersion
-                        ? t('verifyingPlatformVersion')
-                        : reconnecting
-                          ? (restoring ? t('reconnectingRestore') : t('reconnecting'))
-                          : restoring
-                            ? t('restoring')
-                            : t('pending')}
+                      : rollout.observingSupervisor
+                        ? t('observingSupervisor')
+                        : rollout.waitingSupervisor
+                          ? t('waitingSupervisorState')
+                          : verifyingPlatformVersion
+                            ? t('verifyingPlatformVersion')
+                            : reconnecting
+                              ? (restoring ? t('reconnectingRestore') : t('reconnecting'))
+                              : restoring
+                                ? t('restoring')
+                                : t('pending')}
                 </span>
                 <span>
                   {totalComponents ? t('progressCount', { done: doneComponents, total: totalComponents }) : t('regionLoading')}
