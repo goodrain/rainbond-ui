@@ -16,10 +16,12 @@ function failureResponse(error) {
 
 // The shared helper invokes handleError and may resolve undefined. Capture the
 // response body here so a partial HTTP 502 result remains reviewable by this page.
+// Bound request timeout so half-open sockets during rbd-app-ui restarts fail fast into reconnect.
 async function onlineRequest(path, options = {}) {
   let failure;
   try {
     const response = await request(`${apiconfig.baseUrl}${path}`, {
+      timeout: 15000,
       ...options,
       showMessage: false,
       showLoading: false,
@@ -69,7 +71,7 @@ export async function submitOnlineUpgrade(targets, expectedRegionNames, version 
   if (preview.__onlineUpgradeRequestFailure) return preview;
   // The Console independently revalidates the plan; retain the original flat map.
   const headers = version ? { 'X-Upgrade-Version': version } : undefined;
-  return onlineRequest('/console/update', { method: 'post', data: JSON.stringify(targets), headers });
+  return onlineRequest('/console/update', { method: 'post', data: JSON.stringify(targets), headers, timeout: 60000 });
 }
 
 export async function retryFailedOnlineUpgrade(targets, version = '') {
@@ -81,7 +83,8 @@ export async function retryFailedOnlineUpgrade(targets, version = '') {
   return onlineRequest('/console/update?retry_failed_only=true', {
     method: 'post',
     data: JSON.stringify(targets),
-    headers
+    headers,
+    timeout: 60000
   });
 }
 
@@ -92,7 +95,8 @@ export function rollbackOnlineUpgrade(regions = [], recordId = '') {
   };
   return onlineRequest('/console/update/rollback', {
     method: 'post',
-    data: JSON.stringify(payload)
+    data: JSON.stringify(payload),
+    timeout: 60000
   });
 }
 
@@ -101,7 +105,9 @@ export function getOnlineUpgradeRecord() {
 }
 
 export function updateOnlineUpgradeRecord(action, recordId = '') {
-  if (!['complete', 'dismiss', 'rollback_complete'].includes(action)) return Promise.resolve(failureResponse());
+  if (!['complete', 'dismiss', 'abort', 'auto_rolled_back', 'rollback_complete'].includes(action)) {
+    return Promise.resolve(failureResponse());
+  }
   return onlineRequest('/console/update/record', {
     method: 'post',
     data: JSON.stringify({ action, record_id: recordId || '' })

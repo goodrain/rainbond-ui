@@ -1365,3 +1365,231 @@ test('stale record guard never drops matching active server tasks, offline serve
   await partialMismatch.page.restore(); await settle();
   assert.equal(partialMismatch.page.state.rollout.phase, 'stale');
 });
+
+test('RollingOut vs Observing status banner is distinct at 0/4 and hides long image strings until tech details expand', async () => {
+  let supPhase = 'RollingOut';
+  let compStatus = 'Upgrading';
+  const mkRec = () => receipt(undefined, data => {
+    data.regions[0].upgrade_id = 'upg-ro-1';
+    data.regions[0].watchdog_status = 'launched';
+    data.regions[1].upgrade_id = 'upg-ro-2';
+    data.regions[1].watchdog_status = 'launched';
+  });
+  const f = await submitted({
+    reply: payload => {
+      if (payload.operation === 'start') return mkRec();
+      if (payload.operation === 'status') {
+        return status(payload.regionPlan, compStatus, data => {
+          data.supervisor_state = {
+            upgrade_id: payload.region === 'one' ? 'upg-ro-1' : 'upg-ro-2',
+            phase: supPhase
+          };
+        });
+      }
+      return {};
+    }
+  });
+  await f.page.poll(); await settle();
+  assert.equal(f.page.state.rollout.phase, 'pending');
+  assert.equal(f.page.state.rollout.rollingOutSupervisor, true);
+  assert.equal(f.page.state.rollout.observingSupervisor, false);
+  const findTables = (node, out = []) => {
+    if (!node || typeof node !== 'object') return out;
+    if (Array.isArray(node)) { node.forEach(item => findTables(item, out)); return out; }
+    if (node.props && Array.isArray(node.props.columns) && Array.isArray(node.props.dataSource)) out.push(node);
+    if (node.props && node.props.children) findTables(node.props.children, out);
+    return out;
+  };
+  const topTree = f.page.render();
+  const topRollingText = collectText(topTree).join('\n');
+  assert.equal(topRollingText.includes('onlineUpgrade.rollingOutSupervisor'), true);
+  assert.equal(topRollingText.includes('onlineUpgrade.observingSupervisor'), false);
+  // Long image URL column is hidden on top layer until technical details are expanded!
+  const topTables = findTables(topTree);
+  assert.equal(topTables.length > 0, true);
+  assert.equal(topTables.some(tbl => tbl.props.columns.some(col => col.dataIndex === 'target_image')), false);
+
+  f.page.state.showRolloutDetails = true;
+  const expandedTree = f.page.render();
+  const expandedTables = findTables(expandedTree);
+  assert.equal(expandedTables.some(tbl => tbl.props.columns.some(col => col.dataIndex === 'target_image')), true);
+  assert.equal(expandedTables.some(tbl => tbl.props.dataSource.some(row => row.target_image === 'registry.invalid/api:v6.13.0')), true);
+
+  // Transition to Observing with 4/4 Completed -> now shows observingSupervisor!
+  f.page.state.showRolloutDetails = false;
+  supPhase = 'Observing';
+  compStatus = 'Completed';
+  await f.page.poll(); await settle();
+  assert.equal(f.page.state.rollout.rollingOutSupervisor, false);
+  assert.equal(f.page.state.rollout.observingSupervisor, true);
+  const obsText = collectText(f.page.render()).join('\n');
+  assert.equal(obsText.includes('onlineUpgrade.observingSupervisor'), true);
+});
+
+test('AbortedBeforeCutover freezes timer, syncs server abort, shows Chinese top-layer reason without raw URLs or 4x mismatch noise, and returns cleanly', async () => {
+  const mkRec = () => receipt(undefined, data => {
+    data.upgrade_record = { record_id: 'rec-abort-1' };
+    data.regions[0].upgrade_id = 'upg-ab-1';
+    data.regions[0].watchdog_status = 'launched';
+    data.regions[1].upgrade_id = 'upg-ab-2';
+    data.regions[1].watchdog_status = 'launched';
+  });
+  const f = await submitted({
+    versionsReply: () => ({ response_data: ['v6.13.0', 'v6.13.1'] }),
+    reply: payload => {
+      if (payload.operation === 'start') return mkRec();
+      if (payload.operation === 'status') {
+        return {
+          _code: 200,
+          response_data: {
+            code: 200,
+            data: {
+              list: Object.entries(payload.regionPlan.targets).map(([name, target_image]) => ({
+                name,
+                target_image,
+                status: 'Failed',
+                progress: 0,
+                message: 'Component desired image does not match the requested upgrade target',
+                pod_images: []
+              })),
+              target_planning: status(payload.regionPlan, 'Upgrading').response_data.data.target_planning,
+              supervisor_state: {
+                upgrade_id: payload.region === 'one' ? 'upg-ab-1' : 'upg-ab-2',
+                phase: 'AbortedBeforeCutover',
+                old_version_available: true,
+                failure_reason: '切换前基线健康检查未通过: core API endpoint failed: core API response invalid: invalid JSON payload (http://rbd-app-ui.rbd-system.svc:7070/console/users/details)'
+              }
+            }
+          }
+        };
+      }
+      if (payload.operation === 'recordUpdate') {
+        return { _code: 200, response_data: { code: 200, data: { success: true } } };
+      }
+      return {};
+    }
+  });
+
+  const timersBefore = f.timers.length;
+  await f.page.poll(); await settle();
+  assert.equal(f.page.state.rollout.phase, 'aborted');
+  assert.equal(f.page.state.rollout.abortedBeforeCutover, true);
+  assert.equal(typeof f.page.state.rollout.finishedAt, 'number');
+  assert.equal(f.timers.length, timersBefore);
+
+  // Synced abort with matching record_id to server
+  const abortSync = f.calls.find(c => c.operation === 'recordUpdate' && c.action === 'abort');
+  assert.ok(abortSync);
+  assert.equal(abortSync.recordId, 'rec-abort-1');
+
+  // Top layer: Chinese reason only, ZERO raw English service URLs, ZERO long image strings, ZERO 4x mismatch noise!
+  const topText = collectText(f.page.render()).join('\n');
+  assert.equal(topText.includes('onlineUpgrade.abortedCardTitle'), true);
+  assert.equal(topText.includes('onlineUpgrade.abortedCardImpact'), true);
+  assert.equal(topText.includes('onlineUpgrade.returnToVersionList'), true);
+  assert.equal(topText.includes('onlineUpgrade.reasonCoreApiCheckFailed'), true);
+  assert.equal(topText.includes('http://rbd-app-ui.rbd-system.svc:7070'), false);
+  assert.equal(topText.includes('invalid JSON payload'), false);
+  assert.equal(topText.includes('desired image does not match'), false);
+  assert.equal(topText.includes('registry.invalid/api:v6.13.0'), false);
+
+  // Tech details collapsed by default; expanding shows full image column & watchdog diagnostic
+  f.page.state.showRolloutDetails = true;
+  const detailTree = f.page.render();
+  const detailText = collectText(detailTree).join('\n');
+  assert.equal(detailText.includes('AbortedBeforeCutover'), true);
+  const findTables2 = (node, out = []) => {
+    if (!node || typeof node !== 'object') return out;
+    if (Array.isArray(node)) { node.forEach(item => findTables2(item, out)); return out; }
+    if (node.props && Array.isArray(node.props.columns) && Array.isArray(node.props.dataSource)) out.push(node);
+    if (node.props && node.props.children) findTables2(node.props.children, out);
+    return out;
+  };
+  const detailTables = findTables2(detailTree);
+  assert.equal(detailTables.some(tbl => tbl.props.columns.some(col => col.dataIndex === 'target_image')), true);
+
+  // Return to version list clears local cache and never fakes completion
+  f.page.archiveAbortedRecord(); await settle();
+  assert.equal(f.page.state.rollout, null);
+  assert.equal(f.page.state.completedBannerVersion, '');
+  assert.equal(f.values.get(f.page.storageKey()), undefined);
+});
+
+test('auto-polling recovers from transient 502 Console restart and stalled fetchRainbondInfo without manual click', async () => {
+  let step = 0;
+  let dropRainbondInfo = false;
+  let liveVer = 'v6.12.0';
+  const mkRec = () => receipt(undefined, data => {
+    data.regions[0].upgrade_id = 'upg-rec-1';
+    data.regions[0].watchdog_status = 'launched';
+    data.regions[1].upgrade_id = 'upg-rec-2';
+    data.regions[1].watchdog_status = 'launched';
+  });
+
+  const f = pageFixture({
+    rainbondInfo: { version: { value: 'v6.12.0' } },
+    reply: payload => {
+      if (payload.operation === 'start') return mkRec();
+      if (payload.operation === 'status') {
+        if (step === 1) {
+          return { __onlineUpgradeRequestFailure: true, _code: 502, status_code: 502 };
+        }
+        return status(payload.regionPlan, 'Completed', data => {
+          data.supervisor_state = {
+            upgrade_id: payload.region === 'one' ? 'upg-rec-1' : 'upg-rec-2',
+            phase: 'Completed',
+            old_version_available: false
+          };
+        });
+      }
+      if (payload.operation === 'recordUpdate') {
+        return { _code: 200, response_data: { code: 200, data: { success: true } } };
+      }
+      return {};
+    }
+  });
+  const origDispatch = f.page.props.dispatch;
+  f.page.props.dispatch = action => {
+    if (action.type === 'global/fetchRainbondInfo') {
+      if (dropRainbondInfo) {
+        // Simulate a dropped dva effect that never calls callback or handleError!
+        return;
+      }
+      if (action.callback) action.callback({ version: { value: liveVer } });
+      return;
+    }
+    return origDispatch(action);
+  };
+
+  await f.page.start('v6.13.0'); await settle();
+
+  // Step 1: Console restarts and status returns HTTP 502 -> reconnecting=true AND schedules auto-retry!
+  step = 1;
+  const timersBefore502 = f.timers.length;
+  await f.page.poll(); await settle();
+  assert.equal(f.page.state.rollout.phase, 'pending');
+  assert.equal(f.page.state.reconnecting, true);
+  assert.equal(f.timers.length, timersBefore502 + 1);
+
+  // Step 2: Console comes back with Completed, but fetchRainbondInfo silently drops ->
+  // guard timer fires (no infinite hang!), enters verifyingPlatformVersion & auto-schedules retry!
+  step = 2;
+  dropRainbondInfo = true;
+  const pollPromise = f.timers[f.timers.length - 1]();
+  await settle();
+  // Fire the bounded 8s guard timer queued inside fetchFreshPlatformVersion
+  assert.equal(f.timers.length > timersBefore502 + 1, true);
+  f.timers[f.timers.length - 1]();
+  await pollPromise; await settle();
+  assert.equal(f.page.state.rollout.phase, 'pending');
+  assert.equal(f.page.state.verifyingPlatformVersion, true);
+  assert.equal(f.page.state.reconnecting, true);
+
+  // Step 3: Next scheduled auto-poll sees new version v6.13.0 -> automatically completes WITHOUT manual click!
+  dropRainbondInfo = false;
+  liveVer = 'v6.13.0';
+  await f.timers[f.timers.length - 1](); await settle();
+  assert.equal(f.page.state.rollout.phase, 'completed');
+  assert.equal(f.page.state.verifiedPlatformVersion, 'v6.13.0');
+  assert.equal(f.values.get(f.page.storageKey()), undefined);
+});

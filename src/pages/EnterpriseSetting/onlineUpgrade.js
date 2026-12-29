@@ -79,10 +79,25 @@ const localizeStatus = status => {
   if (status === 'Accepted') return t('statusAccepted');
   return status;
 };
+const TERMINAL_ROLLOUT_PHASES = new Set(['completed', 'rolled_back', 'aborted', 'failed', 'stale']);
+
+const stripTechnicalNoise = text => {
+  if (!text) return '';
+  return String(text)
+    // Hide raw internal service URLs (e.g. http://rbd-app-ui.rbd-system.svc:7070/...)
+    .replace(/https?:\/\/[^\s)）;；,，]+/gi, '')
+    // Hide long container registry image references (keep them in collapsed tech details)
+    .replace(/\b(?:[a-z0-9.-]+(?::\d+)?\/){1,}[a-z0-9._/-]+(?:[:@][A-Za-z0-9._:-]+)?/gi, '')
+    .replace(/\s{2,}/g, ' ')
+    .replace(/[:：]\s*$/g, '')
+    .trim();
+};
+
 const localizeMessage = text => {
   if (!text) return '';
   if (text === 'Target image rollout completed') return t('rolloutCompletedMsg');
-  const lower = String(text).toLowerCase();
+  const raw = String(text);
+  const lower = raw.toLowerCase();
   if (lower.includes('does not match the requested upgrade target') || lower.includes('desired image does not match')) {
     return t('reasonImageMismatch');
   }
@@ -92,7 +107,38 @@ const localizeMessage = text => {
   if (lower.includes('diskpressure')) return t('reasonDiskPressure');
   if (lower.includes('progressdeadlineexceeded')) return t('reasonTimeout');
   if (lower.includes('unschedulable') || lower.includes('insufficient')) return t('reasonUnschedulable');
-  return text;
+  if (lower.includes('response body exceeded')) return t('reasonBodyTooLarge');
+  if (lower.includes('read response body failed')) return t('reasonBodyReadFailed');
+  if (lower.includes('invalid json payload')) {
+    if (lower.includes('core api')) return `${t('reasonCoreApiCheckFailed')}（${t('reasonInvalidJson')}）`;
+    if (lower.includes('config')) return `${t('reasonConfigCheckFailed')}（${t('reasonInvalidJson')}）`;
+    if (lower.includes('auth') || lower.includes('login')) return `${t('reasonAuthCheckFailed')}（${t('reasonInvalidJson')}）`;
+    return t('reasonInvalidJson');
+  }
+  if (lower.includes('version mismatch')) return t('reasonVersionMismatch');
+  if (lower.includes('core api endpoint failed') || lower.includes('core api response invalid')) {
+    return t('reasonCoreApiCheckFailed');
+  }
+  if (lower.includes('console config endpoint failed')) return t('reasonConfigCheckFailed');
+  if (lower.includes('console auth verification failed') || lower.includes('console login endpoint failed')) {
+    return t('reasonAuthCheckFailed');
+  }
+  if (lower.includes('rbd-api health check failed')) return t('reasonApiHealthFailed');
+  if (lower.includes('candidate verification job')) return t('reasonCandidateFailed');
+  if (lower.includes('connection refused') || lower.includes('no such host') || lower.includes('dial tcp')) {
+    return t('reasonNetworkUnreachable');
+  }
+  if (lower.includes('timed out') || lower.includes('context deadline exceeded')) return t('reasonTimeout');
+  const cleaned = stripTechnicalNoise(raw);
+  if (!cleaned) return t('reasonGenericFailure');
+  return cleaned;
+};
+
+const summarizeChineseReason = text => {
+  const localized = localizeMessage(text);
+  const cleaned = stripTechnicalNoise(localized);
+  if (!cleaned) return t('reasonGenericFailure');
+  return cleaned;
 };
 const formatElapsed = seconds => {
   const safe = Math.max(0, Math.floor(Number(seconds) || 0));
@@ -198,6 +244,7 @@ const evaluateClusterSupervisorConsensus = (regions, rolloutVersion) => {
   const activeRegions = [];
   const autoRollingBackRegions = [];
   const candidateVerifyingRegions = [];
+  const rollingOutRegions = [];
   const observingRegions = [];
   const staleOrMissingRegions = [];
   const rollbackFailedRegions = [];
@@ -227,6 +274,7 @@ const evaluateClusterSupervisorConsensus = (regions, rolloutVersion) => {
       activeRegions.push(name);
       if (info.phase === 'AutoRollingBack') autoRollingBackRegions.push(name);
       else if (info.phase === 'CandidateVerifying') candidateVerifyingRegions.push(name);
+      else if (info.phase === 'RollingOut') rollingOutRegions.push(name);
       else observingRegions.push(name);
       return;
     }
@@ -258,11 +306,12 @@ const evaluateClusterSupervisorConsensus = (regions, rolloutVersion) => {
       activeRegions,
       autoRollingBackRegions,
       candidateVerifyingRegions,
+      rollingOutRegions,
       observingRegions,
       staleOrMissingRegions
     };
   }
-  // Rule 2: ANY cluster RollbackFailed or AbortedBeforeCutover -> FAILED (preserve record, name exact clusters!)
+  // Rule 2: ANY cluster RollbackFailed or AbortedBeforeCutover -> FAILED / ABORTED (name exact clusters!)
   if (rollbackFailedRegions.length > 0 || abortedRegions.length > 0) {
     return {
       decision: 'supervisor_failed',
@@ -280,7 +329,8 @@ const evaluateClusterSupervisorConsensus = (regions, rolloutVersion) => {
         activeRegions: nonRolledBackRegions,
         autoRollingBackRegions: [],
         candidateVerifyingRegions: [],
-        observingRegions: nonRolledBackRegions,
+        rollingOutRegions: nonRolledBackRegions,
+        observingRegions: [],
         staleOrMissingRegions: []
       };
     }
@@ -324,23 +374,27 @@ const buildFailureGuidance = rollout => {
   );
   const failedItems = [];
   if (rollout?.supervisorDiagnosticSummary) {
-    failedItems.push(rollout.supervisorDiagnosticSummary);
+    failedItems.push(summarizeChineseReason(rollout.supervisorDiagnosticSummary));
   } else if (rollout?.abortedBeforeCutover && rollout?.supervisorFailureReason) {
-    failedItems.push(localizeMessage(rollout.supervisorFailureReason));
+    failedItems.push(summarizeChineseReason(rollout.supervisorFailureReason));
   }
-  failedRegions.forEach(region => {
-    const badComps = (Array.isArray(region.components) ? region.components : []).filter(c => c && c.status === 'Failed');
-    if (badComps.length) {
-      badComps.forEach(c => {
-        failedItems.push(`${region.region_name} 的 ${c.name}：${localizeMessage(c.message)}`);
-      });
-    } else if (region.error) {
-      failedItems.push(`${region.region_name}：${localizeMessage(region.error)}`);
-    } else {
-      failedItems.push(`${region.region_name} 存在未完成或异常组件`);
-    }
-  });
-  const where = failedItems.length ? failedItems.join('；') : (rollout?.submissionError || t('failed'));
+  // When cutover was aborted before touching live components, do NOT list the 4 untouched
+  // components' expected "desired image does not match" messages as component failures!
+  if (!rollout?.abortedBeforeCutover) {
+    failedRegions.forEach(region => {
+      const badComps = (Array.isArray(region.components) ? region.components : []).filter(c => c && c.status === 'Failed');
+      if (badComps.length) {
+        badComps.forEach(c => {
+          failedItems.push(`${region.region_name} 的 ${c.name}：${summarizeChineseReason(c.message)}`);
+        });
+      } else if (region.error) {
+        failedItems.push(`${region.region_name}：${summarizeChineseReason(region.error)}`);
+      } else {
+        failedItems.push(`${region.region_name} 存在未完成或异常组件`);
+      }
+    });
+  }
+  const where = failedItems.length ? failedItems.join('；') : summarizeChineseReason(rollout?.submissionError || t('failed'));
 
   const oldVersionVerified = Boolean(
     rollout?.oldVersionAvailable === true ||
@@ -423,31 +477,66 @@ export default class OnlineUpgrade extends PureComponent {
   };
   disposed = false;
   generation = 0;
+  pollInFlight = false;
+  pollStartedAt = 0;
 
   componentDidMount() {
     this.restore();
     this.loadVersions();
     this.startElapsedTicker();
+    if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+      document.addEventListener('visibilitychange', this.handleVisibilityChange);
+    }
   }
 
   componentWillUnmount() {
     this.disposed = true;
     this.generation += 1;
     clearTimeout(this.timer);
+    this.timer = null;
     if (this.elapsedInterval && typeof clearInterval === 'function') {
       clearInterval(this.elapsedInterval);
     }
+    if (typeof document !== 'undefined' && typeof document.removeEventListener === 'function') {
+      document.removeEventListener('visibilitychange', this.handleVisibilityChange);
+    }
   }
+
+  handleVisibilityChange = () => {
+    if (this.disposed || typeof document === 'undefined' || document.visibilityState !== 'visible') return;
+    const { rollout } = this.state;
+    if (!rollout || TERMINAL_ROLLOUT_PHASES.has(rollout.phase)) return;
+    if (this.pollInFlight && Date.now() - (this.pollStartedAt || 0) < 15000) return;
+    if (rollout.phase === 'rolling_back' && rollout.mode === 'rollback') this.pollRollback();
+    else if (rollout.phase === 'pending' || rollout.phase === 'rolling_back') this.poll();
+  };
+
+  schedulePoll = (fn, delayMs = 2500) => {
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => {
+      this.timer = null;
+      fn();
+    }, delayMs);
+  };
 
   startElapsedTicker = () => {
     if (typeof setInterval !== 'function') return;
     if (this.elapsedInterval && typeof clearInterval === 'function') clearInterval(this.elapsedInterval);
     this.elapsedInterval = setInterval(() => {
-      if (this.disposed || !this.state.rollout?.startedAt) return;
-      if (['completed', 'rolled_back', 'stale'].includes(this.state.rollout.phase)) return;
-      const elapsedSec = Math.max(0, Math.floor((Date.now() - this.state.rollout.startedAt) / 1000));
+      const { rollout } = this.state;
+      if (this.disposed || !rollout?.startedAt) return;
+      if (TERMINAL_ROLLOUT_PHASES.has(rollout.phase)) return;
+      const elapsedSec = Math.max(0, Math.floor((Date.now() - rollout.startedAt) / 1000));
       if (elapsedSec !== this.state.elapsedSec) {
         this.setState({ elapsedSec });
+      }
+      // Self-heal auto-polling if a previous timer/effect wedged during Console Pod switchover.
+      if ((rollout.phase === 'pending' || rollout.phase === 'rolling_back') && !this.timer) {
+        const stuckMs = this.pollInFlight ? (Date.now() - (this.pollStartedAt || 0)) : 25000;
+        if (!this.pollInFlight || stuckMs > 25000) {
+          if (rollout.phase === 'rolling_back' && rollout.mode === 'rollback') this.pollRollback();
+          else this.poll();
+        }
       }
     }, 1000);
   };
@@ -520,24 +609,58 @@ export default class OnlineUpgrade extends PureComponent {
     if (!recordId) return;
     Promise.resolve(this.request({ operation: 'recordUpdate', action, recordId })).catch(() => {});
   };
-  fetchClusters = () => new Promise((resolve, reject) => this.props.dispatch({
-    type: 'region/fetchEnterpriseClusters', payload: { enterprise_id: globalUtil.getCurrEnterpriseId() },
-    callback: response => expectedUpgradeRegions(response?.list).length ? resolve(response.list) : reject(new Error(t('noRegions'))),
-    handleError: reject
-  }));
+  fetchClusters = () => new Promise((resolve, reject) => {
+    let settled = false;
+    let guardTimer = null;
+    const finish = (fn, value) => {
+      if (settled) return;
+      settled = true;
+      if (guardTimer) clearTimeout(guardTimer);
+      fn(value);
+    };
+    try {
+      this.props.dispatch({
+        type: 'region/fetchEnterpriseClusters',
+        payload: { enterprise_id: globalUtil.getCurrEnterpriseId() },
+        callback: response => (
+          expectedUpgradeRegions(response?.list).length
+            ? finish(resolve, response.list)
+            : finish(reject, new Error(t('noRegions')))
+        ),
+        handleError: err => finish(reject, err || new Error(t('unavailable')))
+      });
+      if (!settled && typeof setTimeout === 'function') {
+        guardTimer = setTimeout(() => finish(reject, new Error(t('unavailable'))), 10000);
+      }
+    } catch (err) {
+      finish(reject, err);
+    }
+  });
   fetchFreshPlatformVersion = () => new Promise(resolve => {
     if (typeof this.props.dispatch !== 'function') {
       resolve(null);
       return;
     }
+    let settled = false;
+    let guardTimer = null;
+    const finish = value => {
+      if (settled) return;
+      settled = true;
+      if (guardTimer) clearTimeout(guardTimer);
+      resolve(value);
+    };
     try {
       this.props.dispatch({
         type: 'global/fetchRainbondInfo',
-        callback: bean => resolve((bean && bean.version && bean.version.value) || null),
-        handleError: () => resolve(null)
+        callback: bean => finish((bean && bean.version && bean.version.value) || null),
+        handleError: () => finish(null)
       });
+      // Bound wait so a dropped dva effect during Console Pod switchover NEVER freezes poll() forever!
+      if (!settled && typeof setTimeout === 'function') {
+        guardTimer = setTimeout(() => finish(null), 8000);
+      }
     } catch (_) {
-      resolve(null);
+      finish(null);
     }
   });
   refreshPlatformInfo = () => {
@@ -882,8 +1005,29 @@ export default class OnlineUpgrade extends PureComponent {
   archiveStaleRecord = () => {
     const verifiedVersion = this.state.rollout?.verifiedInstalledVersion || this.state.verifiedPlatformVersion || '';
     clearTimeout(this.timer);
+    this.timer = null;
     // Clear ONLY browser localStorage for the confirmed stale cache — never claim success or mutate server/cluster.
     this.clearSaved();
+    this.setState({
+      rollout: null,
+      restoring: false,
+      restoreError: '',
+      error: '',
+      reconnecting: false,
+      completedBannerVersion: '',
+      showRolloutDetails: false,
+      showRolloutNotes: false
+    });
+    this.loadVersions(verifiedVersion || undefined);
+  };
+
+  archiveAbortedRecord = () => {
+    const recordId = this.state.rollout?.recordId || '';
+    const verifiedVersion = this.state.verifiedPlatformVersion || '';
+    clearTimeout(this.timer);
+    this.timer = null;
+    this.clearSaved();
+    if (recordId) this.syncServerRecord('abort', recordId);
     this.setState({
       rollout: null,
       restoring: false,
@@ -919,8 +1063,10 @@ export default class OnlineUpgrade extends PureComponent {
         ...rollout,
         regions,
         phase: 'stale',
+        finishedAt: rollout.finishedAt || Date.now(),
         verifiedInstalledVersion: installedVersion,
         candidateVerifying: false,
+        rollingOutSupervisor: false,
         autoRollingBack: false,
         observingSupervisor: false,
         waitingSupervisor: false
@@ -1194,9 +1340,13 @@ export default class OnlineUpgrade extends PureComponent {
 
   pollRollback = async () => {
     clearTimeout(this.timer);
+    this.timer = null;
     const { rollout } = this.state;
     if (this.disposed || !rollout || rollout.mode !== 'rollback') return;
     const generation = this.generation;
+    const sequence = this.pollSequence = (this.pollSequence || 0) + 1;
+    this.pollInFlight = true;
+    this.pollStartedAt = Date.now();
     try {
       const regions = await Promise.all(rollout.regions.map(async region => {
         const regionPlan = rollout.plan?.regions?.find(r => r.region_name === region.region_name);
@@ -1212,13 +1362,15 @@ export default class OnlineUpgrade extends PureComponent {
         const snapshot = normalizeUpgradeStatus(response, region.targets, regionPlan);
         return { ...region, snapshot, components: snapshot.components, error: snapshot.error };
       }));
-      if (!this.current(generation)) return;
+      if (!this.current(generation) || sequence !== this.pollSequence) return;
       const allCompleted = regions.every(r => r.snapshot && r.snapshot.completed === true);
       const anyFailed = regions.some(r => r.components.some(c => c.status === 'Failed'));
+      const nextPhase = allCompleted ? 'rolled_back' : anyFailed ? 'failed' : 'rolling_back';
       const next = {
         ...rollout,
         regions,
-        phase: allCompleted ? 'rolled_back' : anyFailed ? 'failed' : 'rolling_back'
+        phase: nextPhase,
+        ...(TERMINAL_ROLLOUT_PHASES.has(nextPhase) ? { finishedAt: rollout.finishedAt || Date.now() } : {})
       };
       if (allCompleted) {
         if (rollout.recordId) {
@@ -1227,19 +1379,19 @@ export default class OnlineUpgrade extends PureComponent {
             action: 'rollback_complete',
             recordId: rollout.recordId
           });
-          if (!this.current(generation)) return;
+          if (!this.current(generation) || sequence !== this.pollSequence) return;
           const cEnvelope = confirmed?.response_data || confirmed || {};
           const cPayload = cEnvelope.data || confirmed || {};
           if (confirmed?.__onlineUpgradeRequestFailure || cPayload.success === false) {
             const waitingRb = { ...rollout, regions, phase: 'rolling_back' };
             this.persist(waitingRb);
             this.setState({ rollout: waitingRb, loading: false, reconnecting: false });
-            this.timer = setTimeout(this.pollRollback, 2500);
+            this.schedulePoll(this.pollRollback, 2500);
             return;
           }
         }
         const freshVer = await this.fetchFreshPlatformVersion();
-        if (!this.current(generation)) return;
+        if (!this.current(generation) || sequence !== this.pollSequence) return;
         this.clearSaved();
         this.setState({
           rollout: { ...next, oldVersionAvailable: true },
@@ -1253,11 +1405,15 @@ export default class OnlineUpgrade extends PureComponent {
       }
       this.persist(next);
       this.setState({ rollout: next, loading: false, reconnecting: regions.some(r => !r.snapshot?.success) });
-      if (!anyFailed) this.timer = setTimeout(this.pollRollback, 2500);
+      if (!anyFailed) this.schedulePoll(this.pollRollback, 2500);
     } catch (_) {
-      if (this.current(generation)) {
+      if (this.current(generation) && sequence === this.pollSequence) {
         this.setState({ reconnecting: true });
-        this.timer = setTimeout(this.pollRollback, 2500);
+        this.schedulePoll(this.pollRollback, 2500);
+      }
+    } finally {
+      if (sequence === this.pollSequence) {
+        this.pollInFlight = false;
       }
     }
   };
@@ -1272,6 +1428,7 @@ export default class OnlineUpgrade extends PureComponent {
 
   poll = async () => {
     clearTimeout(this.timer);
+    this.timer = null;
     const { rollout } = this.state;
     if (this.disposed || !rollout) return;
     if (rollout.unverified) { this.restore(); return; }
@@ -1296,6 +1453,8 @@ export default class OnlineUpgrade extends PureComponent {
     }
     const generation = this.generation;
     const sequence = this.pollSequence = (this.pollSequence || 0) + 1;
+    this.pollInFlight = true;
+    this.pollStartedAt = Date.now();
     try {
       const regions = await Promise.all(plannedRegions.map(async regionPlan => {
         const region = { ...rollout.regions.find(item => item.region_name === regionPlan.region_name), ...regionPlan };
@@ -1316,24 +1475,29 @@ export default class OnlineUpgrade extends PureComponent {
       if (!this.current(generation) || sequence !== this.pollSequence) return;
 
       // Strict multi-cluster supervisor consensus bound to each region's upgrade_id:
-      // NEVER declare completed or rolled_back while ANY cluster is still observing, verifying,
-      // auto-rolling-back, or reporting stale/unknown state; NEVER clear records on RollbackFailed
-      // or cross-cluster version mismatch!
+      // NEVER declare completed or rolled_back while ANY cluster is still verifying, rolling out,
+      // observing, auto-rolling-back, or reporting stale/unknown state; NEVER clear records on
+      // RollbackFailed or cross-cluster version mismatch!
       const consensus = evaluateClusterSupervisorConsensus(regions, rollout.version);
       if (consensus.decision === 'continue_polling') {
         const anyAutoRollingBack = consensus.autoRollingBackRegions.length > 0;
         const anyCandidateVerifying = consensus.candidateVerifyingRegions.length > 0;
+        const anyRollingOut = consensus.rollingOutRegions.length > 0;
         const anyObserving = consensus.observingRegions.length > 0;
         const anyWaitingSupervisor = consensus.staleOrMissingRegions.length > 0;
-        if (anyWaitingSupervisor && !anyAutoRollingBack && !anyCandidateVerifying && !anyObserving) {
+        if (anyWaitingSupervisor && !anyAutoRollingBack && !anyCandidateVerifying && !anyRollingOut && !anyObserving) {
           const handled = await this.tryReconcileStaleBrowserRecord(rollout, regions, generation, sequence);
           if (handled || !this.current(generation) || sequence !== this.pollSequence) return;
         }
+        const statusReconnecting = regions.some(
+          r => !r.snapshot?.success && (!Array.isArray(r.components) || !r.components.length)
+        );
         const watchNext = {
           ...rollout,
           regions,
           phase: anyAutoRollingBack ? 'rolling_back' : 'pending',
           candidateVerifying: anyCandidateVerifying,
+          rollingOutSupervisor: anyRollingOut,
           autoRollingBack: anyAutoRollingBack,
           observingSupervisor: anyObserving,
           waitingSupervisor: anyWaitingSupervisor
@@ -1342,33 +1506,69 @@ export default class OnlineUpgrade extends PureComponent {
         this.setState({
           rollout: watchNext,
           loading: false,
-          reconnecting: false,
+          reconnecting: statusReconnecting,
           verifyingPlatformVersion: false,
           error: ''
         });
-        this.timer = setTimeout(this.poll, 2500);
+        this.schedulePoll(this.poll, 2500);
         return;
       }
       if (consensus.decision === 'supervisor_failed') {
+        const finishedAt = rollout.finishedAt || Date.now();
         const parts = [];
         consensus.rollbackFailedRegions.forEach(({ region_name, state }) => {
-          parts.push(`集群 ${region_name} 自动回退失败：${localizeMessage(state?.failure_reason || state?.message || '旧版本未恢复就绪')}`);
+          parts.push(`集群 ${region_name} 自动回退失败：${summarizeChineseReason(state?.failure_reason || state?.message || '旧版本未恢复就绪')}`);
         });
         consensus.abortedRegions.forEach(({ region_name, state }) => {
-          parts.push(`集群 ${region_name} 候选版本验证未通过已中止升级：${localizeMessage(state?.failure_reason || state?.message || '')}`);
+          parts.push(`集群 ${region_name} 切换前验证未通过已中止升级：${summarizeChineseReason(state?.failure_reason || state?.message || '')}`);
         });
         if (consensus.completedRegions.length > 0) {
           parts.push(`集群 ${consensus.completedRegions.join('、')} 已完成目标版本切换，存在多集群版本不一致`);
         }
         const summary = parts.join('；');
         const allAbortedOnly = consensus.rollbackFailedRegions.length === 0 && consensus.completedRegions.length === 0 && consensus.abortedRegions.length > 0;
+        if (allAbortedOnly) {
+          // Sync matching server upgrading record -> aborted (verified by record_id + upgrade_id on Console).
+          this.syncServerRecord('abort', rollout.recordId || '');
+          const abortedRollout = {
+            ...rollout,
+            regions,
+            phase: 'aborted',
+            finishedAt,
+            abortedBeforeCutover: true,
+            candidateVerifying: false,
+            rollingOutSupervisor: false,
+            autoRollingBack: false,
+            observingSupervisor: false,
+            waitingSupervisor: false,
+            oldVersionAvailable: consensus.abortedRegions.every(item => item.state?.old_version_available === true),
+            supervisorDiagnosticSummary: summary,
+            supervisorFailureReason: summary,
+            submissionError: summary
+          };
+          this.persist(abortedRollout);
+          this.setState({
+            rollout: abortedRollout,
+            verifyingPlatformVersion: false,
+            loading: false,
+            reconnecting: false,
+            error: ''
+          });
+          return;
+        }
         const failedRollout = {
           ...rollout,
           regions,
           phase: 'failed',
-          abortedBeforeCutover: allAbortedOnly,
+          finishedAt,
+          abortedBeforeCutover: false,
+          candidateVerifying: false,
+          rollingOutSupervisor: false,
+          autoRollingBack: false,
+          observingSupervisor: false,
+          waitingSupervisor: false,
           rollbackFailedRegions: consensus.rollbackFailedRegions.map(item => item.region_name),
-          oldVersionAvailable: allAbortedOnly && consensus.abortedRegions.every(item => item.state?.old_version_available === true),
+          oldVersionAvailable: false,
           supervisorDiagnosticSummary: summary,
           supervisorFailureReason: summary,
           submissionError: summary
@@ -1385,6 +1585,7 @@ export default class OnlineUpgrade extends PureComponent {
         return;
       }
       if (consensus.decision === 'version_mismatch') {
+        const finishedAt = rollout.finishedAt || Date.now();
         const rolledNames = consensus.rolledBackRegions.map(item => item.region_name).join('、');
         const newNames = consensus.completedRegions.join('、');
         const summary = `多集群版本不一致：集群 ${newNames} 已切换至新版本，集群 ${rolledNames} 已自动回退至旧版本；已保留本次升级记录，请核实后再处理，切勿重复提交`;
@@ -1392,7 +1593,13 @@ export default class OnlineUpgrade extends PureComponent {
           ...rollout,
           regions,
           phase: 'failed',
+          finishedAt,
           versionMismatch: true,
+          candidateVerifying: false,
+          rollingOutSupervisor: false,
+          autoRollingBack: false,
+          observingSupervisor: false,
+          waitingSupervisor: false,
           oldVersionAvailable: false,
           supervisorDiagnosticSummary: summary,
           supervisorFailureReason: summary,
@@ -1409,10 +1616,12 @@ export default class OnlineUpgrade extends PureComponent {
         return;
       }
       if (consensus.decision === 'all_rolled_back') {
+        const finishedAt = rollout.finishedAt || Date.now();
         const reasons = consensus.rolledBackRegions
-          .map(({ region_name, state }) => `${region_name}: ${localizeMessage(state?.failure_reason || state?.message || '')}`)
+          .map(({ region_name, state }) => `${region_name}：${summarizeChineseReason(state?.failure_reason || state?.message || '')}`)
           .filter(Boolean)
           .join('；');
+        this.syncServerRecord('auto_rolled_back', rollout.recordId || '');
         const freshVer = await this.fetchFreshPlatformVersion();
         if (!this.current(generation) || sequence !== this.pollSequence) return;
         this.clearSaved();
@@ -1421,6 +1630,12 @@ export default class OnlineUpgrade extends PureComponent {
             ...rollout,
             regions,
             phase: 'rolled_back',
+            finishedAt,
+            candidateVerifying: false,
+            rollingOutSupervisor: false,
+            autoRollingBack: false,
+            observingSupervisor: false,
+            waitingSupervisor: false,
             oldVersionAvailable: consensus.rolledBackRegions.every(item => item.state?.old_version_available === true),
             supervisorFailureReason: reasons
           },
@@ -1443,12 +1658,19 @@ export default class OnlineUpgrade extends PureComponent {
       const failed = !complete && (rollout.submissionFailed || componentFailed);
       const reconnecting = !failed && !complete && regions.some(region => !region.snapshot.success);
 
+      const nextPhase = complete && !componentFailed ? 'completed' : failed ? 'failed' : 'pending';
       const next = {
         ...rollout,
         regions,
         hadSubmissionError,
         submissionFailed: complete ? false : rollout.submissionFailed,
-        phase: complete && !componentFailed ? 'completed' : failed ? 'failed' : 'pending'
+        candidateVerifying: false,
+        rollingOutSupervisor: false,
+        autoRollingBack: false,
+        observingSupervisor: false,
+        waitingSupervisor: false,
+        phase: nextPhase,
+        ...(TERMINAL_ROLLOUT_PHASES.has(nextPhase) ? { finishedAt: rollout.finishedAt || Date.now() } : {})
       };
       if (complete && !componentFailed) {
         // Never declare "upgraded to vX.Y.Z" while Console still reports an older running version
@@ -1470,16 +1692,25 @@ export default class OnlineUpgrade extends PureComponent {
             if (!this.current(generation) || sequence !== this.pollSequence) return;
           }
           if (!verifiedVersion || !isVersionAtLeast(verifiedVersion, rollout.version) || !coreApiHealthy) {
-            const waitingNext = { ...rollout, regions, phase: 'pending', hadSubmissionError };
+            const waitingNext = {
+              ...rollout,
+              regions,
+              phase: 'pending',
+              hadSubmissionError,
+              candidateVerifying: false,
+              rollingOutSupervisor: false,
+              observingSupervisor: false,
+              waitingSupervisor: false
+            };
             this.persist(waitingNext);
             this.setState({
               rollout: waitingNext,
               loading: false,
-              reconnecting: false,
+              reconnecting: !freshVersion,
               verifyingPlatformVersion: true,
               error: ''
             });
-            this.timer = setTimeout(this.poll, 2500);
+            this.schedulePoll(this.poll, 2500);
             return;
           }
         }
@@ -1523,7 +1754,7 @@ export default class OnlineUpgrade extends PureComponent {
 
       this.persist(next);
       this.setState({ rollout: next, loading: false, reconnecting, error: failed ? t('partialFailure') : '' });
-      if (!complete && !failed) this.timer = setTimeout(this.poll, 2500);
+      if (!complete && !failed) this.schedulePoll(this.poll, 2500);
     } catch (_) {
       if (!this.current(generation) || sequence !== this.pollSequence) return;
       const regions = rollout.regions.map(region => ({
@@ -1533,14 +1764,32 @@ export default class OnlineUpgrade extends PureComponent {
       const next = { ...rollout, regions, phase: rollout.submissionFailed ? 'failed' : 'pending' };
       this.persist(next);
       this.setState({ rollout: next, reconnecting: true, loading: false });
-      this.timer = setTimeout(this.poll, 2500);
+      this.schedulePoll(this.poll, 2500);
+    } finally {
+      if (sequence === this.pollSequence) {
+        this.pollInFlight = false;
+      }
     }
   };
 
-  renderRegionTables(rollout) {
+  renderRegionTables(rollout, { showImages = true } = {}) {
     return rollout.regions.map(region => {
       const total = Array.isArray(region.components) ? region.components.length : 0;
       const done = total ? region.components.filter(item => item.status === 'Completed').length : 0;
+      const columns = [
+        { title: t('component'), dataIndex: 'name' },
+        ...(showImages ? [{ title: t('target'), dataIndex: 'target_image', render: value => <span className={styles.wrap}>{value}</span> }] : []),
+        {
+          title: t('status'),
+          dataIndex: 'status',
+          render: value => (
+            <Tag color={value === 'Completed' ? 'green' : value === 'Failed' ? 'red' : 'blue'}>
+              {localizeStatus(value)}
+            </Tag>
+          )
+        },
+        { title: t('message'), dataIndex: 'message', render: value => (showImages ? localizeMessage(value) : summarizeChineseReason(value)) }
+      ];
       return (
         <Card
           key={region.region_name}
@@ -1564,28 +1813,24 @@ export default class OnlineUpgrade extends PureComponent {
             <Alert className={styles.notice} type="info" showIcon message={t('notManagedNotice')} />
           )}
           {region.error && (
-            <Alert className={styles.notice} type="warning" showIcon message={localizeMessage(region.error)} />
+            <Alert className={styles.notice} type="warning" showIcon message={showImages ? localizeMessage(region.error) : summarizeChineseReason(region.error)} />
           )}
           <Table
             rowKey="name"
             size="small"
             pagination={false}
             dataSource={region.components}
-            columns={[
-              { title: t('component'), dataIndex: 'name' },
-              { title: t('target'), dataIndex: 'target_image', render: value => <span className={styles.wrap}>{value}</span> },
-              {
-                title: t('status'),
-                dataIndex: 'status',
-                render: value => (
-                  <Tag color={value === 'Completed' ? 'green' : value === 'Failed' ? 'red' : 'blue'}>
-                    {localizeStatus(value)}
-                  </Tag>
-                )
-              },
-              { title: t('message'), dataIndex: 'message', render: value => localizeMessage(value) }
-            ]}
+            columns={columns}
           />
+          {showImages && region.supervisor_state && (
+            <div className={styles.section}>
+              <Alert
+                type="info"
+                message={`看门狗阶段：${region.supervisor_state.phase || 'Unknown'}${region.supervisor_state.upgrade_id ? ` · 任务 ${region.supervisor_state.upgrade_id}` : ''}`}
+                description={region.supervisor_state.failure_reason || region.supervisor_state.message || ''}
+              />
+            </div>
+          )}
         </Card>
       );
     });
@@ -1638,6 +1883,38 @@ export default class OnlineUpgrade extends PureComponent {
       );
     }
 
+    if (rollout.phase === 'aborted') {
+      const frozenElapsed = rollout.startedAt
+        ? t('elapsedLabel', { elapsed: formatElapsed(Math.max(0, Math.floor(((rollout.finishedAt || Date.now()) - rollout.startedAt) / 1000))) })
+        : '';
+      const primaryReason = summarizeChineseReason(rollout.supervisorFailureReason || rollout.submissionError || t('abortedBeforeCutoverTitle'));
+      return (
+        <section>
+          <div className={styles.completedCard}>
+            <Icon type="exclamation-circle" theme="filled" className={`${styles.statusIcon} ${styles.statusIconWarning}`} />
+            <div className={styles.completedTitle}>
+              {t('abortedCardTitle', { version: rollout.version })}
+              {frozenElapsed && <Tag style={{ marginLeft: 8 }}>{frozenElapsed}</Tag>}
+            </div>
+            <div className={styles.completedDesc}>
+              {`${primaryReason}。${t('abortedCardImpact')}`}
+            </div>
+            <div className={styles.completedActions}>
+              <Button type="primary" onClick={this.archiveAbortedRecord}>
+                {t('returnToVersionList')}
+              </Button>
+              <Button onClick={() => this.setState({ showRolloutDetails: !showRolloutDetails })}>
+                {showRolloutDetails ? t('hideTechDetails') : t('showTechDetails')}
+              </Button>
+            </div>
+          </div>
+          {showRolloutDetails && (
+            <div className={styles.section}>{this.renderRegionTables(rollout, { showImages: true })}</div>
+          )}
+        </section>
+      );
+    }
+
     if (rollout.phase === 'rolled_back') {
       return (
         <section>
@@ -1646,7 +1923,7 @@ export default class OnlineUpgrade extends PureComponent {
             <div className={styles.completedTitle}>{t('rolledBackTitle')}</div>
             <div className={styles.completedDesc}>
               {rollout.supervisorFailureReason
-                ? `${t('rolledBackDesc')}（原因：${localizeMessage(rollout.supervisorFailureReason)}）`
+                ? `${t('rolledBackDesc')}（原因：${summarizeChineseReason(rollout.supervisorFailureReason)}）`
                 : t('rolledBackDesc')}
             </div>
             <div className={styles.completedActions}>
@@ -1657,7 +1934,7 @@ export default class OnlineUpgrade extends PureComponent {
             </div>
           </div>
           {showRolloutDetails && (
-            <div className={styles.section}>{this.renderRegionTables(rollout)}</div>
+            <div className={styles.section}>{this.renderRegionTables(rollout, { showImages: true })}</div>
           )}
         </section>
       );
@@ -1718,7 +1995,12 @@ export default class OnlineUpgrade extends PureComponent {
         : isFailed
           ? t('failedTitle', { version: rollout.version })
           : t('unconfirmedTitle', { version: rollout.version });
-    const elapsedText = rollout.startedAt ? t('elapsedLabel', { elapsed: formatElapsed(elapsedSec || Math.floor((Date.now() - rollout.startedAt) / 1000)) }) : '';
+    const elapsedSeconds = rollout.startedAt
+      ? (rollout.finishedAt
+        ? Math.max(0, Math.floor((rollout.finishedAt - rollout.startedAt) / 1000))
+        : (elapsedSec || Math.floor((Date.now() - rollout.startedAt) / 1000)))
+      : 0;
+    const elapsedText = rollout.startedAt ? t('elapsedLabel', { elapsed: formatElapsed(elapsedSeconds) }) : '';
 
     return (
       <section>
@@ -1748,7 +2030,7 @@ export default class OnlineUpgrade extends PureComponent {
                   {showRolloutNotes ? t('hideNotes') : t('showNotes')}
                 </Button>
               )}
-              <Button disabled={restoring && !reconnecting} onClick={() => (isRollingBack ? this.pollRollback() : (rollout.unverified || restoring ? this.restore() : this.poll()))}>
+              <Button disabled={restoring && !reconnecting} onClick={() => (isRollingBack && rollout.mode === 'rollback' ? this.pollRollback() : (rollout.unverified || restoring ? this.restore() : this.poll()))}>
                 {t('refreshStatus')}
               </Button>
               {guidance?.canRetryFailed && (
@@ -1759,6 +2041,11 @@ export default class OnlineUpgrade extends PureComponent {
               {guidance?.canSafeRollback && (
                 <Button type="danger" ghost onClick={this.confirmSafeRollback}>
                   {t('safeRollback')}
+                </Button>
+              )}
+              {isPending && (
+                <Button onClick={() => this.setState({ showRolloutDetails: !showRolloutDetails })}>
+                  {showRolloutDetails ? t('hideTechDetails') : t('showTechDetails')}
                 </Button>
               )}
               {!isPending && (
@@ -1788,21 +2075,23 @@ export default class OnlineUpgrade extends PureComponent {
             <div className={styles.progressWrap}>
               <div className={styles.progressMeta}>
                 <span>
-                  {rollout.autoRollingBack
-                    ? t('autoRollingBack')
-                    : rollout.candidateVerifying
-                      ? t('candidateVerifying')
-                      : rollout.observingSupervisor
-                        ? t('observingSupervisor')
-                        : rollout.waitingSupervisor
-                          ? t('waitingSupervisorState')
-                          : verifyingPlatformVersion
-                            ? t('verifyingPlatformVersion')
-                            : reconnecting
-                              ? (restoring ? t('reconnectingRestore') : t('reconnecting'))
-                              : restoring
-                                ? t('restoring')
-                                : t('pending')}
+                  {reconnecting
+                    ? (restoring ? t('reconnectingRestore') : t('reconnecting'))
+                    : rollout.autoRollingBack
+                      ? t('autoRollingBack')
+                      : rollout.candidateVerifying
+                        ? t('candidateVerifying')
+                        : rollout.rollingOutSupervisor
+                          ? t('rollingOutSupervisor')
+                          : rollout.observingSupervisor
+                            ? t('observingSupervisor')
+                            : rollout.waitingSupervisor
+                              ? t('waitingSupervisorState')
+                              : verifyingPlatformVersion
+                                ? t('verifyingPlatformVersion')
+                                : restoring
+                                  ? t('restoring')
+                                  : t('pending')}
                 </span>
                 <span>
                   {totalComponents ? t('progressCount', { done: doneComponents, total: totalComponents }) : t('regionLoading')}
@@ -1848,7 +2137,7 @@ export default class OnlineUpgrade extends PureComponent {
 
         {(isPending || showRolloutDetails) && (
           <div className={styles.section}>
-            {this.renderRegionTables(rollout)}
+            {this.renderRegionTables(rollout, { showImages: showRolloutDetails })}
           </div>
         )}
 
