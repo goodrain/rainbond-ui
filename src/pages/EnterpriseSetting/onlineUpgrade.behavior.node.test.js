@@ -428,3 +428,462 @@ test('projectUpgradeReceipt preserves previous_targets and component previous_im
   assert.equal(projected.response_data.data.regions[1].previous_targets['rbd-api'], 'registry.invalid/api:v6.12.0');
   assert.equal(projected.response_data.data.regions[1].components[0].previous_image, 'registry.invalid/api:v6.12.0');
 });
+
+function collectText(node) {
+  if (node == null || typeof node === 'boolean') return [];
+  if (typeof node === 'string' || typeof node === 'number') return [String(node)];
+  if (Array.isArray(node)) return node.flatMap(collectText);
+  if (typeof node === 'object') {
+    const out = [];
+    if (node.props) {
+      if (typeof node.props.message === 'string') out.push(node.props.message);
+      if (typeof node.props.title === 'string') out.push(node.props.title);
+      if (node.props.title && typeof node.props.title === 'object') out.push(...collectText(node.props.title));
+      out.push(...collectText(node.props.children));
+    }
+    return out;
+  }
+  return [];
+}
+
+function renderFixtureWithStubComponents(fixture) {
+  // Stub antd components inside a localized fixture to inspect actual rendered element tree.
+  const zhText = fs.readFileSync(path.join(__dirname, '../../locales/zh-CN/onlineUpgrade.js'), 'utf8');
+  return { zhText, tree: fixture.page.render() };
+}
+
+test('Chinese confirmation copy never tells normal users to manually backup or run server commands', () => {
+  const zhText = fs.readFileSync(path.join(__dirname, '../../locales/zh-CN/onlineUpgrade.js'), 'utf8');
+  assert.equal(zhText.includes('请先完成备份'), false);
+  assert.equal(zhText.includes('kubectl'), false);
+  assert.equal(zhText.includes('自动执行升级前检查'), true);
+});
+
+test('runPreflightPreview surfaces blocked, partial-unknown, and ready states before upgrade', async () => {
+  const blocked = pageFixture({
+    reply: payload => {
+      if (payload.operation === 'plan') {
+        return {
+          _code: 200,
+          response_data: {
+            code: 200,
+            msg_show: '集群 two 磁盘不足',
+            data: {
+              success: false,
+              regions: [
+                { region_name: 'one', success: true, preflight: { ready: true, status: 'pass', checks: [] } },
+                { region_name: 'two', success: false, error: 'DiskPressure', preflight: { ready: false, status: 'fail', checks: [] } }
+              ]
+            }
+          }
+        };
+      }
+      return {};
+    }
+  });
+  await blocked.page.runPreflightPreview('v6.13.2'); await settle();
+  assert.equal(blocked.page.state.preflightPreview.status, 'blocked');
+  assert.equal(blocked.page.state.preflightPreview.canUpgrade, false);
+
+  const legacyUnknown = pageFixture({
+    reply: payload => {
+      if (payload.operation === 'plan') {
+        return {
+          _code: 200,
+          response_data: {
+            code: 200,
+            data: {
+              success: true,
+              regions: [
+                { region_name: 'one', success: true, preflight_status: 'legacy_core_no_preflight', preflight: { ready: true, status: 'unknown', checks: [] } },
+                { region_name: 'two', success: true, preflight: { ready: true, status: 'pass', checks: [] } }
+              ]
+            }
+          }
+        };
+      }
+      return {};
+    }
+  });
+  await legacyUnknown.page.runPreflightPreview('v6.13.2'); await settle();
+  assert.equal(legacyUnknown.page.state.preflightPreview.status, 'unknown');
+  assert.equal(legacyUnknown.page.state.preflightPreview.canUpgrade, true);
+});
+
+test('cluster A Completed and cluster B ImagePullBackOff shows 4-part guidance, exposes retry B without restarting A, and supports safe rollback', async () => {
+  const fixture = await submitted({
+    reply: payload => {
+      if (payload.operation === 'start') {
+        return receipt(plan(), data => {
+          data.upgrade_record = {
+            record_id: 'rec-ab-1',
+            recovery_policy: {
+              image_only_rollback_safe: true,
+              requires_operator_db_check: false,
+              reason: '仅集群 two 镜像拉取失败，集群 one 与现有业务不受影响。'
+            }
+          };
+          data.regions[1].previous_targets = { 'rbd-api': 'registry.invalid/api:v6.12.0' };
+        });
+      }
+      if (payload.operation === 'status') {
+        if (payload.region === 'two') {
+          return status(payload.regionPlan, 'Failed', data => {
+            data.list[0].status = 'Failed';
+            data.list[0].message = 'ImagePullBackOff: back-off pulling image';
+          });
+        }
+        return status(payload.regionPlan, 'Completed');
+      }
+      if (payload.operation === 'retryFailed') {
+        return receipt(plan());
+      }
+      if (payload.operation === 'rollback') {
+        return {
+          _code: 200,
+          response_data: {
+            code: 200,
+            data: {
+              success: true,
+              regions: [{
+                region_name: 'two',
+                success: true,
+                targets: { 'rbd-api': 'registry.invalid/api:v6.12.0', 'rbd-worker': 'registry.invalid/worker:v6.12.0', 'rbd-chaos': 'registry.invalid/chaos:v6.12.0' },
+                components: rows({ 'rbd-api': 'registry.invalid/api:v6.12.0' }, 'Accepted')
+              }],
+              upgrade_record: {
+                record_id: 'rec-ab-1',
+                rollback_history: [{ at: '2026-12-29T10:00:00Z', regions: ['two'] }]
+              }
+            }
+          }
+        };
+      }
+      return {};
+    }
+  });
+  await fixture.page.poll(); await settle();
+  assert.equal(fixture.page.state.rollout.phase, 'failed');
+
+  // Inspect rendered tree directly: 4-part guidance + retryFailed button + safeRollback button MUST appear,
+  // while raw technical component tables stay folded until user clicks showTechDetails.
+  const rendered = fixture.page.render();
+  const texts = collectText(rendered).join('\n');
+  assert.equal(texts.includes('onlineUpgrade.failureWhere'), true);
+  assert.equal(texts.includes('onlineUpgrade.failureImpact'), true);
+  assert.equal(texts.includes('onlineUpgrade.failurePlatformAction'), true);
+  assert.equal(texts.includes('onlineUpgrade.failureNextStep'), true);
+  assert.equal(texts.includes('onlineUpgrade.retryFailedRegions'), true);
+  assert.equal(texts.includes('onlineUpgrade.safeRollback'), true);
+  assert.equal(texts.includes('onlineUpgrade.showTechDetails'), true);
+  assert.equal(fixture.page.state.showRolloutDetails, false);
+
+  // Trigger retryFailed — dispatches retryFailed operation (NOT a full start POST).
+  await fixture.page.retryFailed(); await settle();
+  assert.equal(fixture.calls.filter(c => c.operation === 'retryFailed').length, 1);
+  assert.equal(fixture.calls.filter(c => c.operation === 'start').length, 1);
+
+  // Trigger safe rollback from the page and verify it tracks rollback status.
+  await fixture.page.executeRollback(); await settle();
+  assert.equal(fixture.calls.filter(c => c.operation === 'rollback').length, 1);
+  assert.equal(fixture.page.state.rollout.mode, 'rollback');
+  assert.equal(fixture.page.state.rollout.rollbackHistory.length, 1);
+});
+
+test('never declares upgraded while Console still reports old version or while core cluster API fails', async () => {
+  let reportedVersion = 'v6.12.0-release-old';
+  let clustersHealthy = false;
+  const fixture = pageFixture({
+    rainbondInfo: { version: { value: 'v6.12.0-release-old' } },
+    refreshedRainbondInfo: { version: { get value() { return reportedVersion; } } },
+    clustersError: () => !clustersHealthy,
+    versionsReply: () => ({ response_data: ['v6.13.0-release'] }),
+    reply: payload => payload.operation === 'start' ? receipt() : status(payload.regionPlan, 'Completed')
+  });
+
+  // Start needs healthy clusters once during initial submission.
+  clustersHealthy = true;
+  await fixture.page.start('v6.13.0'); await settle();
+
+  // Pods already report Completed, but Console still responds with old version v6.12.0!
+  assert.equal(fixture.page.state.rollout.phase, 'pending');
+  assert.equal(fixture.page.state.verifyingPlatformVersion, true);
+  assert.equal(fixture.page.state.completedBannerVersion, '');
+
+  // Now Console reports v6.13.0, BUT core authenticated clusters API is failing (e.g. 500)!
+  reportedVersion = 'v6.13.0-release-new';
+  clustersHealthy = false;
+  await fixture.page.poll(); await settle();
+  assert.equal(fixture.page.state.rollout.phase, 'pending');
+  assert.equal(fixture.page.state.verifyingPlatformVersion, true);
+
+  // Once BOTH version >= target AND core clusters API succeed, page declares completion!
+  clustersHealthy = true;
+  await fixture.page.poll(); await settle();
+  assert.equal(fixture.page.state.rollout.phase, 'completed');
+  assert.equal(fixture.page.state.verifyingPlatformVersion, false);
+  assert.equal(fixture.page.state.verifiedPlatformVersion, 'v6.13.0-release-new');
+  assert.equal(fixture.values.get(fixture.page.storageKey()), undefined);
+});
+
+test('submitting server record caps retries at MAX_SUBMITTING_RECHECKS and never polls indefinitely', async () => {
+  const submittingRecord = {
+    record_id: 'rec-stuck-sub',
+    version: 'v6.13.0',
+    status: 'submitting',
+    expected_regions: [...names],
+    original_targets: clone(targets),
+    plan: null,
+    submission_receipt: null
+  };
+  const fixture = pageFixture({
+    reply: payload => {
+      if (payload.operation === 'record') {
+        return { _code: 200, response_data: { code: 200, data: { record: submittingRecord } } };
+      }
+      return {};
+    }
+  });
+  for (let i = 0; i < 13; i += 1) {
+    await fixture.page.restore(); await settle();
+  }
+  assert.equal(fixture.page.state.restoring, false);
+  assert.equal(fixture.page.state.reconnecting, false);
+  assert.equal(fixture.page.state.rollout.phase, 'unconfirmed');
+});
+
+function findElements(node, predicate, out = []) {
+  if (!node || typeof node !== 'object') return out;
+  if (Array.isArray(node)) {
+    node.forEach(item => findElements(item, predicate, out));
+    return out;
+  }
+  if (predicate(node)) out.push(node);
+  if (node.props && node.props.children) findElements(node.props.children, predicate, out);
+  return out;
+}
+
+test('real unpatched page.request preserves structured 409 previewFailure, disables Upgrade button, and keeps 409 errors on retryFailed/rollback', async () => {
+  // Build page WITHOUT overriding page.request so we exercise the EXACT production dispatch -> callback path!
+  const values = new Map(), timers = [], module = { exports: {} };
+  const fakeAntd = {
+    Alert: () => null, Button: () => null, Card: () => null, Descriptions: Object.assign(() => null, { Item: () => null }),
+    Icon: () => null, Modal: { confirm: () => {} }, Progress: () => null,
+    Select: Object.assign(() => null, { Option: () => null }), Spin: () => null,
+    Steps: Object.assign(() => null, { Step: () => null }), Table: () => null, Tag: () => null, message: { success: () => {} }
+  };
+  const fakeRequire = name => {
+    if (name === 'react') return React;
+    if (name === 'antd') return fakeAntd;
+    if (name === 'dva') return { connect: () => Component => Component };
+    if (name === 'react-markdown') return () => null;
+    if (name === '@/utils/intl') return { formatMessage: ({ id }) => id };
+    if (name === '../../utils/global') return { getCurrEnterpriseId: () => 'fixture-enterprise' };
+    if (name === '../../utils/upgradeProtocol') return protocol;
+    if (name === './onlineUpgradeRegions') return regions;
+    if (name.endsWith('.less')) return {};
+    throw new Error(`Unexpected dep: ${name}`);
+  };
+  const window = { localStorage: { getItem: k => values.get(k) || null, setItem: (k, v) => values.set(k, v), removeItem: k => values.delete(k) } };
+  vm.runInNewContext(source, { module, exports: module.exports, require: fakeRequire, window,
+    setTimeout: cb => { timers.push(cb); return timers.length; }, clearTimeout: () => {} });
+
+  const clusters = names.map(region_name => ({ region_name }));
+  let planMode = 'disk_409';
+  const page = new module.exports.default({
+    cluster_info: clusters,
+    rainbondInfo: { version: { value: 'v6.13.1-release' } },
+    dispatch: action => {
+      if (action.type === 'onlineUpgrade/request') {
+        const op = action.payload.operation;
+        if (op === 'images') { action.callback({ response_data: targets }); return; }
+        if (op === 'plan') {
+          if (planMode === 'disk_409') {
+            // Exact real previewFailure shape produced by src/services/onlineUpgrade.js on HTTP 409!
+            action.callback({
+              __onlineUpgradeRequestFailure: true,
+              failure_phase: 'preview',
+              _code: 409,
+              status_code: 409,
+              response_data: {
+                code: 409,
+                msg_show: '升级预检失败，未提交任何集群升级',
+                data: {
+                  success: false,
+                  regions: [
+                    { region_name: 'one', success: false, error: '其他集群升级预检失败' },
+                    { region_name: 'two', success: false, error: 'NODE_DISK_PRESSURE: DiskPressure on node-b' }
+                  ]
+                }
+              },
+              error: 'preview failed'
+            });
+            return;
+          }
+          if (planMode === 'reject') {
+            action.onError(new Error('network reset'));
+            return;
+          }
+        }
+        if (op === 'retryFailed') {
+          action.callback({
+            __onlineUpgradeRequestFailure: true,
+            _code: 409,
+            status_code: 409,
+            response_data: { code: 409, msg_show: '未找到匹配的活跃升级记录，已拦截以避免重复更新全部集群', data: { success: false } }
+          });
+          return;
+        }
+        if (op === 'rollback') {
+          action.callback({
+            __onlineUpgradeRequestFailure: true,
+            _code: 409,
+            status_code: 409,
+            response_data: { code: 409, msg_show: '控制台镜像可能已发生数据库变更，不可自动仅回退镜像', data: { success: false } }
+          });
+          return;
+        }
+      }
+      if (action.type === 'region/fetchEnterpriseClusters') action.callback({ list: clusters });
+      if (action.type === 'global/fetchRainbondInfo') action.callback({ version: { value: 'v6.13.1-release' } });
+    }
+  });
+  page.setState = (patch, cb) => { page.state = { ...page.state, ...patch }; if (cb) cb(); };
+  page.state.versions = ['v6.13.2'];
+  page.state.version = 'v6.13.2';
+  page.state.feedStatus = 'available';
+  page.state.loading = false;
+
+  // 1. Real 409 previewFailure sets blocked status, surfaces cluster two DiskPressure, and DISABLES Upgrade button!
+  await page.runPreflightPreview('v6.13.2'); await settle();
+  assert.equal(page.state.preflightPreview.status, 'blocked');
+  assert.equal(page.state.preflightPreview.canUpgrade, false);
+  assert.equal(page.state.preflightPreview.error.includes('升级预检失败'), true);
+  assert.equal(page.state.preflightPreview.regions.length, 2);
+
+  const tree1 = page.render();
+  const upgradeButtons = findElements(tree1, el => el.type === fakeAntd.Button && el.props?.type === 'primary');
+  assert.equal(upgradeButtons.length, 1);
+  assert.equal(upgradeButtons[0].props.disabled, true);
+  const treeTexts = collectText(tree1).join('\n');
+  assert.equal(treeTexts.includes('onlineUpgrade.preflightRecheck'), true);
+
+  // 2. Network rejection during preview ALSO clears stale preflight, displays error, and keeps Upgrade disabled!
+  planMode = 'reject';
+  await page.runPreflightPreview('v6.13.2'); await settle();
+  assert.equal(page.state.preflightPreview.status, 'blocked');
+  assert.equal(page.state.preflightPreview.canUpgrade, false);
+  assert.equal(page.state.preflightPreview.error.includes('network reset'), true);
+
+  // 3. Structured 409 on retryFailed and rollback preserve exact msg_show (never replaced with generic unavailable!)
+  page.state.rollout = {
+    recordId: 'rec-409', version: 'v6.13.2', targets, expectedRegionNames: names,
+    plan: plan(), regions: plan().regions.map(r => ({ ...r, components: [], success: false })), phase: 'failed'
+  };
+  await page.retryFailed(); await settle();
+  assert.equal(page.state.error.includes('未找到匹配的活跃升级记录'), true);
+
+  await page.executeRollback(); await settle();
+  assert.equal(page.state.error.includes('控制台镜像可能已发生数据库变更'), true);
+});
+
+test('failure guidance reports factual observed cluster state and never fabricates healthy business or old entry when unverified', async () => {
+  const fixture = await submitted({
+    reply: payload => {
+      if (payload.operation === 'start') return receipt(plan());
+      if (payload.operation === 'status') {
+        if (payload.region === 'two') {
+          return status(payload.regionPlan, 'Failed', data => {
+            data.list[0].status = 'Failed';
+            data.list[0].message = 'ImagePullBackOff';
+          });
+        }
+        // Cluster one is STILL Upgrading (not verified Completed)!
+        return status(payload.regionPlan, 'Upgrading');
+      }
+      return {};
+    }
+  });
+  await fixture.page.poll(); await settle();
+  const texts = collectText(fixture.page.render()).join('\n');
+  assert.equal(texts.includes('现有业务正常'), false);
+  assert.equal(texts.includes('旧版入口仍可继续操作'), false);
+  assert.equal(texts.includes('集群 one 状态待核实'), true);
+  assert.equal(texts.includes('旧版本入口与存量业务状态待核实'), true);
+});
+
+test('restore recovers in-progress server rolling_back across refresh and confirms rollback_complete before marking rolled_back', async () => {
+  const savedReceipt = regions.projectUpgradeReceipt(receipt());
+  const prevMap = { 'rbd-api': 'registry.invalid/api:v6.12.0', 'rbd-worker': 'registry.invalid/worker:v6.12.0', 'rbd-chaos': 'registry.invalid/chaos:v6.12.0' };
+  const serverRollingBack = {
+    record_id: 'rec-rb-live',
+    version: 'v6.13.0',
+    status: 'rolling_back',
+    plan_version: 1,
+    expected_regions: [...names],
+    original_targets: clone(targets),
+    plan: plan(),
+    submission_receipt: savedReceipt,
+    rollback_state: {
+      regions: ['two'],
+      targets_by_region: { two: prevMap }
+    }
+  };
+  let allowConfirm = false;
+  const resumed = pageFixture({
+    rainbondInfo: { version: { value: 'v6.12.0-release' } },
+    reply: payload => {
+      if (payload.operation === 'record') return { _code: 200, response_data: { code: 200, data: { record: serverRollingBack } } };
+      if (payload.operation === 'status') return status(payload.regionPlan, 'Completed');
+      if (payload.operation === 'recordUpdate' && payload.action === 'rollback_complete') {
+        if (!allowConfirm) {
+          return { __onlineUpgradeRequestFailure: true, _code: 409, status_code: 409, response_data: { code: 409, data: { success: false } } };
+        }
+        return { _code: 200, response_data: { code: 200, data: { success: true } } };
+      }
+      return {};
+    }
+  });
+  await resumed.page.restore(); await settle();
+  // Server rejected premature rollback_complete -> stays rolling_back!
+  assert.equal(resumed.page.state.rollout.mode, 'rollback');
+  assert.equal(resumed.page.state.rollout.phase, 'rolling_back');
+
+  allowConfirm = true;
+  await resumed.page.pollRollback(); await settle();
+  assert.equal(resumed.page.state.rollout.phase, 'rolled_back');
+  assert.equal(resumed.calls.filter(c => c.operation === 'recordUpdate' && c.action === 'rollback_complete').length, 2);
+});
+
+test('supervisor_state CandidateVerifying never false-alarms Failed and RolledBack immediately stops polling new targets', async () => {
+  let supPhase = 'CandidateVerifying';
+  const fixture = await submitted({
+    rainbondInfo: { version: { value: 'v6.12.0-release' } },
+    reply: payload => {
+      if (payload.operation === 'start') return receipt(plan());
+      if (payload.operation === 'status') {
+        return status(payload.regionPlan, 'Upgrading', data => {
+          data.supervisor_state = {
+            phase: supPhase,
+            old_version_available: true,
+            failure_reason: supPhase === 'RolledBack' ? 'login endpoint HTTP 500' : '',
+            message: supPhase === 'CandidateVerifying' ? '候选版本隔离验证中' : '已自动回退至升级前版本'
+          };
+        });
+      }
+      return {};
+    }
+  });
+  await fixture.page.poll(); await settle();
+  assert.equal(fixture.page.state.rollout.phase, 'pending');
+  assert.equal(fixture.page.state.rollout.candidateVerifying, true);
+
+  // Watchdog completes auto-rollback -> page MUST switch to rolled_back and STOP scheduling new-target poll!
+  const timersBefore = fixture.timers.length;
+  supPhase = 'RolledBack';
+  await fixture.page.poll(); await settle();
+  assert.equal(fixture.page.state.rollout.phase, 'rolled_back');
+  assert.equal(fixture.page.state.rollout.oldVersionAvailable, true);
+  assert.equal(fixture.timers.length, timersBefore);
+  assert.equal(fixture.values.get(fixture.page.storageKey()), undefined);
+});

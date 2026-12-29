@@ -258,6 +258,56 @@
   padding: 48px 0;
 }
 
+.preflightCard {
+  margin-bottom: 16px;
+}
+
+.checkList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.checkRow {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 12px;
+  background: #fff;
+  border: 1px solid @border-color-split;
+  border-radius: 4px;
+  font-size: 13px;
+}
+
+.guidanceGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.guidanceItem {
+  padding: 12px 14px;
+  background: #fff;
+  border: 1px solid @border-color-split;
+  border-radius: 4px;
+}
+
+.guidanceLabel {
+  font-size: 12px;
+  font-weight: 600;
+  color: @text-color-secondary;
+  margin-bottom: 4px;
+}
+
+.guidanceValue {
+  font-size: 13px;
+  color: @heading-color;
+  line-height: 1.55;
+}
+
 .wrap {
   overflow-wrap: anywhere;
   word-break: break-word;
