@@ -977,3 +977,391 @@ test('multi-cluster supervisor consensus handles Observing, RollbackFailed, part
   assert.equal(f1.page.state.rollout.phase, 'completed');
   assert.equal(f1.values.get(f1.page.storageKey()), undefined);
 });
+
+test('stale legacy v6.13.1 localStorage cache with unrelated watchdog record transitions to archivable stale view when platform is already on v6.13.2', async () => {
+  const oldTargets = {
+    'rbd-api': 'registry.invalid/api:v6.13.1-release',
+    'rbd-worker': 'registry.invalid/worker:v6.13.1-release',
+    'rbd-chaos': 'registry.invalid/chaos:v6.13.1-release',
+    'rbd-app-ui': 'registry.invalid/ui:v6.13.1-release'
+  };
+  const oldPlan = {
+    plan_version: 1,
+    expected_regions: ['one'],
+    regions: [{ region_name: 'one', namespace: 'rbd-system', targets: { ...oldTargets }, omitted_components: [] }]
+  };
+  const oldReceipt = regions.projectUpgradeReceipt(receipt(oldPlan));
+  const values = new Map();
+  values.set('rainbond.online-upgrade:fixture-enterprise', JSON.stringify({
+    version: 'v6.13.1-release',
+    targets: oldTargets,
+    expectedRegionNames: ['one'],
+    plan: oldPlan,
+    submissionReceipt: oldReceipt
+  }));
+
+  const mismatchStatus = {
+    _code: 200,
+    response_data: {
+      code: 200,
+      data: {
+        list: Object.entries(oldTargets).map(([name, target_image]) => ({
+          name,
+          target_image,
+          status: 'Failed',
+          progress: 0,
+          message: 'Component desired image does not match the requested upgrade target',
+          pod_images: []
+        })),
+        target_planning: {
+          protocol_version: 1,
+          namespace: 'rbd-system',
+          components: Object.keys(oldTargets).map(name => ({ name, cr_present: true, workload_present: true, ready: true }))
+        },
+        // Unrelated watchdog ConfigMap from a later Worker-only test run with a new upgrade_id!
+        supervisor_state: {
+          upgrade_id: 'upg-1798554754-abcd1234',
+          target_version: 'v6.13.2-check147',
+          phase: 'RolledBack',
+          old_version_available: true
+        }
+      }
+    }
+  };
+
+  const resumed = pageFixture({
+    values,
+    clusters: [{ region_name: 'one' }],
+    images: oldTargets,
+    rainbondInfo: { version: { value: 'v6.13.2-check147' } },
+    versionsReply: () => ({ response_data: ['v6.13.3-release', 'v6.13.2-release'] }),
+    reply: payload => {
+      if (payload.operation === 'status') return mismatchStatus;
+      if (payload.operation === 'record') return { _code: 200, response_data: { code: 200, data: { record: null, bean: null } } };
+      return {};
+    }
+  });
+  await resumed.page.restore(); await settle();
+
+  // MUST NOT get trapped in waitingSupervisor/pending, MUST NOT falsely declare completed!
+  assert.equal(resumed.page.state.rollout.phase, 'stale');
+  assert.equal(resumed.page.state.rollout.waitingSupervisor, false);
+  assert.equal(resumed.page.state.completedBannerVersion, '');
+  assert.equal(resumed.timers.length, 0);
+
+  // Rendered stale card shows archive button and zero raw English desired image does not match!
+  resumed.page.state.showRolloutDetails = true;
+  const renderedTexts = collectText(resumed.page.render()).join('\n');
+  assert.equal(renderedTexts.includes('onlineUpgrade.staleRecordTitle'), true);
+  assert.equal(renderedTexts.includes('onlineUpgrade.archiveStaleRecord'), true);
+  assert.equal(renderedTexts.includes('desired image does not match'), false);
+
+  // Archiving clears ONLY local cache, returns to version list, and never fakes completion banner!
+  resumed.page.archiveStaleRecord(); await settle();
+  assert.equal(resumed.page.state.rollout, null);
+  assert.equal(resumed.page.state.completedBannerVersion, '');
+  assert.equal(values.get('rainbond.online-upgrade:fixture-enterprise'), undefined);
+  assert.deepEqual(resumed.page.state.versions, ['v6.13.3-release']);
+});
+
+test('stale record guard never drops matching active server tasks, offline server checks, or same-version failures, and switches to newer active server tasks', async () => {
+  const oldTargets = {
+    'rbd-api': 'registry.invalid/api:v6.13.1-release',
+    'rbd-worker': 'registry.invalid/worker:v6.13.1-release',
+    'rbd-chaos': 'registry.invalid/chaos:v6.13.1-release',
+    'rbd-app-ui': 'registry.invalid/ui:v6.13.1-release'
+  };
+  const oldPlan = {
+    plan_version: 1,
+    expected_regions: ['one'],
+    regions: [{ region_name: 'one', namespace: 'rbd-system', targets: { ...oldTargets }, omitted_components: [] }]
+  };
+  const makeValues = () => {
+    const m = new Map();
+    m.set('rainbond.online-upgrade:fixture-enterprise', JSON.stringify({
+      version: 'v6.13.1-release',
+      targets: oldTargets,
+      expectedRegionNames: ['one'],
+      plan: oldPlan,
+      submissionReceipt: regions.projectUpgradeReceipt(receipt(oldPlan))
+    }));
+    return m;
+  };
+  const mismatchStatus = {
+    _code: 200,
+    response_data: {
+      code: 200,
+      data: {
+        list: Object.entries(oldTargets).map(([name, target_image]) => ({
+          name, target_image, status: 'Failed', progress: 0,
+          message: 'Component desired image does not match the requested upgrade target', pod_images: []
+        })),
+        target_planning: {
+          protocol_version: 1, namespace: 'rbd-system',
+          components: Object.keys(oldTargets).map(name => ({ name, cr_present: true, workload_present: true, ready: true }))
+        }
+      }
+    }
+  };
+
+  // Case A: Server still has a MATCHING active record -> MUST NOT enter stale!
+  const withMatchingServer = pageFixture({
+    values: makeValues(),
+    clusters: [{ region_name: 'one' }],
+    images: oldTargets,
+    rainbondInfo: { version: { value: 'v6.13.2-check147' } },
+    reply: payload => {
+      if (payload.operation === 'status') return mismatchStatus;
+      if (payload.operation === 'record') {
+        return {
+          _code: 200,
+          response_data: {
+            code: 200,
+            data: {
+              record: {
+                record_id: 'rec-matching', version: 'v6.13.1-release', status: 'partial_failed',
+                expected_regions: ['one'], original_targets: oldTargets, plan: oldPlan,
+                submission_receipt: regions.projectUpgradeReceipt(receipt(oldPlan))
+              }
+            }
+          }
+        };
+      }
+      return {};
+    }
+  });
+  await withMatchingServer.page.restore(); await settle();
+  assert.equal(withMatchingServer.page.state.rollout.phase, 'failed');
+
+  // Case B: Server /console/update/record returns 502 error -> MUST NOT assume absent or enter stale!
+  const withServerError = pageFixture({
+    values: makeValues(),
+    clusters: [{ region_name: 'one' }],
+    images: oldTargets,
+    rainbondInfo: { version: { value: 'v6.13.2-check147' } },
+    reply: payload => {
+      if (payload.operation === 'status') return mismatchStatus;
+      if (payload.operation === 'record') return { __onlineUpgradeRequestFailure: true, _code: 502, status_code: 502 };
+      return {};
+    }
+  });
+  await withServerError.page.restore(); await settle();
+  assert.equal(withServerError.page.state.rollout.phase, 'failed');
+
+  // Case C: Platform is still on v6.13.1-release (not newer) -> MUST stay failed, not stale!
+  const sameVersion = pageFixture({
+    values: makeValues(),
+    clusters: [{ region_name: 'one' }],
+    images: oldTargets,
+    rainbondInfo: { version: { value: 'v6.13.1-release' } },
+    reply: payload => {
+      if (payload.operation === 'status') return mismatchStatus;
+      if (payload.operation === 'record') return { _code: 200, response_data: { code: 200, data: { record: null } } };
+      return {};
+    }
+  });
+  await sameVersion.page.restore(); await settle();
+  assert.equal(sameVersion.page.state.rollout.phase, 'failed');
+
+  // Case D: Server actually has a DIFFERENT active upgrade (v6.13.3-release) -> seamlessly switches to it!
+  const v3Targets = {
+    'rbd-api': 'registry.invalid/api:v6.13.3-release',
+    'rbd-worker': 'registry.invalid/worker:v6.13.3-release',
+    'rbd-chaos': 'registry.invalid/chaos:v6.13.3-release',
+    'rbd-app-ui': 'registry.invalid/ui:v6.13.3-release'
+  };
+  const v3Plan = {
+    plan_version: 1,
+    expected_regions: ['one'],
+    regions: [{ region_name: 'one', namespace: 'rbd-system', targets: { ...v3Targets }, omitted_components: [] }]
+  };
+  const v3Receipt = regions.projectUpgradeReceipt(receipt(v3Plan));
+  const withNewerActive = pageFixture({
+    values: makeValues(),
+    clusters: [{ region_name: 'one' }],
+    imagesReply: ({ version }) => ({ response_data: version === 'v6.13.3-release' ? v3Targets : oldTargets }),
+    rainbondInfo: { version: { value: 'v6.13.2-check147' } },
+    reply: payload => {
+      if (payload.operation === 'status') {
+        if (payload.targets['rbd-api'] === v3Targets['rbd-api']) {
+          return status(payload.regionPlan, 'Upgrading');
+        }
+        return mismatchStatus;
+      }
+      if (payload.operation === 'record') {
+        return {
+          _code: 200,
+          response_data: {
+            code: 200,
+            data: {
+              record: {
+                record_id: 'rec-v3-live', version: 'v6.13.3-release', status: 'upgrading',
+                expected_regions: ['one'], original_targets: v3Targets, plan: v3Plan,
+                submission_receipt: v3Receipt
+              }
+            }
+          }
+        };
+      }
+      return {};
+    }
+  });
+  await withNewerActive.page.restore(); await settle();
+  assert.equal(withNewerActive.page.state.rollout.version, 'v6.13.3-release');
+  assert.equal(withNewerActive.page.state.rollout.phase, 'pending');
+  assert.equal(withNewerActive.page.state.rollout.recordId, 'rec-v3-live');
+
+  // Case E: Stale SUPERVISED browser receipt (has old upgrade_id) vs newer unrelated watchdog ConfigMap
+  // while platform is already on v6.13.2-check147 and server confirms no matching active task -> enters stale!
+  const supervisedValues = new Map();
+  const supervisedRec = receipt(oldPlan);
+  supervisedRec.response_data.data.regions[0].upgrade_id = 'upg-old-6131';
+  supervisedRec.response_data.data.regions[0].watchdog_status = 'launched';
+  supervisedValues.set('rainbond.online-upgrade:fixture-enterprise', JSON.stringify({
+    version: 'v6.13.1-release',
+    targets: oldTargets,
+    expectedRegionNames: ['one'],
+    plan: oldPlan,
+    submissionReceipt: regions.projectUpgradeReceipt(supervisedRec)
+  }));
+  const staleSupervised = pageFixture({
+    values: supervisedValues,
+    clusters: [{ region_name: 'one' }],
+    images: oldTargets,
+    rainbondInfo: { version: { value: 'v6.13.2-check147' } },
+    reply: payload => {
+      if (payload.operation === 'status') {
+        return {
+          _code: 200,
+          response_data: {
+            code: 200,
+            data: {
+              ...mismatchStatus.response_data.data,
+              supervisor_state: {
+                upgrade_id: 'upg-new-worker-test',
+                target_version: 'v6.13.2-check147',
+                phase: 'RolledBack',
+                old_version_available: true
+              }
+            }
+          }
+        };
+      }
+      if (payload.operation === 'record') {
+        return { _code: 200, response_data: { code: 200, data: { bean: {}, list: [], record: null } } };
+      }
+      return {};
+    }
+  });
+  await staleSupervised.page.restore(); await settle();
+  assert.equal(staleSupervised.page.state.rollout.phase, 'stale');
+  assert.equal(staleSupervised.page.state.rollout.waitingSupervisor, false);
+  assert.equal(staleSupervised.timers.length, 0);
+
+  // Case F: Real in-progress supervised upgrade right after reload (cluster still on v6.13.1-release,
+  // target v6.13.2-release, watchdog hasn't overwritten prior ConfigMap yet) -> MUST keep waitingSupervisor!
+  const v2Targets = {
+    'rbd-api': 'registry.invalid/api:v6.13.2-release',
+    'rbd-worker': 'registry.invalid/worker:v6.13.2-release',
+    'rbd-chaos': 'registry.invalid/chaos:v6.13.2-release',
+    'rbd-app-ui': 'registry.invalid/ui:v6.13.2-release'
+  };
+  const v2Plan = {
+    plan_version: 1,
+    expected_regions: ['one'],
+    regions: [{ region_name: 'one', namespace: 'rbd-system', targets: { ...v2Targets }, omitted_components: [] }]
+  };
+  const v2Rec = receipt(v2Plan);
+  v2Rec.response_data.data.regions[0].upgrade_id = 'upg-live-6132';
+  v2Rec.response_data.data.regions[0].watchdog_status = 'launched';
+  const liveValues = new Map();
+  liveValues.set('rainbond.online-upgrade:fixture-enterprise', JSON.stringify({
+    recordId: 'rec-live-6132',
+    version: 'v6.13.2-release',
+    targets: v2Targets,
+    expectedRegionNames: ['one'],
+    plan: v2Plan,
+    submissionReceipt: regions.projectUpgradeReceipt(v2Rec)
+  }));
+  const liveReload = pageFixture({
+    values: liveValues,
+    clusters: [{ region_name: 'one' }],
+    images: v2Targets,
+    rainbondInfo: { version: { value: 'v6.13.1-release' } },
+    reply: payload => {
+      if (payload.operation === 'status') {
+        return {
+          _code: 200,
+          response_data: {
+            code: 200,
+            data: {
+              list: Object.entries(v2Targets).map(([name, target_image]) => ({
+                name, target_image, status: 'Failed', progress: 0,
+                message: 'Component desired image does not match the requested upgrade target', pod_images: []
+              })),
+              supervisor_state: {
+                upgrade_id: 'upg-previous-run',
+                target_version: 'v6.13.1-release',
+                phase: 'Completed'
+              },
+              target_planning: mismatchStatus.response_data.data.target_planning
+            }
+          }
+        };
+      }
+      if (payload.operation === 'record') {
+        return {
+          _code: 200,
+          response_data: {
+            code: 200,
+            data: {
+              record: {
+                record_id: 'rec-live-6132', version: 'v6.13.2-release', status: 'upgrading',
+                expected_regions: ['one'], original_targets: v2Targets, plan: v2Plan,
+                submission_receipt: regions.projectUpgradeReceipt(v2Rec)
+              }
+            }
+          }
+        };
+      }
+      return {};
+    }
+  });
+  await liveReload.page.restore(); await settle();
+  assert.equal(liveReload.page.state.rollout.phase, 'pending');
+  assert.equal(liveReload.page.state.rollout.waitingSupervisor, true);
+  assert.equal(liveReload.timers.length > 0, true);
+
+  // Case G: Stale cache where 1 component stayed on old image (Completed) and 3 moved to newer version (mismatch) -> still stale!
+  const completedRows = rows(oldTargets, 'Completed');
+  const partialMismatch = pageFixture({
+    values: makeValues(),
+    clusters: [{ region_name: 'one' }],
+    images: oldTargets,
+    rainbondInfo: { version: { value: 'v6.13.2-check147' } },
+    reply: payload => {
+      if (payload.operation === 'status') {
+        return {
+          _code: 200,
+          response_data: {
+            code: 200,
+            data: {
+              list: completedRows.map((row, idx) => (
+                idx === 0
+                  ? row
+                  : { name: row.name, target_image: row.target_image, status: 'Failed', progress: 0, message: 'Component desired image does not match the requested upgrade target', pod_images: [] }
+              )),
+              target_planning: mismatchStatus.response_data.data.target_planning
+            }
+          }
+        };
+      }
+      if (payload.operation === 'record') {
+        return { _code: 200, response_data: { code: 200, data: { bean: {}, list: [], record: null } } };
+      }
+      return {};
+    }
+  });
+  await partialMismatch.page.restore(); await settle();
+  assert.equal(partialMismatch.page.state.rollout.phase, 'stale');
+});
