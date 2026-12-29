@@ -44,6 +44,7 @@ import PageHeaderLayout from '../../layouts/PageHeaderLayout';
 import { fetchMarketMap } from '../../utils/authority';
 import globalUtil from '../../utils/global';
 import rainbondUtil from '../../utils/rainbond';
+import { isExternalMarketEnabled } from '../../utils/appMarketVisibility';
 import userUtil from '../../utils/user';
 import pageheaderSvg from '@/utils/pageHeaderSvg';
 import ExportOperation from './ExportOperation';
@@ -58,6 +59,7 @@ const { Search } = Input;
   user: user.currentUser,
   novices: global.novices,
   enterprise: global.enterprise,
+  rainbondInfo: global.rainbondInfo,
   upAppMarketLoading: loading.effects['market/upAppMarket']
 }))
 export default class EnterpriseShared extends PureComponent {
@@ -333,6 +335,8 @@ export default class EnterpriseShared extends PureComponent {
   getMarketsTab = (ID, first) => {
     const {
       dispatch,
+      enterprise,
+      rainbondInfo,
       match: {
         params: { eid }
       },
@@ -341,6 +345,14 @@ export default class EnterpriseShared extends PureComponent {
       }
     } = this.props;
     const { activeTabKey } = this.state;
+    if (!isExternalMarketEnabled(rainbondInfo, enterprise)) {
+      this.setState({
+        marketTab: [],
+        marketInfoSwitch: true,
+        activeTabKey: 'local'
+      });
+      return;
+    }
     dispatch({
       type: 'market/fetchMarketsTab',
       payload: {

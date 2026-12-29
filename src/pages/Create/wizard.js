@@ -18,6 +18,7 @@ import NewbieGuiding from '../../components/NewbieGuiding';
 import globalUtil from '../../utils/global';
 import roleUtil from '../../utils/newRole';
 import cookie from '../../utils/cookie';
+import { isExternalMarketEnabled } from '../../utils/appMarketVisibility';
 import styles from './wizard.less';
 
 @connect(({enterprise, user, teamControl, global, kubeblocks }) => ({
@@ -61,7 +62,9 @@ export default class Index extends PureComponent {
         });
 
         if (isAccess) {
-            this.getMarketsTab()
+            if (isExternalMarketEnabled(rainbondInfo, this.props.enterprise)) {
+                this.getMarketsTab()
+            }
             this.getCloudRecommendApps()
         }
 
@@ -349,7 +352,9 @@ export default class Index extends PureComponent {
                                 </div>
                             </div>
                             <div className={styles.bottomContent}>
-                                <p data-guide="market" onClick={() => this.onClickLinkCreate('market', rainStoreTab)}>{formatMessage({ id: 'teamAdd.create.market.market' })}</p>
+                                {isExternalMarketEnabled(rainbondInfo, this.props.enterprise) && (
+                                    <p data-guide="market" onClick={() => this.onClickLinkCreate('market', rainStoreTab)}>{formatMessage({ id: 'teamAdd.create.market.market' })}</p>
+                                )}
                                 <p onClick={() => this.onClickLinkCreate('market', '')}>{formatMessage({ id: 'popover.applicationMarket.local' })}</p>
                                 <p onClick={() => this.onClickLinkCreate('import', 'import')}><FormattedMessage id='applicationMarket.localMarket.import' /></p>
                             </div>

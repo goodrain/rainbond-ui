@@ -43,6 +43,7 @@ import handleApplicationCreationError from '../../utils/applicationCreationError
 import { getImageRegistryTypeLabel } from '../../utils/imageRegistry';
 import { runMarketInstallPreflight } from '../../utils/marketInstallPreflight';
 import { isRainbondInfoAgentEnabled } from '../../utils/agentVisibility';
+import { isExternalMarketEnabled, shouldShowLocalMarketEntry } from '../../utils/appMarketVisibility';
 import { shouldUseExampleImagePreset } from './exampleImagePreset';
 import styles from './index.less';
 import mysql from '../../../public/images/mysql.svg';
@@ -799,11 +800,20 @@ const CreateComponentModal = ({ visible, onCancel, dispatch, currentEnterprise, 
   const showVmEntry = true;
   const showExtensionSection = true;
 
+  const externalMarketEnabled = isExternalMarketEnabled(rainbondInfo, currentEnterprise);
+  const visibleMarketStores = externalMarketEnabled ? marketStores : [];
+  const showLocalMarketEntry = shouldShowLocalMarketEntry({
+    externalMarketEnabled,
+    hasLocalMarketApps,
+    marketStoresCount: visibleMarketStores.length,
+    loadingStores
+  });
+
   // 动态生成市场子项:应用商店分隔符 + 商店列表 + 本地资源分隔符 + 本地组件库 + 离线导入
   const marketSubItems = [
     // 应用商店分隔符和商店列表
-    ...(marketStores.length > 0 ? [
-      ...marketStores.map(store => ({
+    ...(visibleMarketStores.length > 0 ? [
+      ...visibleMarketStores.map(store => ({
         icon: 'shop',
         iconSrc: StoreIcon,
         title: store.alias || store.name,
@@ -813,7 +823,7 @@ const CreateComponentModal = ({ visible, onCancel, dispatch, currentEnterprise, 
         iconColor: '#1890ff',
       }))
     ] : []),
-    ...(hasLocalMarketApps ? [{
+    ...(showLocalMarketEntry ? [{
       icon: 'appstore',
       iconSrc: FolderOpenIcon,
       title: formatMessage({ id: 'componentOverview.body.CreateComponentModal.local_market' }),
@@ -974,7 +984,7 @@ const CreateComponentModal = ({ visible, onCancel, dispatch, currentEnterprise, 
   });
 
   const marketSectionItems = [
-    ...marketStores.map(store => ({
+    ...visibleMarketStores.map(store => ({
       icon: 'shop',
       iconSrc: StoreIcon,
       title: store.alias || store.name,
@@ -983,7 +993,7 @@ const CreateComponentModal = ({ visible, onCancel, dispatch, currentEnterprise, 
       showMarketModal: true,
       iconColor: '#1890ff',
     })),
-    ...(hasLocalMarketApps ? [{
+    ...(showLocalMarketEntry ? [{
       icon: 'appstore',
       iconSrc: FolderOpenIcon,
       title: formatMessage({ id: 'componentOverview.body.CreateComponentModal.local_market' }),
@@ -1133,6 +1143,11 @@ const CreateComponentModal = ({ visible, onCancel, dispatch, currentEnterprise, 
   // 插件现在直接在第一层菜单展示，不需要子菜单
 
   const fetchMarketStores = () => {
+    if (!externalMarketEnabled) {
+      setMarketStores([]);
+      setLoadingStores(false);
+      return;
+    }
     setLoadingStores(true);
     dispatch({
       type: 'market/fetchMarketsTab',

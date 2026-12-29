@@ -29,6 +29,7 @@ import globalUtil from '../../utils/global';
 import role from '../../utils/newRole';
 import userUtil from '../../utils/user';
 import { runMarketInstallPreflight } from '../../utils/marketInstallPreflight';
+import { isExternalMarketEnabled } from '../../utils/appMarketVisibility';
 import styles from './index.less';
 
 const { Search } = Input;
@@ -36,6 +37,7 @@ const { Search } = Input;
 @connect(({ user, global, teamControl }) => ({
   currentUser: user.currentUser,
   enterprise: global.enterprise,
+  rainbondInfo: global.rainbondInfo,
   currentTeamPermissionsInfo: teamControl.currentTeamPermissionsInfo,
 }))
 class Explore extends PureComponent {
@@ -125,9 +127,33 @@ class Explore extends PureComponent {
     window.addEventListener('scroll', this.handleScroll);
   }
 
+  componentDidUpdate(prevProps) {
+    const prevExternalEnabled = isExternalMarketEnabled(prevProps.rainbondInfo, prevProps.enterprise);
+    const nextExternalEnabled = isExternalMarketEnabled(this.props.rainbondInfo, this.props.enterprise);
+    if (prevExternalEnabled && !nextExternalEnabled) {
+      this.setState({
+        activeTabKey: 'local',
+        marketInfoSwitch: true,
+        marketAvailable: false,
+        marketTab: [],
+        tabsList: []
+      });
+    }
+  }
+
   load = () => {
     this.getApps();
     this.getTags();
+    if (!isExternalMarketEnabled(this.props.rainbondInfo, this.props.enterprise)) {
+      this.setState({
+        activeTabKey: 'local',
+        marketInfoSwitch: true,
+        marketAvailable: false,
+        marketTab: [],
+        tabsList: []
+      });
+      return;
+    }
     this.getMarketsTab(false, true);
     this.getHotCategories();
     this.getRecommendedApps();
@@ -1253,8 +1279,9 @@ class Explore extends PureComponent {
     );
 
     // 判断当前是否选中应用市场
-    const isMarketActive = activeTabKey !== 'local';
-    const isLocalActive = activeTabKey === 'local';
+    const showExternalMarket = isExternalMarketEnabled(this.props.rainbondInfo, this.props.enterprise);
+    const isLocalActive = !showExternalMarket || activeTabKey === 'local';
+    const isMarketActive = showExternalMarket && !isLocalActive;
 
     // 本地安装相关状态
     const {
@@ -1457,21 +1484,23 @@ class Explore extends PureComponent {
             {/* 手写的两个选项 */}
             <div className={styles.tabSwitcher}>
               <div className={styles.tabSwitcherLeft}>
-                <div
-                  className={`${styles.tabOption} ${isMarketActive ? styles.active : ''}`}
-                  onClick={() => {
-                    // 切换到外部市场，选中第一个市场，使用 name 作为 key
-                    if (tabsList.length > 0) {
-                      const firstMarket = tabsList[0];
-                      if (firstMarket.types === 'marketTab') {
-                        this.onTabChange(firstMarket.name);
+                {showExternalMarket && (
+                  <div
+                    className={`${styles.tabOption} ${isMarketActive ? styles.active : ''}`}
+                    onClick={() => {
+                      // 切换到外部市场，选中第一个市场，使用 name 作为 key
+                      if (tabsList.length > 0) {
+                        const firstMarket = tabsList[0];
+                        if (firstMarket.types === 'marketTab') {
+                          this.onTabChange(firstMarket.name);
+                        }
                       }
-                    }
-                  }}
-                >
-                  <Icon type="global" className={styles.tabOptionIcon} />
-                  <span>{formatMessage({ id: 'explore.market.external' })}</span>
-                </div>
+                    }}
+                  >
+                    <Icon type="global" className={styles.tabOptionIcon} />
+                    <span>{formatMessage({ id: 'explore.market.external' })}</span>
+                  </div>
+                )}
                 <div
                   className={`${styles.tabOption} ${isLocalActive ? styles.active : ''}`}
                   onClick={() => this.onTabChange('local')}
