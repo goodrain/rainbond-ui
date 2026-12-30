@@ -1,7 +1,7 @@
 @import '~antd/lib/style/themes/default.less';
 
 .container {
-  padding-bottom: 16px;
+  min-width: 0;
 }
 
 .notice {
@@ -9,16 +9,71 @@
 }
 
 .updatePanel {
-  max-width: 760px;
-  margin: 32px auto;
-  padding: 28px 32px;
-  border: 1px solid @border-color-split;
-  border-radius: 8px;
+  width: 100%;
+  padding: 4px 0;
   color: @text-color;
   font-family: @font-family;
   font-size: @rbd-content-size;
   line-height: @rbd-content-line-height;
   overflow-wrap: anywhere;
+}
+
+.upgradeSummary {
+  display: flex;
+  align-items: center;
+  gap: 32px;
+  padding: 0 0 22px;
+  border-bottom: 1px solid @border-color-split;
+
+  .versionPair { flex: 0 1 auto; max-width: 34%; }
+  .actions { flex: none; }
+}
+
+.upgradeInfo {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px 4%;
+  padding-top: 14px;
+
+  section:only-child { grid-column: 1 / -1; }
+}
+
+.scopeHeader,
+.notesToggle {
+  display: flex;
+  min-height: 34px;
+  align-items: center;
+  color: @heading-color;
+  font-size: @rbd-content-size;
+}
+
+.scopeHeader {
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.scopeList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  padding: 0;
+  margin: 4px 0 0;
+  line-height: @rbd-content-line-height;
+
+  li {
+    display: inline-flex;
+    align-items: center;
+    min-width: 0;
+    gap: 8px;
+  }
+
+  :global(.anticon) { color: @text-color-secondary; }
+}
+
+.scopeCount {
+  flex-shrink: 0;
+  color: @text-color-secondary;
 }
 
 .versionHeader,
@@ -96,6 +151,20 @@
   &:disabled { color: @text-color-secondary; cursor: default; }
 }
 
+.notesToggle {
+  gap: 6px;
+  padding: 0;
+  font-weight: 600;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+
+  :global(.anticon) { font-size: @rbd-auxiliary-size; }
+  &:hover:not(:disabled) { color: @primary-color; }
+  &:disabled { cursor: default; }
+}
+
+.notesToggle:focus-visible,
 .disclosure:focus-visible,
 .rawChecks summary:focus-visible {
   outline: 2px solid @primary-color;
@@ -117,9 +186,10 @@
 .decision {
   display: flex;
   gap: 10px;
-  margin: 22px 0 24px;
-  padding-top: 22px;
-  border-top: 1px solid @border-color-split;
+  flex: 1;
+  min-width: 0;
+  padding-left: 32px;
+  border-left: 1px solid @border-color-split;
 
   > :global(.anticon) {
     margin-top: 3px;
@@ -132,10 +202,20 @@
 .warning { color: @warning-color; }
 .blocked { color: @error-color; }
 
+.rolloutPanel {
+  display: grid;
+  align-items: center;
+  gap: 18px 32px;
+  grid-template-columns: minmax(0, 1fr) auto;
+
+  .updateFooter { grid-area: 1 / 2; gap: 20px; }
+  .notice, .progressWrap, .clusterList { grid-column: 1 / -1; margin: 0; }
+}
+
 .rolloutStatus {
   display: flex;
   gap: 10px;
-  margin-bottom: 20px;
+  min-width: 0;
 
   > :global(.anticon) {
     margin-top: 3px;
@@ -199,7 +279,7 @@
   flex-wrap: wrap;
   gap: 8px;
   margin-bottom: 4px;
-  font-size: 13px;
+  font-size: @rbd-content-size;
   color: @text-color-secondary;
 }
 
@@ -244,12 +324,23 @@
   padding: 48px 0;
 }
 
-.releaseChanges,
-.checkDetails {
-  margin-top: 16px;
+.releaseChanges {
+  margin-top: 4px;
+  color: @text-color-secondary;
+  line-height: @rbd-content-line-height;
 
   img { max-width: 100%; }
+  > :first-child { margin-top: 0; }
   > :last-child { margin-bottom: 0; }
+}
+
+.checkDetails {
+  margin-top: 16px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(~"min(100%, 440px)", 1fr));
+  gap: 0 4%;
+
+  > div { grid-column: 1 / -1; }
 }
 
 .checkDetails section {
@@ -289,6 +380,30 @@
   font-size: 12px;
 }
 
+@media (max-width: @screen-lg-max) {
+  .upgradeSummary {
+    flex-wrap: wrap;
+    gap: 16px 24px;
+    .actions { margin-left: auto; }
+  }
+  .decision { padding-left: 24px; flex: 1 1 340px; }
+  .rolloutPanel {
+    grid-template-columns: minmax(0, 1fr);
+    .updateFooter { grid-area: auto; }
+  }
+}
+
+@media (max-width: @screen-md-max) {
+  .upgradeSummary {
+    align-items: flex-start;
+    flex-direction: column;
+    .versionPair { max-width: 100%; }
+    .actions { margin-left: 0; }
+  }
+  .decision { flex: auto; padding: 0; border: 0; }
+  .upgradeInfo { grid-template-columns: minmax(0, 1fr); }
+}
+
 @media (max-width: @screen-xs-max) {
   .container {
     min-width: 0;
@@ -306,8 +421,5 @@
   .versionPair { gap: 12px; }
   .versionValue,
   .versionSelect :global(.ant-select-selection) { font-size: @rbd-title-size; }
-  .updatePanel { margin: 12px auto; }
-  .updatePanel {
-    padding: 16px;
-  }
+  .rolloutPanel .updateFooter { gap: 8px; }
 }

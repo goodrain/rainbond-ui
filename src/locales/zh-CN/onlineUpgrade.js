@@ -1,4 +1,7 @@
 export default {
+  'onlineUpgrade.scope': '升级范围',
+  'onlineUpgrade.notStarted': '未开始',
+  'onlineUpgrade.componentCount': '{count} 个组件',
   'onlineUpgrade.checkPending': '等待确认',
   'onlineUpgrade.regionPreparing': '正在试运行',
   'onlineUpgrade.regionRollingBack': '正在回退',

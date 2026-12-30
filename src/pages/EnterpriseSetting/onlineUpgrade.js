@@ -435,7 +435,8 @@ export default class OnlineUpgrade extends PureComponent {
     detailLoading: false,
     preflightLoading: false,
     preflightPreview: null,
-    versionPanel: '',
+    hideVersionNotes: false,
+    showVersionChecks: false,
     feedStatus: 'loading',
     restoring: false,
     restoreError: '',
@@ -815,7 +816,7 @@ export default class OnlineUpgrade extends PureComponent {
     const sequence = this.versionsSequence = (this.versionsSequence || 0) + 1;
     this.detailSequence = (this.detailSequence || 0) + 1;
     this.preflightSequence = (this.preflightSequence || 0) + 1;
-    this.setState({ loading: true, error: '', detailLoading: false, preflightLoading: false, preflightPreview: null, versionPanel: '' });
+    this.setState({ loading: true, error: '', detailLoading: false, preflightLoading: false, preflightPreview: null, showVersionChecks: false });
     try {
       const response = await this.request({ operation: 'versions' });
       if (!this.current(generation) || sequence !== this.versionsSequence) return;
@@ -854,7 +855,7 @@ export default class OnlineUpgrade extends PureComponent {
     const generation = this.generation;
     const sequence = this.detailSequence = (this.detailSequence || 0) + 1;
     this.preflightSequence = (this.preflightSequence || 0) + 1;
-    this.setState({ version, detail: {}, detailLoading: true, preflightLoading: false, preflightPreview: null, versionPanel: '', error: '' });
+    this.setState({ version, detail: {}, detailLoading: true, preflightLoading: false, preflightPreview: null, hideVersionNotes: false, showVersionChecks: false, error: '' });
     try {
       const response = await this.request({ operation: 'details', version });
       if (this.current(generation) && sequence === this.detailSequence) {
@@ -1896,7 +1897,7 @@ export default class OnlineUpgrade extends PureComponent {
     const showCount = total > 0 && rows.every(row => row.total > 0) && !rollout.autoRollingBack;
     return (
       <section>
-        <div className={styles.updatePanel}>
+        <div className={`${styles.updatePanel} ${styles.rolloutPanel}`}>
           <div role="status" aria-live="polite" className={styles.rolloutStatus}>
             <Icon type={icons[tone]} className={styles[tone]} />
             <div>
@@ -2028,7 +2029,7 @@ export default class OnlineUpgrade extends PureComponent {
   renderVersionView(currentVersion) {
     const {
       versions, version, detail, loading, detailLoading, preflightLoading, preflightPreview,
-      feedStatus, error, completedBannerVersion, versionPanel
+      feedStatus, error, completedBannerVersion, hideVersionNotes, showVersionChecks
     } = this.state;
     if (loading && !versions.length) return <div className={styles.loadingWrap}><Spin /></div>;
     const latest = feedStatus === 'up_to_date';
@@ -2039,11 +2040,9 @@ export default class OnlineUpgrade extends PureComponent {
       ? { tone: 'blocked', title: 'checkUnavailableTitle', reason: 'checkUnavailable' }
       : describePreview(preview);
     const icons = { pending: 'loading', ready: 'check-circle', blocked: 'close-circle', warning: 'exclamation-circle' };
-    const togglePanel = panel => this.setState({ versionPanel: versionPanel === panel ? '' : panel });
     const recheck = () => this.loadVersions(undefined, true);
-    const showNotes = versionPanel === 'notes';
-    const showChecks = versionPanel === 'checks';
-    const count = preview?.regions?.length || 0;
+    const scope = (preview?.regions || []).filter(Boolean);
+    const hasNotes = !detailLoading && !loading && Boolean(detail.body);
     return (
       <div className={styles.updatePanel}>
         {completedBannerVersion && (
@@ -2067,7 +2066,7 @@ export default class OnlineUpgrade extends PureComponent {
           </div>
         ) : (
           <>
-            <div className={styles.versionHeader}>
+            <div className={styles.upgradeSummary}>
               <div className={styles.versionPair}>
                 <div>
                   <div className={styles.versionLabel}>{t('current')}</div>
@@ -2091,32 +2090,13 @@ export default class OnlineUpgrade extends PureComponent {
                   ) : <div className={styles.versionValue}>{version}</div>}
                 </div>
               </div>
-              <button
-                type="button" className={styles.disclosure} disabled={detailLoading || loading || (!detail.tag_name && !detail.body)}
-                aria-expanded={showNotes} onClick={() => togglePanel('notes')}
-              >
-                {t('releaseChanges')} <Icon type={showNotes ? 'up' : 'down'} />
-              </button>
-            </div>
-            {showNotes && (
-              <div className={`${styles.releaseChanges} ${styles.markdown}`}>
-                <ReactMarkdown source={detail.body || t('emptyNotes')} />
+              <div className={styles.decision} role="status" aria-live="polite">
+                <Icon type={icons[summary.tone]} className={styles[summary.tone]} />
+                <div>
+                  <strong className={styles.updateTitle}>{t(summary.title)}</strong>
+                  {summary.reason && <div className={styles.updateHint}>{decisionText(summary)}</div>}
+                </div>
               </div>
-            )}
-            <div className={styles.decision} role="status" aria-live="polite">
-              <Icon type={icons[summary.tone]} className={styles[summary.tone]} />
-              <div>
-                <strong className={styles.updateTitle}>{t(summary.title)}</strong>
-                {summary.reason && <div className={styles.updateHint}>{decisionText(summary)}</div>}
-              </div>
-            </div>
-            {error && preview && <Alert className={styles.notice} type="error" showIcon message={error} />}
-            <div className={styles.updateFooter}>
-              {preview && (count > 0 || preview.error) && (
-                <button type="button" className={styles.disclosure} aria-expanded={showChecks} onClick={() => togglePanel('checks')}>
-                  {count > 1 ? t('clusterChecks', { count }) : t('checkDetails')} <Icon type={showChecks ? 'up' : 'down'} />
-                </button>
-              )}
               <div className={styles.actions}>
                 <Button disabled={busy} onClick={recheck}>{t('preflightRecheck')}</Button>
                 <Button type="primary" disabled={!preview?.canUpgrade} onClick={this.confirm}>
@@ -2124,7 +2104,54 @@ export default class OnlineUpgrade extends PureComponent {
                 </Button>
               </div>
             </div>
-            {showChecks && preview && this.renderCheckDetails(preview)}
+            {error && preview && <Alert className={styles.notice} type="error" showIcon message={error} />}
+            <div className={styles.upgradeInfo}>
+              <section>
+                <button
+                  type="button" className={styles.notesToggle} disabled={!hasNotes}
+                  aria-expanded={hasNotes && !hideVersionNotes}
+                  onClick={() => this.setState({ hideVersionNotes: !hideVersionNotes })}
+                >
+                  {t('releaseChanges')} {hasNotes && <Icon type={hideVersionNotes ? 'down' : 'up'} />}
+                </button>
+                {!hideVersionNotes && (
+                  <div className={`${styles.releaseChanges} ${styles.markdown}`}>
+                    {detailLoading || loading ? <Spin size="small" /> : <ReactMarkdown source={detail.body || t('emptyNotes')} />}
+                  </div>
+                )}
+              </section>
+              {preview && (scope.length > 0 || preview.error) && (
+                <section>
+                  <div className={styles.scopeHeader}>
+                    <strong>{t('scope')}</strong>
+                    <button
+                      type="button" className={styles.disclosure} aria-expanded={showVersionChecks}
+                      onClick={() => this.setState({ showVersionChecks: !showVersionChecks })}
+                    >
+                      {scope.length > 1 ? t('clusterChecks', { count: scope.length }) : t('checkDetails')}
+                      <Icon type={showVersionChecks ? 'up' : 'down'} />
+                    </button>
+                  </div>
+                  <ul className={styles.scopeList}>
+                    {scope.map(region => {
+                      const count = Object.keys(region.targets || {}).length;
+                      const skipped = region.preflight_code === 'UPGRADE_PLANNING_ABORTED';
+                      return (
+                        <li key={region.region_name}>
+                          <Icon type="cluster" />
+                          <span>{region.region_name}</span>
+                          <span className={styles.scopeCount}>
+                            {skipped ? t('notStarted') : regionBlocked(region) ? t('checkFail')
+                              : count ? t('componentCount', { count }) : t('checkUnknown')}
+                          </span>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </section>
+              )}
+            </div>
+            {showVersionChecks && preview && this.renderCheckDetails(preview)}
           </>
         )}
       </div>
