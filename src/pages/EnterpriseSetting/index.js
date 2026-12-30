@@ -1,4 +1,4 @@
-import { Tabs } from 'antd';
+import { Badge, Tabs } from 'antd';
 import { connect } from 'dva';
 import { routerRedux } from 'dva/router';
 import React, { PureComponent } from 'react';
@@ -54,16 +54,39 @@ export default class EnterpriseSetting extends PureComponent {
     }
     this.isShowEnterprisePlugin()
     // 判断地址栏是否有showupdate, 存在显示版本更新列表
-    if (location.query.type == 'updateVersion') {
+    if (location?.query?.type == 'updateVersion') {
       this.setState({ activeKey: 'updateversion' })
     }
   }
+  componentDidUpdate(prevProps) {
+    const prevType = prevProps.location?.query?.type;
+    const nextType = this.props.location?.query?.type;
+    if (nextType !== prevType && nextType === 'updateVersion' && this.state.activeKey !== 'updateversion') {
+      this.setState({ activeKey: 'updateversion' });
+    }
+  }
+  hasPendingOnlineUpgrade = () => {
+    try {
+      const eid = global.getCurrEnterpriseId();
+      if (!eid || !window.localStorage) return false;
+      return Boolean(window.localStorage.getItem(`rainbond.online-upgrade:${eid}`));
+    } catch (_) {
+      return false;
+    }
+  };
   onChange = key => {
-    const { dispatch } = this.props
-    const { region_name } = this.state
+    const { dispatch, location } = this.props;
+    const { region_name } = this.state;
+    const eid = global.getCurrEnterpriseId();
     this.setState({ activeKey: key });
     if (key == 'upload' || key == 'individuation' || key == 'OverMark') {
-      dispatch(routerRedux.push(`/enterprise/${global.getCurrEnterpriseId()}/setting?regionName=${region_name}`));
+      dispatch(routerRedux.push(`/enterprise/${eid}/setting?regionName=${region_name}`));
+    } else if (key === 'updateversion') {
+      if (location?.query?.type !== 'updateVersion') {
+        dispatch(routerRedux.replace(`/enterprise/${eid}/setting?type=updateVersion`));
+      }
+    } else if (location?.query?.type === 'updateVersion') {
+      dispatch(routerRedux.replace(`/enterprise/${eid}/setting`));
     }
   };
 
@@ -229,7 +252,14 @@ export default class EnterpriseSetting extends PureComponent {
             />
           )}
           <TabPane
-            tab={<FormattedMessage id='enterpriseSetting.TabPane.updateVersion' />}
+            tab={
+              <span>
+                <FormattedMessage id='enterpriseSetting.TabPane.updateVersion' />
+                {this.hasPendingOnlineUpgrade() && (
+                  <Badge status="processing" style={{ marginLeft: 6 }} />
+                )}
+              </span>
+            }
             key="updateversion"
           />
         </Tabs>

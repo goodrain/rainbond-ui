@@ -60,12 +60,16 @@ function projectUpgradeReceipt(response) {
   data.expected_regions = Array.isArray(payload && payload.expected_regions) ? payload.expected_regions.map(scalar) : null;
   data.regions = Array.isArray(payload && payload.regions) ? payload.regions.map(region => {
     if (!record(region)) return null;
-    const result = pick(region, ['region_name', 'namespace', 'phase', 'success', 'error']);
+    const result = pick(region, ['region_name', 'namespace', 'phase', 'success', 'error', 'preflight_code', 'http_status',
+      'upgrade_id', 'watchdog_status', 'watchdog_job']);
     result.targets = record(region.targets) ? Object.fromEntries(Object.entries(region.targets).map(([name, image]) => [name, scalar(image)])) : null;
+    if (record(region.previous_targets)) {
+      result.previous_targets = Object.fromEntries(Object.entries(region.previous_targets).map(([name, image]) => [name, scalar(image)]));
+    }
     result.omitted_components = Array.isArray(region.omitted_components) ? region.omitted_components.map(item =>
       record(item) && Object.keys(item).length === 2 ? pick(item, ['name', 'reason']) : null) : null;
     result.components = Array.isArray(region.components) ? region.components.map(item => record(item)
-      ? pick(item, ['name', 'target_image', 'status', 'message', 'generation']) : null) : null;
+      ? pick(item, ['name', 'target_image', 'previous_image', 'status', 'message', 'generation']) : null) : null;
     return result;
   }) : null;
   projected.response_data = { ...pick(envelope, ['code', 'msg', 'msg_show']), data };
