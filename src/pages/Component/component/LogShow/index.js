@@ -16,7 +16,7 @@ import {
 } from './eventLogStreamHelpers';
 import {
   extractRealtimeBuildProgress,
-  findEvidenceLineIndex
+  findEvidenceMatches
 } from './buildFeedbackHelpers';
 import BuildProcessPanel from './BuildProcessPanel';
 import styles from './index.less';
@@ -46,6 +46,7 @@ class Index extends React.Component {
       logsCollapsed: false,
       userToggledLogs: false,
       highlightedLineIndex: -1,
+      evidenceMatchCursor: -1,
       evidenceLocateMessage: '',
       silenceClock: Date.now()
     };
@@ -104,6 +105,7 @@ class Index extends React.Component {
           logsCollapsed: false,
           userToggledLogs: false,
           highlightedLineIndex: -1,
+          evidenceMatchCursor: -1,
           evidenceLocateMessage: '',
           silenceClock: Date.now()
         },
@@ -195,7 +197,8 @@ class Index extends React.Component {
           {
             buildDetail: bean,
             diagnoseLoading: false,
-            diagnoseUnavailable: false
+            diagnoseUnavailable: false,
+            evidenceMatchCursor: -1
           },
           () => {
             if (buildContext.onBuildStatusUpdate) {
@@ -228,36 +231,42 @@ class Index extends React.Component {
     });
   };
   handleLocateEvidence = () => {
-    const { logs, buildDetail } = this.state;
+    const { logs, buildDetail, evidenceMatchCursor } = this.state;
     const evidence =
       buildDetail && buildDetail.diagnosis && Array.isArray(buildDetail.diagnosis.evidence)
         ? buildDetail.diagnosis.evidence
         : [];
-    const match =
-      typeof findEvidenceLineIndex === 'function'
-        ? findEvidenceLineIndex(logs, evidence)
-        : { matched: false, ambiguous: false, index: -1 };
-    if (!match.matched) {
+    const matches =
+      typeof findEvidenceMatches === 'function'
+        ? findEvidenceMatches(logs, evidence)
+        : { indices: [], firstIndex: -1, count: 0 };
+    if (!matches.indices || matches.indices.length === 0) {
       this.setState({
         logsCollapsed: false,
         onlyErrorLogs: false,
         highlightedLineIndex: -1,
-        evidenceLocateMessage: match.ambiguous
-          ? '该报错片段在日志中出现多次，暂不自动跳转，请参考上方脱敏片段核实。'
-          : '当前日志窗口未匹配到完整片段，请展开日志或下载完整日志查看。'
+        evidenceMatchCursor: -1,
+        evidenceLocateMessage: '当前日志窗口未匹配到完整片段，请查看下方日志或下载完整日志。'
       });
       return;
     }
+    const nextCursor =
+      evidenceMatchCursor >= 0 ? (evidenceMatchCursor + 1) % matches.indices.length : 0;
+    const targetIndex = matches.indices[nextCursor];
     this.setState(
       {
         logsCollapsed: false,
         onlyErrorLogs: false,
-        highlightedLineIndex: match.index,
-        evidenceLocateMessage: ''
+        highlightedLineIndex: targetIndex,
+        evidenceMatchCursor: nextCursor,
+        evidenceLocateMessage:
+          matches.indices.length > 1
+            ? `已定位到第 ${nextCursor + 1}/${matches.indices.length} 处匹配（再次点击可切换下一处）。`
+            : ''
       },
       () => {
         if (this.refs.box) {
-          const lineEl = this.refs.box.querySelector(`[data-log-index="${match.index}"]`);
+          const lineEl = this.refs.box.querySelector(`[data-log-index="${targetIndex}"]`);
           if (lineEl && typeof lineEl.scrollIntoView === 'function') {
             lineEl.scrollIntoView({ block: 'center' });
           }
@@ -522,6 +531,8 @@ class Index extends React.Component {
       diagnoseUnavailable,
       onlyErrorLogs,
       logsCollapsed,
+      highlightedLineIndex,
+      evidenceMatchCursor,
       evidenceLocateMessage,
       silenceClock
     } = this.state;
@@ -608,6 +619,15 @@ class Index extends React.Component {
       ? `构建日志（已筛选报错与警告 ${matchedErrorCount} / 共 ${totalLogCount} 行）`
       : `构建日志${totalLogCount > 0 ? `（共 ${totalLogCount} 行）` : ''}`;
 
+    const evidenceList =
+      buildDetail && buildDetail.diagnosis && Array.isArray(buildDetail.diagnosis.evidence)
+        ? buildDetail.diagnosis.evidence
+        : [];
+    const evidenceMatches =
+      showBuildPanel && typeof findEvidenceMatches === 'function'
+        ? findEvidenceMatches(logs, evidenceList)
+        : { indices: [], firstIndex: -1, count: 0 };
+
     const buildPanel = showBuildPanel ? (
       <BuildProcessPanel
         eventId={EventID}
@@ -623,6 +643,8 @@ class Index extends React.Component {
         diagnoseLoading={diagnoseLoading}
         diagnoseUnavailable={diagnoseUnavailable}
         evidenceLocateMessage={evidenceLocateMessage}
+        evidenceMatchCount={evidenceMatches.count}
+        evidenceMatchCursor={evidenceMatchCursor}
         onRetryDiagnose={() => this.loadBuildDetail(true)}
         onLocateEvidence={this.handleLocateEvidence}
         onNavigateConfig={buildContext.onNavigateConfig}

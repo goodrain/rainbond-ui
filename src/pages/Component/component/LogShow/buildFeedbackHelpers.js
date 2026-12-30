@@ -36,9 +36,35 @@ const IMAGE_STAGE_ORDER = ['scheduling', 'pull_image', 'push_image'];
 
 const SILENCE_THRESHOLD_MS = 2 * 60 * 1000;
 const ANSI_RE = /\x1b\[[0-?]*[ -/]*[@-~]/g;
+const SCHEDULING_NODES_RE = /\b0\/\d+\s+nodes?\s+are\s+available\b/i;
+const RESTART_ATTEMPT_MARKERS = [
+  'start with the image build application task',
+  'build app version from source code start',
+  'failed to execute，will try',
+  'failed to execute, will try',
+  'will try'
+];
 
 function stripAnsi(text) {
   return String(text || '').replace(ANSI_RE, '');
+}
+
+function findLastAttemptStartIndex(logs) {
+  const list = Array.isArray(logs) ? logs : [];
+  let start = 0;
+  for (let i = 0; i < list.length; i += 1) {
+    const entry = list[i];
+    const lower = stripAnsi(entry && entry.message !== undefined ? entry.message : entry)
+      .trim()
+      .toLowerCase();
+    if (
+      i < list.length - 1 &&
+      RESTART_ATTEMPT_MARKERS.some(marker => lower.includes(marker))
+    ) {
+      start = i;
+    }
+  }
+  return start;
 }
 
 function isEligibleManualBuildService(service) {
@@ -95,7 +121,11 @@ function inferStageFromLogLine(line) {
   }
   if (
     step === 'pushimage' ||
+    step === 'push_image' ||
+    step === 'push-image' ||
     lower.includes('pushimage') ||
+    lower.includes('开始推送镜像') ||
+    lower.includes('成功推送镜像') ||
     lower.includes('push image') ||
     lower.includes('pushing layer') ||
     lower.includes('===> exporting') ||
@@ -105,9 +135,13 @@ function inferStageFromLogLine(line) {
   }
   if (
     step === 'pullimage' ||
+    step === 'pull_image' ||
+    step === 'pull-image' ||
     lower.includes('pullimage') ||
+    lower.includes('start get image:') ||
+    lower.includes('success pull image') ||
     lower.includes('pull image') ||
-    lower.includes('pulling ') ||
+    lower.includes('pulling from') ||
     lower.includes('pull access denied') ||
     lower.includes('拉取镜像')
   ) {
@@ -126,11 +160,23 @@ function inferStageFromLogLine(line) {
     return 'dependencies';
   }
   if (
+    step === 'clone_code' ||
     step === 'clone-code' ||
     step === 'pull-code' ||
+    step === 'pull_code' ||
     step === 'code-version' ||
+    step === 'code_version' ||
+    lower.includes('start clone source code') ||
     lower.includes('pull or clone code') ||
-    lower.includes('git clone')
+    lower.includes('git clone') ||
+    lower.includes('checkout svn code') ||
+    lower.includes('update svn code') ||
+    lower.includes('访问仓库失败') ||
+    lower.includes('仓库不存在') ||
+    lower.includes('仓库为空') ||
+    lower.includes('分支不存在') ||
+    lower.includes('ssh 密钥认证失败') ||
+    lower.includes('获取代码超时')
   ) {
     return 'fetch_source';
   }
@@ -139,14 +185,19 @@ function inferStageFromLogLine(line) {
     lower.includes('unschedulable') ||
     lower.includes('failedscheduling') ||
     lower.includes('insufficient memory') ||
-    lower.includes('insufficient cpu')
+    lower.includes('insufficient cpu') ||
+    lower.includes('untolerated taint') ||
+    lower.includes('build container state: pending') ||
+    SCHEDULING_NODES_RE.test(lower)
   ) {
     return 'scheduling';
   }
   if (
     step === 'build-code' ||
+    step === 'build_code' ||
     lower.includes('===> building') ||
     lower.includes('===> detecting') ||
+    lower.includes('[build stage] starting cnb lifecycle') ||
     lower.includes('start compiling the source code') ||
     lower.includes('start parse dockerfile') ||
     lower.includes('starting cnb build') ||
@@ -170,14 +221,16 @@ function extractRealtimeBuildProgress(logs, options = {}) {
   const logConnection = options.logConnection || null;
   const nowMs = typeof options.nowMs === 'number' ? options.nowMs : Date.now();
 
+  const startIdx = findLastAttemptStartIndex(list);
   let stage = 'unknown';
+  const observedStages = [];
   let lastOutputAt = null;
   let lastOutputMs = null;
   let silenceDetail = '';
   let schedulingDetail = '';
   let upgradeDispatchFailed = false;
 
-  for (let i = 0; i < list.length; i += 1) {
+  for (let i = startIdx; i < list.length; i += 1) {
     const entry = list[i];
     const clean = stripAnsi(entry && entry.message !== undefined ? entry.message : entry).trim();
     const lower = clean.toLowerCase();
@@ -202,7 +255,9 @@ function extractRealtimeBuildProgress(logs, options = {}) {
       if (
         lower.includes('unschedulable') ||
         lower.includes('insufficient') ||
-        lower.includes('failedscheduling')
+        lower.includes('failedscheduling') ||
+        lower.includes('untolerated taint') ||
+        SCHEDULING_NODES_RE.test(lower)
       ) {
         schedulingDetail = clean.replace(/^\[BUILD STATUS\]\s*/i, '');
       }
@@ -215,6 +270,9 @@ function extractRealtimeBuildProgress(logs, options = {}) {
     const inferred = inferStageFromLogLine(entry);
     if (inferred) {
       stage = inferred;
+      if (observedStages.indexOf(inferred) === -1) {
+        observedStages.push(inferred);
+      }
     }
   }
 
@@ -235,6 +293,7 @@ function extractRealtimeBuildProgress(logs, options = {}) {
 
   return {
     stage,
+    observedStages,
     lastOutputAt,
     schedulingDetail,
     hasSilenceNotice,
@@ -249,13 +308,13 @@ function getStageLabel(stage) {
   return STAGE_LABELS[stage] || STAGE_LABELS.unknown;
 }
 
-function buildStageItems({ stage, state, serviceSource }) {
+function buildStageItems({ stage, observedStages, state, serviceSource }) {
   const isImage =
     serviceSource === 'docker_image' ||
     serviceSource === 'docker_run' ||
     serviceSource === 'docker_compose' ||
     stage === 'pull_image';
-  const order = isImage ? IMAGE_STAGE_ORDER : SOURCE_STAGE_ORDER;
+  const canonicalOrder = isImage ? IMAGE_STAGE_ORDER : SOURCE_STAGE_ORDER;
 
   if (state === 'unconfirmed') {
     return [{ key: 'unknown', label: '提交结果待核对', status: 'uncertain' }];
@@ -263,21 +322,48 @@ function buildStageItems({ stage, state, serviceSource }) {
   if (state === 'submitted') {
     return [{ key: 'submitted', label: '等待进展', status: 'active' }];
   }
-  if (stage === 'unknown' && state === 'failed') {
-    return [{ key: 'unknown', label: '阶段未确认', status: 'error' }];
+
+  // Collect ONLY stages that actually have log evidence (never auto-check unobserved preceding stages).
+  const evidenced = [];
+  const rawObserved = Array.isArray(observedStages) ? observedStages : [];
+  rawObserved.forEach(s => {
+    if (s && s !== 'unknown' && evidenced.indexOf(s) === -1) {
+      evidenced.push(s);
+    }
+  });
+  if (stage && stage !== 'unknown' && evidenced.indexOf(stage) === -1) {
+    evidenced.push(stage);
   }
 
-  const idx = order.indexOf(stage);
-  return order.map((key, i) => {
+  if (evidenced.length === 0) {
+    if (state === 'failed') {
+      return [{ key: 'unknown', label: '阶段未确认', status: 'error' }];
+    }
+    if (state === 'succeeded') {
+      return [{ key: 'succeeded', label: '构建已完成', status: 'done' }];
+    }
+    return [{ key: 'running', label: '正在构建', status: 'active' }];
+  }
+
+  // Order evidenced stages cleanly by canonical order while preserving any extra evidenced stage.
+  const ordered = canonicalOrder.filter(k => evidenced.indexOf(k) > -1);
+  evidenced.forEach(k => {
+    if (ordered.indexOf(k) === -1) {
+      ordered.push(k);
+    }
+  });
+
+  const activeKey = stage && stage !== 'unknown' ? stage : ordered[ordered.length - 1];
+  const activeIdx = ordered.indexOf(activeKey);
+
+  return ordered.map((key, i) => {
     let itemStatus = 'wait';
     if (state === 'succeeded') {
       itemStatus = 'done';
-    } else if (idx >= 0) {
-      if (i < idx) {
-        itemStatus = 'done';
-      } else if (i === idx) {
-        itemStatus = state === 'failed' ? 'error' : 'active';
-      }
+    } else if (i < activeIdx) {
+      itemStatus = 'done';
+    } else if (i === activeIdx) {
+      itemStatus = state === 'failed' ? 'error' : 'active';
     }
     return {
       key,
@@ -291,50 +377,57 @@ function normalizeForMatch(text) {
   return stripAnsi(text || '').replace(/\s+/g, ' ').trim();
 }
 
-function findEvidenceLineIndex(logs, evidenceList) {
+function findEvidenceMatches(logs, evidenceList) {
   if (!Array.isArray(logs) || logs.length === 0 || !Array.isArray(evidenceList) || evidenceList.length === 0) {
-    return { matched: false, ambiguous: false, index: -1 };
+    return { indices: [], firstIndex: -1, count: 0 };
   }
-  const normalizedLogs = logs.map(item => normalizeForMatch(item && item.message !== undefined ? item.message : item));
-  const candidates = evidenceList
-    .map(ev => normalizeForMatch(ev && ev.message !== undefined ? ev.message : ev))
-    .filter(Boolean);
-
-  if (candidates.length === 0) {
-    return { matched: false, ambiguous: false, index: -1 };
+  const startIdx = findLastAttemptStartIndex(logs);
+  const normalizedLogs = logs.map(item =>
+    normalizeForMatch(item && item.message !== undefined ? item.message : item)
+  );
+  const primaryItem =
+    evidenceList.find(ev => ev && ev.is_primary && normalizeForMatch(ev.message)) ||
+    evidenceList[evidenceList.length - 1];
+  const primary = normalizeForMatch(
+    primaryItem && primaryItem.message !== undefined ? primaryItem.message : primaryItem
+  );
+  if (!primary) {
+    return { indices: [], firstIndex: -1, count: 0 };
   }
 
-  // Prefer the last concrete evidence snippet, disambiguating with preceding context if repeated.
-  const primary = candidates[candidates.length - 1];
-  const prevContext = candidates.length >= 2 ? candidates[candidates.length - 2] : '';
-  const hits = [];
-  for (let i = 0; i < normalizedLogs.length; i += 1) {
+  const indices = [];
+  for (let i = startIdx; i < normalizedLogs.length; i += 1) {
     if (normalizedLogs[i] && (normalizedLogs[i].includes(primary) || primary.includes(normalizedLogs[i]))) {
-      hits.push(i);
+      indices.push(i);
     }
   }
-
-  if (hits.length === 1) {
-    return { matched: true, ambiguous: false, index: hits[0] };
-  }
-  if (hits.length > 1 && prevContext) {
-    const contextHits = hits.filter(idx => {
-      const windowStart = Math.max(0, idx - 3);
-      for (let j = windowStart; j < idx; j += 1) {
-        if (normalizedLogs[j] && (normalizedLogs[j].includes(prevContext) || prevContext.includes(normalizedLogs[j]))) {
-          return true;
-        }
+  // Fall back to full log range only if no match in tail slice.
+  if (indices.length === 0 && startIdx > 0) {
+    for (let i = 0; i < startIdx; i += 1) {
+      if (normalizedLogs[i] && (normalizedLogs[i].includes(primary) || primary.includes(normalizedLogs[i]))) {
+        indices.push(i);
       }
-      return false;
-    });
-    if (contextHits.length === 1) {
-      return { matched: true, ambiguous: false, index: contextHits[0] };
     }
   }
-  if (hits.length > 1) {
-    return { matched: false, ambiguous: true, index: -1 };
+  return {
+    indices,
+    firstIndex: indices.length > 0 ? indices[0] : -1,
+    count: indices.length
+  };
+}
+
+function findEvidenceLineIndex(logs, evidenceList) {
+  const matches = findEvidenceMatches(logs, evidenceList);
+  if (matches.count === 0) {
+    return { matched: false, ambiguous: false, index: -1, count: 0, indices: [] };
   }
-  return { matched: false, ambiguous: false, index: -1 };
+  return {
+    matched: true,
+    ambiguous: false,
+    index: matches.firstIndex,
+    count: matches.count,
+    indices: matches.indices
+  };
 }
 
 function buildRedactedCopySummary({
@@ -357,13 +450,20 @@ function buildRedactedCopySummary({
     lines.push(`开始时间: ${startedAt}`);
   }
   if (diagnosis && diagnosis.summary) {
-    lines.push(`结论: ${diagnosis.summary}`);
+    lines.push(`已确认故障: ${diagnosis.summary}`);
+  }
+  if (diagnosis && diagnosis.first_responder) {
+    lines.push(`建议首查: ${diagnosis.first_responder}`);
+  }
+  if (diagnosis && diagnosis.handoff) {
+    lines.push(`转交条件: ${diagnosis.handoff}`);
   }
   if (diagnosis && Array.isArray(diagnosis.evidence) && diagnosis.evidence.length > 0) {
     lines.push('关键脱敏证据:');
     diagnosis.evidence.forEach(item => {
       if (item && item.message) {
-        lines.push(`- ${item.time ? `${item.time} ` : ''}${item.message}`);
+        const countSuffix = item.count && item.count > 1 ? ` (出现 ${item.count} 次)` : '';
+        lines.push(`- ${item.time ? `${item.time} ` : ''}${item.message}${countSuffix}`);
       }
     });
   }
@@ -377,7 +477,9 @@ function resolveBuildWindowPresentation({
   upgradeRequested,
   isHistorical,
   isSlidePanel,
-  permissions = {}
+  permissions = {},
+  evidenceMatchCount = 0,
+  evidenceMatchCursor = -1
 }) {
   const progress = realtimeProgress || {};
   const detailState = buildDetail && buildDetail.state ? buildDetail.state : null;
@@ -396,6 +498,19 @@ function resolveBuildWindowPresentation({
     buildDetail && buildDetail.stage && buildDetail.stage !== 'unknown'
       ? buildDetail.stage
       : progress.stage || 'unknown';
+  const observedStages = [];
+  const detailObserved =
+    buildDetail && Array.isArray(buildDetail.observed_stages) ? buildDetail.observed_stages : [];
+  const realtimeObserved = Array.isArray(progress.observedStages) ? progress.observedStages : [];
+  detailObserved.concat(realtimeObserved).forEach(s => {
+    if (s && s !== 'unknown' && observedStages.indexOf(s) === -1) {
+      observedStages.push(s);
+    }
+  });
+  if (stage !== 'unknown' && observedStages.indexOf(stage) === -1) {
+    observedStages.push(stage);
+  }
+
   const diagnosis = (buildDetail && buildDetail.diagnosis) || null;
   const evidence = (diagnosis && Array.isArray(diagnosis.evidence) ? diagnosis.evidence : []).filter(
     item => item && item.message
@@ -408,6 +523,8 @@ function resolveBuildWindowPresentation({
   let tone = 'info';
   let title = '正在构建';
   let description = '任务正在执行中，关闭窗口不影响后台构建。';
+  let statusNote = '';
+  let handoff = '';
   let auxiliaryNotice = null;
   const actions = [];
 
@@ -442,7 +559,8 @@ function resolveBuildWindowPresentation({
     if (upgradeDispatchFailed) {
       tone = 'warning';
       title = '产物已生成，但自动升级任务派发失败';
-      description = '本次构建产物已生成，但自动升级任务派发失败。请先核对操作记录，再决定是否手动升级该版本。';
+      description = '请平台运维检查平台服务、事件与消息队列；本次构建版本已保留，核对后再决定是否手动升级。';
+      handoff = '排除环境问题仍可复现、多个正常项目同阶段异常或疑似平台回归时，再反馈 Rainbond。';
       actions.push({ key: 'versions', label: '查看版本记录', primary: true });
     } else if (!isHistorical && upgradeRequested === false) {
       tone = 'success';
@@ -463,17 +581,30 @@ function resolveBuildWindowPresentation({
   } else if (state === 'failed') {
     tone = 'error';
     title = (diagnosis && diagnosis.summary) || '构建失败，暂未能自动识别明确原因';
-    description = isHistorical
-      ? '历史记录仅反映当时的任务；当前组件配置可能已变更，请结合日志证据核实。'
+    description =
+      (diagnosis && diagnosis.first_responder) ||
+      '请先对照下方关键报错与原始日志核对构建配置和环境；若缺少关键日志或状态信息，请平台运维协助排查。';
+    handoff = (diagnosis && diagnosis.handoff) || '';
+    statusNote = isHistorical
+      ? '历史记录仅反映当时的任务，当前组件配置可能已变更，请结合日志证据核实。'
       : '本次新版本未部署，原有运行实例状态保留不变。';
 
     const nextAction = diagnosis && diagnosis.next_action ? diagnosis.next_action : 'none';
-    if (nextAction === 'check_source' && permissions.isSource !== false) {
-      actions.push({
-        key: 'check_source',
-        label: `检查构建源（${configEntryLabel}）`,
-        primary: true
-      });
+    if (nextAction === 'check_source') {
+      if (permissions.isSource !== false) {
+        actions.push({
+          key: 'check_source',
+          label: `检查构建源（${configEntryLabel}）`,
+          primary: true
+        });
+      } else {
+        statusNote = `${statusNote} 当前账号无构建源修改权限，请复制脱敏摘要交由对应维护人处理。`;
+        actions.push({
+          key: 'copy_summary',
+          label: '复制脱敏摘要给维护人',
+          primary: true
+        });
+      }
     } else if (nextAction === 'check_registry') {
       if (permissions.isEnterpriseAdmin) {
         actions.push({
@@ -484,22 +615,33 @@ function resolveBuildWindowPresentation({
       } else {
         actions.push({
           key: 'copy_summary',
-          label: '复制脱敏摘要给管理员',
+          label: '复制脱敏摘要给维护人',
           primary: true
         });
       }
     } else if (nextAction === 'contact_admin') {
       actions.push({
         key: 'copy_summary',
-        label: '复制脱敏摘要给管理员',
+        label: '复制脱敏摘要给维护人',
         primary: true
       });
     }
 
     if (evidence.length > 0) {
+      const effectiveCount =
+        evidenceMatchCount > 0
+          ? evidenceMatchCount
+          : Math.max(1, ...evidence.map(ev => (ev && ev.count ? ev.count : 1)));
+      let locateLabel = '定位报错片段';
+      if (effectiveCount > 1) {
+        locateLabel =
+          evidenceMatchCursor >= 0 && evidenceMatchCursor < effectiveCount
+            ? `定位报错（${evidenceMatchCursor + 1}/${effectiveCount}）`
+            : `定位报错（${effectiveCount} 处）`;
+      }
       actions.push({
         key: 'locate_evidence',
-        label: '定位报错片段',
+        label: locateLabel,
         primary: actions.length === 0
       });
     }
@@ -510,14 +652,24 @@ function resolveBuildWindowPresentation({
         primary: false
       });
     }
+    if (!diagnosis || diagnosis.kind === 'unknown') {
+      actions.push({
+        key: 'retry_diagnose',
+        label: '重新获取诊断',
+        primary: false
+      });
+    }
   }
 
   return {
     state,
     stage,
+    observedStages,
     tone,
     title,
     description,
+    statusNote,
+    handoff,
     auxiliaryNotice,
     evidence,
     diagnosis,
@@ -759,6 +911,8 @@ module.exports = {
   buildStageItems,
   extractRealtimeBuildProgress,
   findEvidenceLineIndex,
+  findEvidenceMatches,
+  findLastAttemptStartIndex,
   getStageLabel,
   inferStageFromLogLine,
   isBuildOptType,
