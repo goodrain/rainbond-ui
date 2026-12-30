@@ -267,7 +267,7 @@ export default class EnterpriseSetting extends PureComponent {
           style={{
             position: 'relative',
             overflow: 'hidden',
-            minHeight: 400
+            minHeight: activeKey === 'updateversion' ? 0 : 400
           }}
         >
           <CSSTransition

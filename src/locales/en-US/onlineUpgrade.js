@@ -1,4 +1,7 @@
 export default {
+  'onlineUpgrade.scope': 'Upgrade scope',
+  'onlineUpgrade.notStarted': 'Not started',
+  'onlineUpgrade.componentCount': '{count} component(s)',
   'onlineUpgrade.checkPending': 'Waiting for confirmation',
   'onlineUpgrade.regionPreparing': 'Testing',
   'onlineUpgrade.regionRollingBack': 'Rolling back',

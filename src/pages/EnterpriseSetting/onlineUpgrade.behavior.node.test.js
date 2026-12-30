@@ -529,7 +529,7 @@ test('the upgrade page and confirmation both surface a risk without exposing raw
   const text = () => collectText(page.renderVersionView('6.13.2')).join(' ');
   assert.match(text(), /onlineUpgrade.limitedProtection/);
   assert.doesNotMatch(text(), /long internal message|onlineUpgrade.preflightPassed/);
-  page.setState({ versionPanel: 'checks' });
+  page.setState({ showVersionChecks: true });
   assert.match(text(), /long internal message/);
   page.confirm();
   assert.match(collectText(dialog.content).join(' '), /onlineUpgrade.limitedProtection/);
@@ -538,6 +538,34 @@ test('the upgrade page and confirmation both surface a risk without exposing raw
   page.setState({ preflightPreview: { ...preview, canUpgrade: false } });
   dialog.onOk();
   assert.equal(submitted, false);
+});
+
+test('release notes and upgrade scope remain readable without opening diagnostic output', () => {
+  const { page } = pageFixture();
+  const version = '6.13.3';
+  const preview = {
+    version, canUpgrade: true, regions: [{
+      region_name: 'one', targets, success: true,
+      preflight: { status: 'pass', checks: [{ name: 'node_health', status: 'pass', message: 'internal check' }] }
+    }]
+  };
+  page.setState({ loading: false, versions: [version], version, detail: { body: 'Changes' }, preflightPreview: preview });
+  const view = () => page.renderVersionView('6.13.2');
+  const notes = () => findElements(view(), el => el.props?.source === 'Changes');
+  const toggle = label => findElements(view(), el => el.type === 'button' &&
+    collectText(el).includes('onlineUpgrade.' + label))[0].props.onClick();
+  const text = () => collectText(view()).join(' ');
+  assert.equal(notes().length, 1);
+  assert.match(text(), /one onlineUpgrade.componentCount/);
+  assert.doesNotMatch(text(), /internal check|rbd-api/);
+  toggle('checkDetails');
+  assert.match(text(), /internal check/);
+  assert.equal(notes().length, 1);
+  toggle('releaseChanges');
+  assert.equal(notes().length, 0);
+  assert.match(text(), /internal check/);
+  toggle('checkDetails');
+  assert.doesNotMatch(text(), /internal check/);
 });
 
 test('only the known deferred download check is safe to explain as a later check', () => {
