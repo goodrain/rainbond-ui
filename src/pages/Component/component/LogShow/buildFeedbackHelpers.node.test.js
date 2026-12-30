@@ -5,6 +5,7 @@ const {
   buildStageItems,
   extractRealtimeBuildProgress,
   findEvidenceLineIndex,
+  findEvidenceMatches,
   isEligibleManualBuildService,
   parseDeploySubmissionResult,
   resolveBuildWindowPresentation,
@@ -216,40 +217,105 @@ test('resolveBuildWindowPresentation enforces exact Batch 1 wording across all s
   assert.ok(!noSourcePerm.actions.some(a => a.key === 'check_source'));
 });
 
-test('findEvidenceLineIndex matches unique line, disambiguates with context, and refuses ambiguous duplicates', () => {
-  const uniqueLogs = [
-    { message: 'step 1' },
-    { message: 'denied: requested access to the resource is denied' },
-    { message: 'step 3' }
+test('findEvidenceMatches jumps to first error in final attempt and supports cycling repeated errors', () => {
+  const screenshotLogs = [
+    { message: 'Build app version from source code start' },
+    { message: 'Start clone source code from https://gitee.com/rainbond/sourcecode-exaples.git' },
+    { message: '访问仓库失败。可能的原因：① 仓库地址错误或不存在' },
+    { message: '访问仓库失败。可能的原因：① 仓库地址错误或不存在' },
+    { message: '访问仓库失败。可能的原因：① 仓库地址错误或不存在' }
   ];
-  assert.deepEqual(
-    findEvidenceLineIndex(uniqueLogs, [{ message: 'denied: requested access to the resource is denied' }]),
-    { matched: true, ambiguous: false, index: 1 }
-  );
+  const matches = findEvidenceMatches(screenshotLogs, [
+    { message: 'Start clone source code from https://gitee.com/rainbond/sourcecode-exaples.git', count: 1, is_primary: false },
+    { message: '访问仓库失败。可能的原因：① 仓库地址错误或不存在', count: 3, is_primary: true }
+  ]);
+  assert.deepEqual(matches, { indices: [2, 3, 4], firstIndex: 2, count: 3 });
 
-  const disambiguatedLogs = [
-    { message: 'attempt 1' },
+  // Earlier retried attempt must not pollute match indices of the final failing attempt.
+  const retriedLogs = [
+    { message: 'Build app version from source code start' },
     { message: 'connection timed out' },
+    { message: 'Build app version from source code start' },
     { message: 'Downloading from central' },
     { message: 'connection timed out' }
   ];
-  assert.deepEqual(
-    findEvidenceLineIndex(disambiguatedLogs, [
-      { message: 'Downloading from central' },
-      { message: 'connection timed out' }
-    ]),
-    { matched: true, ambiguous: false, index: 3 }
-  );
+  const retriedMatches = findEvidenceMatches(retriedLogs, [
+    { message: 'connection timed out', count: 1, is_primary: true }
+  ]);
+  assert.deepEqual(retriedMatches, { indices: [4], firstIndex: 4, count: 1 });
 
-  const ambiguousLogs = [
-    { message: 'connection timed out' },
-    { message: 'other line' },
-    { message: 'connection timed out' }
-  ];
   assert.deepEqual(
-    findEvidenceLineIndex(ambiguousLogs, [{ message: 'connection timed out' }]),
-    { matched: false, ambiguous: true, index: -1 }
+    findEvidenceLineIndex(screenshotLogs, [
+      { message: '访问仓库失败。可能的原因：① 仓库地址错误或不存在', count: 3, is_primary: true }
+    ]),
+    { matched: true, ambiguous: false, index: 2, count: 3, indices: [2, 3, 4] }
   );
+});
+
+test('buildStageItems never ticks unobserved preceding stages and honors Git clone_code aliases', () => {
+  const screenshotLogs = [
+    { message: 'Build app version from source code start' },
+    { step: 'clone_code', message: 'Start clone source code from https://gitee.com/rainbond/sourcecode-exaples.git' },
+    { message: '访问仓库失败。可能的原因：① 仓库地址错误或不存在' }
+  ];
+  const progress = extractRealtimeBuildProgress(screenshotLogs);
+  assert.equal(progress.stage, 'fetch_source');
+  assert.deepEqual(progress.observedStages, ['fetch_source']);
+
+  // Must NOT auto-check unobserved "scheduling" before "fetch_source"!
+  const stageItems = buildStageItems({
+    stage: 'fetch_source',
+    observedStages: progress.observedStages,
+    state: 'failed',
+    serviceSource: 'source_code'
+  });
+  assert.deepEqual(stageItems, [{ key: 'fetch_source', label: '拉取代码', status: 'error' }]);
+
+  const presentation = resolveBuildWindowPresentation({
+    buildDetail: {
+      state: 'failed',
+      stage: 'fetch_source',
+      observed_stages: ['fetch_source'],
+      diagnosis: {
+        kind: 'git_fetch_failed',
+        summary: '拉取代码失败，无法访问 Git 仓库',
+        first_responder: '请应用开发者先核对仓库路径、分支和项目读取权限。当前编译尚未开始。',
+        handoff: '地址和权限确认无误后仍失败，请运维核对构建环境能否读取同一仓库和分支。',
+        evidence: [
+          { message: '访问仓库失败。可能的原因：① 仓库地址错误或不存在', count: 3, is_primary: true }
+        ],
+        next_action: 'check_source'
+      }
+    },
+    realtimeProgress: progress,
+    isSlidePanel: true,
+    permissions: { isSource: true },
+    evidenceMatchCount: 3,
+    evidenceMatchCursor: -1
+  });
+  assert.equal(presentation.title, '拉取代码失败，无法访问 Git 仓库');
+  assert.ok(presentation.description.includes('当前编译尚未开始'));
+  assert.ok(presentation.handoff.includes('请运维核对'));
+  assert.equal(presentation.actions[0].key, 'check_source');
+  assert.equal(presentation.actions[1].label, '定位报错（3 处）');
+
+  const cycled = resolveBuildWindowPresentation({
+    buildDetail: {
+      state: 'failed',
+      stage: 'fetch_source',
+      observed_stages: ['fetch_source'],
+      diagnosis: {
+        kind: 'git_fetch_failed',
+        summary: '拉取代码失败，无法访问 Git 仓库',
+        evidence: [{ message: '访问仓库失败', count: 3, is_primary: true }],
+        next_action: 'check_source'
+      }
+    },
+    permissions: { isSource: true },
+    evidenceMatchCount: 3,
+    evidenceMatchCursor: 0
+  });
+  assert.equal(cycled.actions[1].label, '定位报错（1/3）');
 });
 
 test('buildRedactedCopySummary only includes whitelisted metadata and redacted evidence', () => {

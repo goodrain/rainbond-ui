@@ -64,12 +64,15 @@ class BuildProcessPanel extends PureComponent {
     const {
       onNavigateConfig,
       onNavigateVersions,
-      onLocateEvidence
+      onLocateEvidence,
+      onRetryDiagnose
     } = this.props;
     if (actionKey === 'copy_summary') {
       this.handleToggleCopyPreview();
     } else if (actionKey === 'locate_evidence' && onLocateEvidence) {
       onLocateEvidence();
+    } else if (actionKey === 'retry_diagnose' && onRetryDiagnose) {
+      onRetryDiagnose();
     } else if ((actionKey === 'check_source' || actionKey === 'check_registry') && onNavigateConfig) {
       onNavigateConfig(actionKey);
     } else if (actionKey === 'versions' && onNavigateVersions) {
@@ -77,8 +80,8 @@ class BuildProcessPanel extends PureComponent {
     }
   };
 
-  renderStageBar = (stage, state, serviceSource) => {
-    const items = buildStageItems({ stage, state, serviceSource });
+  renderStageBar = (stage, observedStages, state, serviceSource) => {
+    const items = buildStageItems({ stage, observedStages, state, serviceSource });
     return (
       <div className={styles.stageBar}>
         {items.map((item, idx) => {
@@ -129,7 +132,9 @@ class BuildProcessPanel extends PureComponent {
       diagnoseLoading,
       diagnoseUnavailable,
       onRetryDiagnose,
-      evidenceLocateMessage
+      evidenceLocateMessage,
+      evidenceMatchCount,
+      evidenceMatchCursor
     } = this.props;
     const { copyPreviewVisible, copyFeedback } = this.state;
 
@@ -140,7 +145,9 @@ class BuildProcessPanel extends PureComponent {
       upgradeRequested,
       isHistorical,
       isSlidePanel,
-      permissions
+      permissions,
+      evidenceMatchCount,
+      evidenceMatchCursor
     });
 
     const toneClass =
@@ -175,11 +182,19 @@ class BuildProcessPanel extends PureComponent {
           {startedAt && <span>开始时间：{startedAt}</span>}
         </div>
 
-        {this.renderStageBar(presentation.stage, presentation.state, serviceSource)}
+        {this.renderStageBar(
+          presentation.stage,
+          presentation.observedStages,
+          presentation.state,
+          serviceSource
+        )}
 
         <div className={`${styles.resultBox} ${toneClass}`}>
           <div className={styles.resultTitle}>{presentation.title}</div>
           <div className={styles.resultDesc}>{presentation.description}</div>
+          {presentation.statusNote && (
+            <div className={styles.statusNote}>{presentation.statusNote}</div>
+          )}
 
           {presentation.auxiliaryNotice && (
             <div className={styles.auxNotice}>
@@ -194,25 +209,28 @@ class BuildProcessPanel extends PureComponent {
                 <div className={styles.evidenceLine} key={`${ev.time || ''}-${idx}`}>
                   {ev.time && <span className={styles.evidenceTime}>{ev.time}</span>}
                   <span>{ev.message}</span>
+                  {ev.count > 1 && (
+                    <span className={styles.evidenceCount}>×{ev.count}</span>
+                  )}
                 </div>
               ))}
             </div>
           )}
 
           {evidenceLocateMessage && (
-            <div className={styles.resultDesc} style={{ marginTop: 6 }}>
+            <div className={styles.statusNote} style={{ marginTop: 6 }}>
               {evidenceLocateMessage}
             </div>
           )}
 
           {diagnoseLoading && (
-            <div className={styles.resultDesc} style={{ marginTop: 6 }}>
+            <div className={styles.statusNote} style={{ marginTop: 6 }}>
               正在分析失败证据…
             </div>
           )}
 
           {diagnoseUnavailable && (
-            <div className={styles.resultDesc} style={{ marginTop: 6 }}>
+            <div className={styles.statusNote} style={{ marginTop: 6 }}>
               当前无法获取结构化诊断摘要，您仍可查看下方原始日志或下载完整日志。
               {onRetryDiagnose && (
                 <a onClick={onRetryDiagnose} style={{ marginLeft: 8 }}>
@@ -235,6 +253,10 @@ class BuildProcessPanel extends PureComponent {
                 </Button>
               ))}
             </div>
+          )}
+
+          {presentation.handoff && (
+            <div className={styles.handoffBox}>{presentation.handoff}</div>
           )}
         </div>
 
