@@ -429,23 +429,34 @@ const buildFailureGuidance = rollout => {
   const rollbackFailure = rollout.mode === 'rollback' || rollout.rollbackFailedRegions?.length > 0;
   const confirmed = !rollout.unverified && !rollout.legacy && !rollout.abortedBeforeCutover;
   const canRetryFailed = Boolean(confirmed && !rollbackFailure && failed.length);
-  const canSafeRollback = Boolean(confirmed && (
-    rollout.recoveryPolicy?.image_only_rollback_safe === true ||
-    (rollout.recoveryPolicy?.requires_operator_db_check !== true && regions.some(hasRegionPreviousTargets))
-  ));
-  const first = failed[0];
-  const supervisor = first && resolveRegionSupervisor(first, rollout.version);
-  const failure = first?.components?.find(item => item.status === 'Failed' && item.message && !isDesiredImageMismatchMessage(item.message));
-  const reason = (supervisor?.known && supervisor.state.failure_reason) || failure?.message ||
-    first?.error || rollout.supervisorFailureReason || rollout.submissionError;
+  const requiresDbCheck = rollout.recoveryPolicy?.requires_operator_db_check === true;
+  const rollbackSafe = rollout.recoveryPolicy?.image_only_rollback_safe;
+  const canSafeRollback = Boolean(confirmed && !requiresDbCheck &&
+    (rollbackSafe === true || (rollbackSafe == null && regions.some(hasRegionPreviousTargets))));
+
+  // The submission policy predates rollout. Only the current task can report why it stopped.
+  const causes = failed.map(region => {
+    const info = resolveRegionSupervisor(region, rollout.version);
+    const component = region.components?.find(item => item.status === 'Failed' &&
+      item.message && !isDesiredImageMismatchMessage(item.message));
+    const reason = (rollout.mode !== 'rollback' && info.known && info.state.failure_reason) ||
+      component?.message || region.error || rollout.supervisorFailureReason || rollout.submissionError;
+    return t('failureAt', { region: region.region_name, reason: conciseReason(reason) });
+  });
   const where = rollbackFailure ? t('rollbackFailedTitle') : rollout.versionMismatch ? t('versionMismatchTitle')
-    : rollout.unverified ? t('unconfirmed')
-      : first ? t('failureAt', { region: first.region_name, reason: conciseReason(reason) }) : conciseReason(reason);
+    : rollout.unverified ? t('unconfirmed') : causes[0] || conciseReason(rollout.supervisorFailureReason || rollout.submissionError);
+  const hasCompleted = regions.some(region => !isRegionFailed(region) &&
+    region.snapshot?.success && region.snapshot.completed);
+  const status = rollbackFailure ? 'rollbackFailedShort' : rollout.unverified ? 'pendingConfirmation'
+    : rollout.versionMismatch ? 'versionsDiffer' : hasCompleted && failed.length ? 'partiallyFailed' : 'upgradeFailed';
   const oldReady = failed.length && failed.every(region => {
     const info = resolveRegionSupervisor(region, rollout.version);
-    return info.known && info.state.old_version_available === true;
+    return rollout.mode !== 'rollback' && info.known && info.state.old_version_available === true;
   });
   return { failedRegions, canRetryFailed, canSafeRollback, where,
+    causes: !rollout.unverified && causes.length ? causes : [where],
+    status: t(status),
+    rollbackLimit: !confirmed || canSafeRollback ? '' : t(requiresDbCheck ? 'rollbackNeedsCheck' : 'rollbackUnavailable'),
     impact: oldReady ? t('oldStillAvailable') : t('oldUnknown'),
     next: canRetryFailed ? t('retryAdvice') : t('refreshAdvice')
   };
@@ -1654,7 +1665,7 @@ export default class OnlineUpgrade extends PureComponent {
           verifyingPlatformVersion: false,
           loading: false,
           reconnecting: false,
-          error: consensus.rollbackFailedRegions.length > 0 ? t('rollbackFailedTitle') : t('abortedBeforeCutoverTitle')
+          error: ''
         });
         return;
       }
@@ -1685,7 +1696,7 @@ export default class OnlineUpgrade extends PureComponent {
           verifyingPlatformVersion: false,
           loading: false,
           reconnecting: false,
-          error: t('versionMismatchTitle')
+          error: ''
         });
         return;
       }
@@ -1932,7 +1943,7 @@ export default class OnlineUpgrade extends PureComponent {
     const titles = {
       completed: 'completedTitle', stale: 'staleRecordTitle', aborted: 'abortedCardTitle',
       rolled_back: 'rolledBackTitle', rolling_back: 'rollingBackTitle', pending: 'upgradingTitle',
-      failed: rollout.mode === 'rollback' ? 'rollbackFailedShort' : 'failedTitle'
+      failed: rollout.mode === 'rollback' || rollout.rollbackFailedRegions?.length ? 'rollbackFailedShort' : 'failedTitle'
     };
     const refresh = () => {
       if (rollout.mode === 'rollback') return this.pollRollback();
@@ -2013,7 +2024,7 @@ export default class OnlineUpgrade extends PureComponent {
           )}
           {rollout.legacy && !success && <Alert className={styles.notice} type="warning" showIcon message={t('legacyScope')} />}
           {restoreError && <Alert className={styles.notice} type="warning" showIcon message={conciseReason(restoreError)} />}
-          {error && !settled && !rollout.supervisorDiagnosticSummary && (
+          {error && !settled && error !== guidance?.where && (
             <Alert className={styles.notice} type="error" showIcon message={conciseReason(error)} />
           )}
           <div className={styles.updateFooter}>
@@ -2041,15 +2052,20 @@ export default class OnlineUpgrade extends PureComponent {
         </div>
         {showRolloutDetails && (
           <div className={styles.section}>
-            {guidance && <Button type="danger" ghost disabled={loading} onClick={this.confirmDismissRecord}>{t('dismissRecord')}</Button>}
             {rollout.hadSubmissionError && phase === 'completed' && <p>{t('completedAfterSubmissionError')}</p>}
-            {!!guidance && (
+            {guidance && (
               <div className={styles.diagnostic}>
-                <strong>{t('failureWhere')}</strong>
-                <p>{error || restoreError || rollout.supervisorDiagnosticSummary || rollout.submissionError || guidance.where}</p>
-                <strong>{t('failureImpact')}</strong><p>{guidance.impact}</p>
-                <strong>{t('failurePlatformAction')}</strong><p>{rollout.recoveryPolicy?.reason || t('recordKept')}</p>
-                <strong>{t('failureNextStep')}</strong><p>{guidance.next}</p>
+                <dl>
+                  <dt>{t('failureWhere')}</dt>
+                  <dd>{guidance.causes.map((cause, i) => <div key={i}>{cause}</div>)}</dd>
+                  <dt>{t('failureImpact')}</dt><dd>{guidance.impact}</dd>
+                  <dt>{t('failurePlatformAction')}</dt><dd>{guidance.status}</dd>
+                  <dt>{t('failureNextStep')}</dt><dd>{guidance.next}</dd>
+                  {guidance.rollbackLimit && (
+                    <><dt>{t('rollbackLimit')}</dt><dd>{guidance.rollbackLimit}</dd></>
+                  )}
+                </dl>
+                <Button type="danger" ghost disabled={loading} onClick={this.confirmDismissRecord}>{t('dismissRecord')}</Button>
               </div>
             )}
             {this.renderRegionTables(rollout)}
