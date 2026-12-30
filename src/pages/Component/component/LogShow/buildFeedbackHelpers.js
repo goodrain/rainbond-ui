@@ -37,6 +37,7 @@ const IMAGE_STAGE_ORDER = ['scheduling', 'pull_image', 'push_image'];
 const SILENCE_THRESHOLD_MS = 2 * 60 * 1000;
 const ANSI_RE = /\x1b\[[0-?]*[ -/]*[@-~]/g;
 const SCHEDULING_NODES_RE = /\b0\/\d+\s+nodes?\s+are\s+available\b/i;
+const TS_ERROR_RE = /\bts\d{4}\s*:/i;
 const RESTART_ATTEMPT_MARKERS = [
   'start with the image build application task',
   'build app version from source code start',
@@ -201,7 +202,21 @@ function inferStageFromLogLine(line) {
     lower.includes('start compiling the source code') ||
     lower.includes('start parse dockerfile') ||
     lower.includes('starting cnb build') ||
-    lower.includes('compiling ')
+    lower.includes('compiling ') ||
+    lower.includes('npm run build') ||
+    lower.includes('yarn build') ||
+    lower.includes('pnpm build') ||
+    lower.includes('vite build') ||
+    lower.includes('next build') ||
+    lower.includes('nuxt build') ||
+    lower.includes('webpack') ||
+    lower.includes('go build') ||
+    lower.includes('cargo build') ||
+    lower.includes('gradle build') ||
+    lower.includes('dotnet build') ||
+    lower.includes('tsc ') ||
+    lower.includes('> tsc') ||
+    TS_ERROR_RE.test(lower)
   ) {
     return 'compile';
   }
@@ -905,6 +920,24 @@ function formatSummaryRow({
   };
 }
 
+function parseBuildPreflightResult(response) {
+  const bean = response && response.bean && typeof response.bean === 'object' ? response.bean : null;
+  if (!bean || bean.eligible === false) {
+    return { hasIssues: false, canProceed: true, items: [] };
+  }
+  const items = Array.isArray(bean.items)
+    ? bean.items.filter(item => item && item.title)
+    : [];
+  const hasBlockingError = items.some(item => item.level === 'error');
+  const canProceed =
+    typeof bean.can_proceed === 'boolean' ? bean.can_proceed && !hasBlockingError : !hasBlockingError;
+  return {
+    hasIssues: items.length > 0,
+    canProceed,
+    items
+  };
+}
+
 module.exports = {
   STAGE_LABELS,
   buildRedactedCopySummary,
@@ -917,6 +950,7 @@ module.exports = {
   inferStageFromLogLine,
   isBuildOptType,
   isEligibleManualBuildService,
+  parseBuildPreflightResult,
   parseDeploySubmissionResult,
   resolveBuildWindowPresentation,
   resolveOverviewBuildSummary,

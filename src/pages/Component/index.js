@@ -32,7 +32,7 @@ import styless from '../../components/CreateTeam/index.less';
 import MarketAppDetailShow from '../../components/MarketAppDetailShow';
 import VisitBtn from '../../components/VisitBtn';
 import PageHeaderLayout from '../../layouts/PageHeaderLayout';
-import { rollback } from '../../services/app';
+import { getComponentBuildPreflight, rollback } from '../../services/app';
 import appUtil from '../../utils/app';
 import appStatusUtil from '../../utils/appStatus-util';
 import ScrollerX from '../../components/ScrollerX';
@@ -59,6 +59,7 @@ import Overview from './overview';
 import LogShow from './component/LogShow';
 import {
   isEligibleManualBuildService,
+  parseBuildPreflightResult,
   parseDeploySubmissionResult
 } from './component/LogShow/buildFeedbackHelpers';
 import Plugin from './plugin';
@@ -324,6 +325,7 @@ class Main extends PureComponent {
       abnormalGuideDismissed: false,
       submittedBuildTask: null,
       manualBuildModal: null,
+      buildPreflightModal: null,
       showVersionsSignal: 0
     };
     this.deployRequestPending = false;
@@ -365,6 +367,7 @@ class Main extends PureComponent {
       this.setState({
         submittedBuildTask: null,
         manualBuildModal: null,
+        buildPreflightModal: null,
         showVersionsSignal: 0
       });
       this.loadDetail();
@@ -813,9 +816,45 @@ class Main extends PureComponent {
     this.handleTabChange('overview');
   };
 
-  handleDeploy = groupVersion => {
-    const { build_upgrade, dispatch, appDetail } = this.props;
+  handleDeploy = (groupVersion, options = {}) => {
+    const { appDetail } = this.props;
     if (this.deployRequestPending || this.state.actionIng) {
+      notification.warning({ message: formatMessage({ id: 'notification.warn.executing' }) });
+      return;
+    }
+    const { team_name, app_alias } = this.fetchParameter();
+    const isEligibleManual =
+      !groupVersion && isEligibleManualBuildService(appDetail && appDetail.service);
+
+    if (isEligibleManual && !options.skipPreflight) {
+      this.deployRequestPending = true;
+      this.setState({ deploySubmitting: true });
+      Promise.resolve(
+        getComponentBuildPreflight(
+          { team_name, service_alias: app_alias },
+          () => {}
+        )
+      )
+        .then(res => {
+          const preflight = parseBuildPreflightResult(res);
+          if (preflight.hasIssues) {
+            this.finishDeployRequest();
+            this.setState({ buildPreflightModal: preflight });
+            return;
+          }
+          this.executeDeploy(groupVersion, true);
+        })
+        .catch(() => {
+          this.executeDeploy(groupVersion, true);
+        });
+      return;
+    }
+    this.executeDeploy(groupVersion, false);
+  };
+
+  executeDeploy = (groupVersion, alreadyPending = false) => {
+    const { build_upgrade, dispatch, appDetail } = this.props;
+    if (!alreadyPending && (this.deployRequestPending || this.state.actionIng)) {
       notification.warning({ message: formatMessage({ id: 'notification.warn.executing' }) });
       return;
     }
@@ -823,6 +862,7 @@ class Main extends PureComponent {
     this.setState({
       showDeployTips: false,
       showreStartTips: false,
+      buildPreflightModal: null,
       deploySubmitting: true
     });
     const { team_name, app_alias } = this.fetchParameter();
@@ -2001,6 +2041,52 @@ class Main extends PureComponent {
             />
           ) : (
             <FormattedMessage id="componentOverview.promptModal.error" />
+          )}
+
+          {this.state.buildPreflightModal && (
+            <Modal
+              title="构建前配置提示"
+              visible
+              onCancel={() => this.setState({ buildPreflightModal: null })}
+              footer={[
+                <Button
+                  key="cancel"
+                  onClick={() => this.setState({ buildPreflightModal: null })}
+                >
+                  取消
+                </Button>,
+                componentPermissions && componentPermissions.isSource !== false && (
+                  <Button
+                    key="source"
+                    onClick={() => {
+                      this.setState({ buildPreflightModal: null });
+                      this.handleNavigateBuildConfig('check_source');
+                    }}
+                  >
+                    检查构建源（构建源）
+                  </Button>
+                ),
+                <Button
+                  key="proceed"
+                  type="primary"
+                  disabled={!this.state.buildPreflightModal.canProceed}
+                  onClick={() => this.handleDeploy('', { skipPreflight: true })}
+                >
+                  继续构建
+                </Button>
+              ].filter(Boolean)}
+            >
+              {this.state.buildPreflightModal.items.map((item, idx) => (
+                <Alert
+                  key={`${item.code || idx}`}
+                  type={item.level === 'error' ? 'error' : 'warning'}
+                  showIcon
+                  message={item.title}
+                  description={item.detail}
+                  style={{ marginBottom: idx < this.state.buildPreflightModal.items.length - 1 ? 10 : 0 }}
+                />
+              ))}
+            </Modal>
           )}
 
           {this.state.manualBuildModal && (
