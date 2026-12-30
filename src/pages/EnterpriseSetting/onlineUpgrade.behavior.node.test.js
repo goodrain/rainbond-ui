@@ -62,7 +62,7 @@ function pageFixture(options = {}) {
     };
     if (name === 'dva') return { connect: () => Component => Component };
     if (name === 'react-markdown') return () => null;
-    if (name === '@/utils/intl') return { formatMessage: ({ id }) => id };
+    if (name === '@/utils/intl') return { formatMessage: options.formatMessage || (({ id }) => id) };
     if (name === '../../utils/global') return { getCurrEnterpriseId: () => 'fixture-enterprise' };
     if (name === '../../utils/upgradeProtocol') return protocol;
     if (name === './onlineUpgradeRegions') return regions;
@@ -656,6 +656,94 @@ test('an old check cannot enable an upgrade while the newly selected version is 
   await first;
   assert.equal(page.state.preflightPreview, null);
   assert.equal(page.state.preflightLoading, false);
+});
+
+test('only a verified matching completion retires a browser receipt after the feed changes', async () => {
+  const version = 'v6.13.0';
+  const submittedTask = await submitted({ reply: payload => payload.operation === 'start'
+    ? receipt(plan(), data => { data.upgrade_record = { record_id: 'finished' }; })
+    : status(payload.regionPlan, 'Upgrading') });
+  const completed = { record_id: 'finished', version, expected_regions: names };
+  const initial = new Map(submittedTask.values);
+  for (const [record, installed, active, matches] of [
+    [completed, version, null, true],
+    [null, version, null, false],
+    [{ ...completed, record_id: 'other' }, version, null, false],
+    [{ ...completed, expected_regions: ['one'] }, version, null, false],
+    [{ ...completed, version: 'v6.14.0' }, version, null, false],
+    [completed, 'v6.12.0', null, false],
+    [completed, version, { status: 'upgrading' }, false]
+  ]) {
+    const fixture = pageFixture({
+      values: new Map(initial), rainbondInfo: { version: { value: installed } },
+      images: { ...targets, 'rbd-app-ui': 'registry.invalid/republished:v6.13.0' },
+      versionsReply: () => ({ response_data: [installed] }),
+      reply: payload => payload.operation === 'record'
+        ? { response_data: { code: 200, data: { record: active, bean: active || {}, completed_record: record } } }
+        : {}
+    });
+    await fixture.page.restore();
+    await settle();
+    assert.equal(fixture.values.has(fixture.page.storageKey()), !matches);
+    assert.equal(fixture.page.state.rollout?.phase, matches ? undefined : 'unconfirmed');
+    assert.equal(fixture.page.state.completedBannerVersion, '');
+    assert.ok(!fixture.calls.some(c => ['start', 'recordUpdate', 'retryFailed', 'rollback'].includes(c.operation)));
+  }
+});
+
+test('partial failures show the same current cause in the summary and details after restoring a receipt', async () => {
+  const locale = fs.readFileSync(path.join(__dirname, '../../locales/zh-CN/onlineUpgrade.js'), 'utf8');
+  const labels = vm.runInNewContext(locale.replace('export default ', 'result = '), {});
+  const options = {
+    formatMessage: ({ id }, params = {}) => (labels[id] || id).replace(/\{(\w+)\}/g, (_, key) => params[key]),
+    reply: ({ operation, region, regionPlan }) => {
+      if (operation === 'start') return receipt(plan(), data => {
+        data.upgrade_record = { record_id: 'partial', recovery_policy: {
+          reason: '集群已接受升级请求，系统自动轮询并在控制台重启期间自动重连核实。',
+          image_only_rollback_safe: false, requires_operator_db_check: true
+        } };
+        data.regions.forEach(item => { item.upgrade_id = 'run-' + item.region_name; });
+      });
+      if (operation !== 'status') return {};
+      const failed = region === 'two';
+      return status(regionPlan, failed ? 'Failed' : 'Completed', data => {
+        data.supervisor_state = {
+          upgrade_id: 'run-' + region, phase: failed ? 'AbortedBeforeCutover' : 'Completed',
+          failure_reason: failed ? '新版本下载失败' : '', old_version_available: failed
+        };
+        if (failed) data.list.forEach(item => { item.message = '原版本未切换'; });
+      });
+    }
+  };
+  const original = await submitted(options);
+  const reloaded = pageFixture({ ...options, values: original.values });
+  await reloaded.page.restore();
+  await settle();
+  for (const { page } of [original, reloaded]) {
+    assert.equal(page.state.rollout.phase, 'failed');
+    page.setState({ showRolloutDetails: true });
+    const text = collectText(page.render()).join('\n');
+    assert.equal(text.split('two · 新版本下载失败').length - 1, 2);
+    assert.match(text, /处理状态\n部分集群升级失败/);
+    assert.match(text, /回退限制\n.*数据库兼容性/);
+    assert.match(text, /仅重试失败集群/);
+    assert.match(text, /清除升级记录/);
+    assert.doesNotMatch(text, /启动验证失败|自动轮询|重连核实|没有升好|看门狗|清除这次记录/);
+    assert.doesNotMatch(text, /回退至原版本/);
+  }
+});
+
+test('a denied rollback policy takes precedence over locally saved image references', () => {
+  const { page } = pageFixture();
+  const rollout = { ...legacyRecord(), phase: 'failed', recoveryPolicy: {
+    image_only_rollback_safe: false, requires_operator_db_check: false, reason: 'obsolete status'
+  } };
+  rollout.regions[0].previous_targets = targets;
+  rollout.regions[0].success = false;
+  page.setState({ rollout, loading: false, showRolloutDetails: true });
+  const text = collectText(page.render()).join('\n');
+  assert.match(text, /onlineUpgrade.rollbackUnavailable/);
+  assert.doesNotMatch(text, /onlineUpgrade.safeRollback|obsolete status/);
 });
 
 test('cluster A Completed and cluster B ImagePullBackOff shows 4-part guidance, exposes retry B without restarting A, and supports safe rollback', async () => {
