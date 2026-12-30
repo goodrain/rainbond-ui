@@ -150,10 +150,8 @@ class Index extends React.Component {
     }
     this.startSilenceTimer();
     if (buildContext.initialDetail) {
-      const initState = buildContext.initialDetail.state;
       this.setState({
-        buildDetail: buildContext.initialDetail,
-        logsCollapsed: initState === 'succeeded' && !buildContext.initialDetail.upgrade_dispatch_failed
+        buildDetail: buildContext.initialDetail
       });
     }
     this.loadBuildDetail(false);
@@ -193,17 +191,12 @@ class Index extends React.Component {
           }
           return;
         }
-        const shouldAutoCollapse =
-          !this.state.userToggledLogs &&
-          bean.state === 'succeeded' &&
-          !bean.upgrade_dispatch_failed;
         this.setState(
-          prev => ({
+          {
             buildDetail: bean,
             diagnoseLoading: false,
-            diagnoseUnavailable: false,
-            logsCollapsed: shouldAutoCollapse ? true : prev.logsCollapsed
-          }),
+            diagnoseUnavailable: false
+          },
           () => {
             if (buildContext.onBuildStatusUpdate) {
               buildContext.onBuildStatusUpdate(bean);
@@ -604,6 +597,16 @@ class Index extends React.Component {
       });
     }
     const isDownloadb = bodyText.length >= 1024 * 1024 && !dynamic;
+    const totalLogCount = Array.isArray(logs) ? logs.length : 0;
+    const matchedErrorCount =
+      showBuildPanel && onlyErrorLogs
+        ? (logs || []).filter(log => isErrorOrWarnLine(log && log.message)).length
+        : totalLogCount;
+    const buildLogSummaryLabel = logsCollapsed
+      ? `构建日志（已收起，共 ${totalLogCount} 行）`
+      : onlyErrorLogs
+      ? `构建日志（已筛选报错与警告 ${matchedErrorCount} / 共 ${totalLogCount} 行）`
+      : `构建日志${totalLogCount > 0 ? `（共 ${totalLogCount} 行）` : ''}`;
 
     const buildPanel = showBuildPanel ? (
       <BuildProcessPanel
@@ -644,19 +647,22 @@ class Index extends React.Component {
         )}
         {showBuildPanel && (
           <div className={styles.buildLogBar}>
-            <span>构建日志</span>
+            <span>{buildLogSummaryLabel}</span>
             <div className={styles.buildLogBarActions}>
-              <Button
-                size="small"
-                onClick={() =>
-                  this.setState(prev => ({
-                    onlyErrorLogs: !prev.onlyErrorLogs,
-                    logsCollapsed: false
-                  }))
-                }
-              >
-                {onlyErrorLogs ? '全部日志' : '只看报错与警告'}
-              </Button>
+              {!logsCollapsed && (
+                <Button
+                  size="small"
+                  type={onlyErrorLogs ? 'primary' : 'default'}
+                  onClick={() =>
+                    this.setState(prev => ({
+                      onlyErrorLogs: !prev.onlyErrorLogs,
+                      logsCollapsed: false
+                    }))
+                  }
+                >
+                  {onlyErrorLogs ? '显示全部日志' : '只看报错与警告'}
+                </Button>
+              )}
               <Button
                 size="small"
                 onClick={() =>
@@ -683,7 +689,13 @@ class Index extends React.Component {
         )}
         {(!showBuildPanel || !logsCollapsed) && (
           <div className={styles.logsss} ref="box">
-            {renderLogLines()}
+            {showBuildPanel && onlyErrorLogs && totalLogCount > 0 && matchedErrorCount === 0 ? (
+              <div style={{ padding: '12px 16px', color: '#bfbfbf' }}>
+                当前日志中未匹配到报错或警告行，可点击「显示全部日志」查看完整输出。
+              </div>
+            ) : (
+              renderLogLines()
+            )}
           </div>
         )}
         {!showBuildPanel && status && <div style={{ textAlign: 'center' }}>{status}</div>}

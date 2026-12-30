@@ -81,7 +81,7 @@ test('resolveBuildWindowPresentation enforces exact Batch 1 wording across all s
     isHistorical: false
   });
   assert.equal(noAutoUpgrade.title, '已生成版本，本次未自动部署');
-  assert.equal(noAutoUpgrade.shouldDefaultCollapseLogs, true);
+  assert.equal(noAutoUpgrade.shouldDefaultCollapseLogs, false);
   assert.equal(noAutoUpgrade.actions[0].key, 'versions');
 
   const autoUpgradeSet = resolveBuildWindowPresentation({

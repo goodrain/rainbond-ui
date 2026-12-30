@@ -523,7 +523,7 @@ function resolveBuildWindowPresentation({
     diagnosis,
     actions,
     upgradeDispatchFailed,
-    shouldDefaultCollapseLogs: state === 'succeeded' && !upgradeDispatchFailed
+    shouldDefaultCollapseLogs: false
   };
 }
 
