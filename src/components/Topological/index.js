@@ -20,8 +20,14 @@ import { formatMessage } from '@/utils/intl';
 import apiconfig from '../../../config/api.config';
 import ConfirmModal from '../ConfirmModal'
 import DependencyConfigModal from './DependencyConfigModal';
+import LogShow from '../../pages/Component/component/LogShow';
+import {
+  isEligibleManualBuildService,
+  parseDeploySubmissionResult
+} from '../../pages/Component/component/LogShow/buildFeedbackHelpers';
 import globalUtil from '../../utils/global';
 import roleUtil from '../../utils/role';
+import newRoleUtil from '../../utils/newRole';
 import dateUtil from '../../utils/date-util';
 import regionUtil from '../../utils/region';
 import teamUtil from '../../utils/team';
@@ -74,6 +80,7 @@ const escapeRegExp = (value = '') => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'
     groups: global.groups,
     build_upgrade: appControl.build_upgrade,
     currentTeam: teamControl.currentTeam,
+    currentTeamPermissionsInfo: teamControl.currentTeamPermissionsInfo,
     currentRegionName: teamControl.currentRegionName,
     currentEnterprise: enterprise.currentEnterprise,
     deleteAppLoading: loading.effects['appControl/deleteApp'],
@@ -105,6 +112,9 @@ class Index extends React.Component {
     teamName: '',
     regionName: '',
     build: false,
+    buildTargetCname: '',
+    buildTargetService: null,
+    topoBuildModal: null,
     ...getDefaultDependencyConfigState()
   }
 
@@ -123,7 +133,7 @@ class Index extends React.Component {
       this.installFrameCallbacks();
       this.bindTopologyRefresh();
       // A different application owns a different graph store and transport lifecycle.
-      this.setState(({ keyes }) => ({ keyes: !keyes }));
+      this.setState(({ keyes }) => ({ keyes: !keyes, topoBuildModal: null }));
     }
   }
 
@@ -265,6 +275,8 @@ class Index extends React.Component {
             updated: false,
             build: true,
             appAlias: detailes.service_alias,
+            buildTargetCname: detailes.service_cname || detailes.service_alias || '',
+            buildTargetService: detailes || null,
             promptModal: 'build'
           })
         }
@@ -967,14 +979,25 @@ class Index extends React.Component {
 
   //构建
   handleDeploy = () => {
-    const { actionIng, appAlias } = this.state;
+    const { actionIng, appAlias, buildTargetCname, buildTargetService } = this.state;
     const teamName = globalUtil.getCurrTeamName();
     const regionName = globalUtil.getCurrRegionName();
-    const { build_upgrade, dispatch } = this.props;
+    const appID = globalUtil.getAppID();
+    const timestamp = Date.now();
+    const { dispatch } = this.props;
     if (actionIng) {
       notification.warning({ message: formatMessage({ id: 'notification.warn.executing' }) });
       return;
     }
+    const targetInfo =
+      buildTargetService ||
+      (Array.isArray(this.props.apps)
+        ? this.props.apps.find(item => item && item.service_alias === appAlias)
+        : null);
+    const hasServiceTypeInfo = Boolean(
+      targetInfo && (targetInfo.service_source || targetInfo.extend_method)
+    );
+    const isEligible = !hasServiceTypeInfo || isEligibleManualBuildService(targetInfo);
 
     dispatch({
       type: 'appControl/putDeploy',
@@ -986,7 +1009,29 @@ class Index extends React.Component {
       },
       callback: res => {
         if (res) {
-          notification.success({ message: formatMessage({ id: 'notification.success.deployment' }) });
+          if (isEligible) {
+            const submission = parseDeploySubmissionResult(res);
+            if (submission.status === 'accepted') {
+              notification.success({ message: formatMessage({ id: 'notification.success.deployment' }) });
+              this.setState({
+                topoBuildModal: {
+                  eventId: submission.eventId,
+                  upgradeRequested: submission.upgradeRequested,
+                  serviceAlias: appAlias,
+                  componentName: buildTargetCname || (targetInfo && targetInfo.service_cname) || appAlias,
+                  serviceSource: targetInfo && targetInfo.service_source,
+                  teamName
+                }
+              });
+            } else {
+              notification.warning({
+                message: '提交结果待核对',
+                description: '未收到本次构建事件编号，系统未自动重发，请打开组件操作记录核实。'
+              });
+            }
+          } else {
+            notification.success({ message: formatMessage({ id: 'notification.success.deployment' }) });
+          }
         }
         this.handleOffHelpfulHints();
         dispatch(
@@ -1099,6 +1144,82 @@ class Index extends React.Component {
             onSubmit={this.handleDependencyConfigSubmit}
           />
         )}
+        {this.state.topoBuildModal && (() => {
+          const { currentTeamPermissionsInfo, group_id: groupId, currUser } = this.props;
+          const compPerms =
+            currentTeamPermissionsInfo && currentTeamPermissionsInfo.team && groupId
+              ? newRoleUtil.queryPermissionsInfo(
+                  currentTeamPermissionsInfo.team,
+                  'app_overview',
+                  `app_${groupId}`
+                )
+              : null;
+          return (
+            <LogShow
+              title="构建过程"
+              width="90%"
+              EventID={this.state.topoBuildModal.eventId}
+              showEventStream
+              isBuildEvent
+              buildContext={{
+                teamName: this.state.topoBuildModal.teamName,
+                serviceAlias: this.state.topoBuildModal.serviceAlias,
+                componentName:
+                  this.state.topoBuildModal.componentName ||
+                  this.state.topoBuildModal.serviceAlias,
+                serviceSource: this.state.topoBuildModal.serviceSource,
+                isSlidePanel: true,
+                upgradeRequested: this.state.topoBuildModal.upgradeRequested,
+                isHistorical: false,
+                permissions: {
+                  isSource: compPerms ? Boolean(compPerms.isSource) : false,
+                  isEnterpriseAdmin: Boolean(currUser && currUser.is_enterprise_admin)
+                },
+              onNavigateConfig: actionKey => {
+                const { dispatch, currentEnterprise, currUser } = this.props;
+                const { serviceAlias } = this.state.topoBuildModal;
+                this.setState({ topoBuildModal: null });
+                if (actionKey === 'check_registry') {
+                  const eid =
+                    (currentEnterprise && currentEnterprise.enterprise_id) ||
+                    (currUser && currUser.enterprise_id);
+                  if (eid && dispatch) {
+                    dispatch(routerRedux.push(`/enterprise/${eid}/setting`));
+                  }
+                  return;
+                }
+                const currTeam = globalUtil.getCurrTeamName();
+                const currRegion = globalUtil.getCurrRegionName();
+                const currApp = globalUtil.getAppID();
+                if (dispatch && currTeam && currRegion && currApp && serviceAlias) {
+                  dispatch(
+                    routerRedux.push(
+                      `/team/${currTeam}/region/${currRegion}/apps/${currApp}/overview?type=components&componentID=${encodeURIComponent(serviceAlias)}&tab=advancedSettings&subTab=resource`
+                    )
+                  );
+                }
+              },
+              onNavigateVersions: () => {
+                const { dispatch } = this.props;
+                const { serviceAlias } = this.state.topoBuildModal;
+                this.setState({ topoBuildModal: null });
+                const currTeam = globalUtil.getCurrTeamName();
+                const currRegion = globalUtil.getCurrRegionName();
+                const currApp = globalUtil.getAppID();
+                if (dispatch && currTeam && currRegion && currApp && serviceAlias) {
+                  dispatch(
+                    routerRedux.push(
+                      `/team/${currTeam}/region/${currRegion}/apps/${currApp}/overview?type=components&componentID=${encodeURIComponent(serviceAlias)}&tab=overview`
+                    )
+                  );
+                }
+              }
+            }}
+              onOk={() => this.setState({ topoBuildModal: null })}
+              onCancel={() => this.setState({ topoBuildModal: null })}
+            />
+          );
+        })()}
         {terminalPath && (
           <Link id="links" to={terminalPath} target="_blank" />
         )}

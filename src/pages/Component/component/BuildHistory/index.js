@@ -42,6 +42,7 @@ class Index extends PureComponent {
     this.state = {
       logVisible: false,
       EventID: '',
+      selectedStatus: '',
       language: cookie.get('language') === 'zh-CN',
       appUpgradePermission: this.handlePermissions()
     };
@@ -57,9 +58,10 @@ class Index extends PureComponent {
     }
   };
 
-  showModal = EventID => {
+  showModal = (EventID, status = '') => {
     this.setState({
       EventID,
+      selectedStatus: status,
       logVisible: true,
     });
   };
@@ -184,7 +186,7 @@ class Index extends PureComponent {
 
     return (
       <div className={styles.historyActions}>
-        <a onClick={() => this.showModal(event_id)}>
+        <a onClick={() => this.showModal(event_id, status)}>
           <FormattedMessage id="componentOverview.body.tab.overview.buildHistory.log" />
         </a>
         {upgrade_or_rollback == 1 && isUpgrade && (
@@ -234,8 +236,9 @@ class Index extends PureComponent {
       total,
       onPageChange,
       onShowSizeChange,
+      buildModalContext
     } = this.props;
-    const { EventID, logVisible, appUpgradePermission: { isUpgrade, isRollback } } = this.state;
+    const { EventID, selectedStatus, logVisible, appUpgradePermission: { isUpgrade, isRollback } } = this.state;
 
     return (
       <Row gutter={24}>
@@ -243,6 +246,16 @@ class Index extends PureComponent {
           <LogShow
             title={<FormattedMessage id="componentOverview.body.tab.overview.buildHistory.buildLog" />}
             EventID={EventID}
+            showEventStream={selectedStatus === ''}
+            isBuildEvent={Boolean(buildModalContext)}
+            buildContext={
+              buildModalContext
+                ? {
+                    ...buildModalContext,
+                    isHistorical: selectedStatus !== ''
+                  }
+                : null
+            }
             onOk={this.handleOk}
             onCancel={this.handleCancel}
             width="1200px"

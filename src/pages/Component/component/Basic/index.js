@@ -131,7 +131,10 @@ class Index extends PureComponent {
       vmProfile,
       vmDiskAllocation,
       showStorageUsed,
-      storageUsed
+      storageUsed,
+      latestBuildSummary,
+      onOpenLatestBuild,
+      onDismissLatestBuild
     } = this.props;
 
     // 第三方组件不渲染
@@ -291,6 +294,65 @@ class Index extends PureComponent {
                 </div>
               )}
             </div>
+
+            {method !== 'vm' && latestBuildSummary && (
+              <div
+                className={`${styles.basicBuildRow} ${
+                  latestBuildSummary.tone === 'error'
+                    ? styles.basicBuildError
+                    : latestBuildSummary.tone === 'warning'
+                    ? styles.basicBuildWarning
+                    : latestBuildSummary.tone === 'success'
+                    ? styles.basicBuildSuccess
+                    : styles.basicBuildInfo
+                }`}
+              >
+                <div className={styles.basicBuildMain}>
+                  <span
+                    className={styles.basicBuildBadge}
+                    style={{
+                      color:
+                        latestBuildSummary.tone === 'error'
+                          ? globalUtil.getPublicColor('rbd-error-status')
+                          : latestBuildSummary.tone === 'success'
+                          ? globalUtil.getPublicColor('rbd-success-status')
+                          : latestBuildSummary.tone === 'warning'
+                          ? '#d48806'
+                          : '#155aef'
+                    }}
+                  >
+                    {latestBuildSummary.badge}
+                  </span>
+                  {(latestBuildSummary.createdAt || latestBuildSummary.operator) && (
+                    <span className={styles.basicBuildMeta}>
+                      {latestBuildSummary.createdAt
+                        ? moment(latestBuildSummary.createdAt).format('MM-DD HH:mm')
+                        : ''}
+                      {latestBuildSummary.operator ? ` · @${latestBuildSummary.operator}` : ''}
+                    </span>
+                  )}
+                  <span className={styles.basicBuildSummary}>
+                    {latestBuildSummary.summary}
+                  </span>
+                </div>
+                <div className={styles.basicBuildActions}>
+                  {latestBuildSummary.ctaLabel && latestBuildSummary.eventId && onOpenLatestBuild && (
+                    <a onClick={() => onOpenLatestBuild(latestBuildSummary)}>
+                      {latestBuildSummary.ctaLabel}
+                    </a>
+                  )}
+                  {latestBuildSummary.dismissible && onDismissLatestBuild && (
+                    <a
+                      onClick={() => onDismissLatestBuild(latestBuildSummary.key)}
+                      style={{ color: '#8c8c8c' }}
+                      title="收起本次提示（不影响历史记录）"
+                    >
+                      ×
+                    </a>
+                  )}
+                </div>
+              </div>
+            )}
           </div>
         </Col>
       </Row>

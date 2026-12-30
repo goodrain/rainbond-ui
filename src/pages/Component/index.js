@@ -56,6 +56,11 @@ import Members from './members';
 import Mnt from './mnt';
 import Monitor from './monitor';
 import Overview from './overview';
+import LogShow from './component/LogShow';
+import {
+  isEligibleManualBuildService,
+  parseDeploySubmissionResult
+} from './component/LogShow/buildFeedbackHelpers';
 import Plugin from './plugin';
 import Port from './port';
 import Relation from './relation';
@@ -317,6 +322,9 @@ class Main extends PureComponent {
       deploySubmitting: false,
       componentPermissions: this.props?.componentPermissions || {},
       abnormalGuideDismissed: false,
+      submittedBuildTask: null,
+      manualBuildModal: null,
+      showVersionsSignal: 0
     };
     this.deployRequestPending = false;
     this.destroy = false;
@@ -354,6 +362,11 @@ class Main extends PureComponent {
       this.pollingGuard.invalidate();
       this.closeTimer();
       this.statusPollFailures = 0;
+      this.setState({
+        submittedBuildTask: null,
+        manualBuildModal: null,
+        showVersionsSignal: 0
+      });
       this.loadDetail();
     }
   }
@@ -777,6 +790,29 @@ class Main extends PureComponent {
       this.setState({ deploySubmitting: false });
     }
   };
+  handleNavigateBuildConfig = actionKey => {
+    const { dispatch, currentEnterprise, currUser } = this.props;
+    this.setState({ manualBuildModal: null });
+    if (actionKey === 'check_registry') {
+      const eid =
+        (currentEnterprise && currentEnterprise.enterprise_id) ||
+        (currUser && currUser.enterprise_id);
+      if (eid && dispatch) {
+        dispatch(routerRedux.push(`/enterprise/${eid}/setting`));
+      }
+      return;
+    }
+    this.handleTabChange('resource');
+  };
+
+  handleNavigateVersions = () => {
+    this.setState(prev => ({
+      manualBuildModal: null,
+      showVersionsSignal: prev.showVersionsSignal + 1
+    }));
+    this.handleTabChange('overview');
+  };
+
   handleDeploy = groupVersion => {
     const { build_upgrade, dispatch, appDetail } = this.props;
     if (this.deployRequestPending || this.state.actionIng) {
@@ -790,6 +826,8 @@ class Main extends PureComponent {
       deploySubmitting: true
     });
     const { team_name, app_alias } = this.fetchParameter();
+    const isEligibleManual =
+      !groupVersion && isEligibleManualBuildService(appDetail && appDetail.service);
 
     dispatch({
       type: groupVersion ? 'appControl/putUpgrade' : 'appControl/putDeploy',
@@ -802,19 +840,44 @@ class Main extends PureComponent {
       },
       callback: res => {
         if (res) {
-          this.setState(({ status }) => ({
-            status: { ...status, status: 'building' }
-          }));
           this.handleCancelBuild();
           this.loadBuildState(appDetail);
-          notification.success({ message: formatMessage({ id: 'notification.success.deployment' }) });
           const child = this.getChildCom();
-
-          if (child && child.onLogPush) {
-            child.onLogPush(true);
-          }
-          if (child && child.onAction) {
-            child.onAction(res.bean);
+          if (isEligibleManual) {
+            const submission = parseDeploySubmissionResult(res);
+            if (submission.status === 'accepted') {
+              this.setState({
+                submittedBuildTask: submission,
+                manualBuildModal: {
+                  eventId: submission.eventId,
+                  upgradeRequested: submission.upgradeRequested
+                }
+              });
+              notification.success({ message: formatMessage({ id: 'notification.success.deployment' }) });
+            } else {
+              this.setState({
+                submittedBuildTask: submission,
+                manualBuildModal: null
+              });
+              notification.warning({
+                message: '提交结果待核对',
+                description: '未收到本次构建事件编号，系统未自动重发，请先在操作记录中核实。'
+              });
+            }
+            if (child && child.onAction) {
+              child.onAction(res.bean);
+            }
+          } else {
+            this.setState(({ status }) => ({
+              status: { ...status, status: 'building' }
+            }));
+            notification.success({ message: formatMessage({ id: 'notification.success.deployment' }) });
+            if (child && child.onLogPush) {
+              child.onLogPush(true);
+            }
+            if (child && child.onAction) {
+              child.onAction(res.bean);
+            }
           }
         }
         this.handleOffHelpfulHints();
@@ -1921,6 +1984,13 @@ class Main extends PureComponent {
               {...this.props}
               pollingEnabled={pollingEnabled}
               timers={pollingEnabled}
+              isSlidePanel={false}
+              submittedBuildTask={this.state.submittedBuildTask}
+              suppressAutoOpenLog={Boolean(this.state.manualBuildModal)}
+              showVersionsSignal={this.state.showVersionsSignal}
+              onConsumeShowVersions={() => this.setState({ showVersionsSignal: 0 })}
+              onNavigateBuildSource={this.handleNavigateBuildConfig}
+              onTriggerManualBuild={() => this.handleDeploy()}
               onshowDeployTips={msg => {
                 this.handleshowDeployTips(msg);
               }}
@@ -1931,6 +2001,60 @@ class Main extends PureComponent {
             />
           ) : (
             <FormattedMessage id="componentOverview.promptModal.error" />
+          )}
+
+          {this.state.manualBuildModal && (
+            <LogShow
+              title="构建过程"
+              width="90%"
+              EventID={this.state.manualBuildModal.eventId}
+              showEventStream
+              isBuildEvent
+              buildContext={{
+                teamName: globalUtil.getCurrTeamName(),
+                serviceAlias: this.fetchParameter().app_alias,
+                componentName:
+                  (appDetail && appDetail.service && appDetail.service.service_cname) ||
+                  this.fetchParameter().app_alias,
+                serviceSource:
+                  appDetail && appDetail.service && appDetail.service.service_source,
+                isSlidePanel: false,
+                upgradeRequested: this.state.manualBuildModal.upgradeRequested,
+                isHistorical: false,
+                permissions: {
+                  isSource: componentPermissions ? componentPermissions.isSource !== false : true,
+                  isEnterpriseAdmin: Boolean(
+                    this.props.currUser && this.props.currUser.is_enterprise_admin
+                  )
+                },
+                onNavigateConfig: this.handleNavigateBuildConfig,
+                onNavigateVersions: this.handleNavigateVersions,
+                onBuildStatusUpdate: bean => {
+                  if (
+                    bean &&
+                    this.state.submittedBuildTask &&
+                    this.state.submittedBuildTask.eventId === bean.event_id
+                  ) {
+                    this.setState(prev => ({
+                      submittedBuildTask: {
+                        ...prev.submittedBuildTask,
+                        state: bean.state,
+                        buildVersion: bean.build_version || prev.submittedBuildTask.buildVersion,
+                        upgradeDispatchFailed: Boolean(bean.upgrade_dispatch_failed)
+                      }
+                    }));
+                  }
+                  if (bean && (bean.state === 'succeeded' || bean.state === 'failed')) {
+                    const child = this.getChildCom();
+                    if (child && child.onAction) {
+                      child.onAction(bean);
+                    }
+                  }
+                }
+              }}
+              onOk={() => this.setState({ manualBuildModal: null })}
+              onCancel={() => this.setState({ manualBuildModal: null })}
+            />
           )}
 
           {showDeleteApp && (
