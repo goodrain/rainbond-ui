@@ -48,6 +48,14 @@ const hasSavedProof = candidate => Boolean(
   )
 );
 const isEmptyObject = value => Boolean(value && typeof value === 'object' && !Array.isArray(value) && Object.keys(value).length === 0);
+const extractSubmissionBatchId = record => {
+  if (!record || typeof record !== 'object' || Array.isArray(record)) return '';
+  const sub = record.submission;
+  if (!sub || typeof sub !== 'object' || Array.isArray(sub)) return '';
+  if (typeof sub.batch_id === 'string' && sub.batch_id.trim()) return sub.batch_id.trim();
+  if (typeof sub.submitted_at === 'string' && sub.submitted_at.trim()) return sub.submitted_at.trim();
+  return '';
+};
 const serverRecordToCandidate = record => {
   if (!record || typeof record !== 'object' || Array.isArray(record)) return null;
   if (!['submitting', 'upgrading', 'partial_failed', 'unconfirmed', 'rolling_back', 'rolled_back'].includes(record.status)) return null;
@@ -57,6 +65,7 @@ const serverRecordToCandidate = record => {
   const version = typeof record.version === 'string' && record.version ? record.version : 'platform-upgrade';
   return {
     recordId: typeof record.record_id === 'string' ? record.record_id : '',
+    submissionBatchId: extractSubmissionBatchId(record),
     version,
     targets,
     expectedRegionNames,
@@ -564,12 +573,13 @@ export default class OnlineUpgrade extends PureComponent {
   persist = rollout => {
     if (rollout.legacy) return;
     const {
-      recordId, version, targets, expectedRegionNames, plan, submissionReceipt,
+      recordId, submissionBatchId, version, targets, expectedRegionNames, plan, submissionReceipt,
       hadSubmissionError, submissionError, recoveryPolicy, rollbackHistory, startedAt, mode
     } = rollout;
     try {
       window.localStorage.setItem(this.storageKey(), JSON.stringify({
         ...(recordId ? { recordId } : {}),
+        ...(submissionBatchId ? { submissionBatchId } : {}),
         version, targets, expectedRegionNames,
         plan: plan || null, submissionReceipt: submissionReceipt || null,
         ...(startedAt ? { startedAt } : {}),
@@ -713,6 +723,7 @@ export default class OnlineUpgrade extends PureComponent {
       ? candidate.expectedRegionNames.map(region_name => ({ region_name })) : []);
     const unconfirmed = {
       recordId: candidate.recordId || '',
+      submissionBatchId: candidate.submissionBatchId || '',
       version: candidate.version, targets: candidate.targets, expectedRegionNames: names,
       regions: names.map(region_name => ({ region_name, components: [] })),
       phase: 'unconfirmed', unverified: true, fromRestore: true
@@ -767,6 +778,21 @@ export default class OnlineUpgrade extends PureComponent {
           return;
         }
       }
+      // When the server holds a fresher batch or mode for the same recordId (e.g., another admin
+      // retried failed clusters or initiated rollback), adopt the server snapshot on refresh so
+      // localStorage never stays stuck on an obsolete submission batch.
+      const serverActive = server?.record;
+      if (serverActive && candidate.recordId && serverActive.recordId === candidate.recordId
+          && hasSavedProof(serverActive)
+          && matchesExpectedUpgradeRegions(names, (serverActive.expectedRegionNames || []).map(region_name => ({ region_name })))) {
+        const batchChanged = Boolean(
+          serverActive.submissionBatchId && serverActive.submissionBatchId !== candidate.submissionBatchId
+        );
+        const serverModeChanged = serverActive.serverStatus === 'rolling_back' && candidate.mode !== 'rollback';
+        if (batchChanged || serverModeChanged) {
+          candidate = serverActive;
+        }
+      }
       const feedImages = images && images.response_data;
       const feedUnavailable = isEmptyObject(feedImages);
       // When the external version feed is temporarily offline/empty, rely on the
@@ -790,6 +816,7 @@ export default class OnlineUpgrade extends PureComponent {
         plan = validated.plan;
       }
       const isServerRollback = candidate.serverStatus === 'rolling_back' || candidate.mode === 'rollback';
+      const failed = !legacy && !isServerRollback && !submission.success;
       const rbTargetsMap = candidate.rollbackState?.targets_by_region || null;
       const receiptRegions = Array.isArray(candidate.submissionReceipt?.response_data?.data?.regions)
         ? candidate.submissionReceipt.response_data.data.regions
@@ -802,16 +829,21 @@ export default class OnlineUpgrade extends PureComponent {
           ...(recReg.upgrade_id ? { upgrade_id: recReg.upgrade_id } : {}),
           ...(recReg.watchdog_status ? { watchdog_status: recReg.watchdog_status } : {}),
           ...(recReg.watchdog_job ? { watchdog_job: recReg.watchdog_job } : {}),
+          ...(failed && recReg.success === false ? { success: false } : {}),
+          ...(failed && recReg.previous_targets ? { previous_targets: recReg.previous_targets } : {}),
           targets: isServerRollback && rbTargetsMap && rbTargetsMap[region.region_name]
             ? { ...rbTargetsMap[region.region_name] }
             : region.targets,
           components: [],
-          error: ''
+          error: failed && typeof recReg.error === 'string' ? recReg.error : ''
         };
       });
-      const failed = !legacy && !isServerRollback && !submission.success;
+      const serverMatchedBatchId = server?.record && server.record.recordId === candidate.recordId
+        ? (server.record.submissionBatchId || '')
+        : '';
       const rollout = {
         recordId: candidate.recordId || '',
+        submissionBatchId: serverMatchedBatchId || candidate.submissionBatchId || '',
         version: candidate.version, targets: { ...candidate.targets }, expectedRegionNames: [...names],
         plan: isServerRollback && plan && rbTargetsMap ? {
           ...plan,
@@ -1261,10 +1293,11 @@ export default class OnlineUpgrade extends PureComponent {
       const accepted = result.success && completeRegionSet && !!plan;
       const submissionReceipt = projectUpgradeReceipt(response);
       const recordId = responseData?.upgrade_record?.record_id || '';
+      const submissionBatchId = extractSubmissionBatchId(responseData?.upgrade_record);
       const recoveryPolicy = responseData?.upgrade_record?.recovery_policy || null;
       const rollbackHistory = Array.isArray(responseData?.upgrade_record?.rollback_history) ? responseData.upgrade_record.rollback_history : [];
       rollout = {
-        ...rollout, recordId, plan, submissionReceipt, regions,
+        ...rollout, recordId, submissionBatchId, plan, submissionReceipt, regions,
         recoveryPolicy, rollbackHistory,
         startedAt: rollout.startedAt || Date.now(),
         mode: 'upgrade',
@@ -1301,18 +1334,32 @@ export default class OnlineUpgrade extends PureComponent {
     if (!rollout) return;
     const guidance = buildFailureGuidance(rollout);
     if (!guidance.canRetryFailed) return;
+    const confirmedRegions = [...guidance.failedRegions];
+    const confirmedRecordId = rollout.recordId || '';
+    const confirmedBatchId = rollout.submissionBatchId || '';
     Modal.confirm({
       title: t('retryFailedConfirmTitle'),
-      content: t('retryFailedConfirmHint', { regions: guidance.failedRegions.join('、') }),
+      content: t('retryFailedConfirmHint', { regions: confirmedRegions.join('、') }),
       okText: t('retryFailedRegions'),
       cancelText: t('cancel'),
-      onOk: () => !this.disposed && rollout === this.state.rollout && !this.state.loading && this.retryFailed()
+      onOk: () => !this.disposed && rollout === this.state.rollout && !this.state.loading
+        && this.retryFailed(confirmedRegions, confirmedRecordId, confirmedBatchId)
     });
   };
 
-  retryFailed = async () => {
+  retryFailed = async (confirmedRegions = null, confirmedRecordId = '', confirmedBatchId = '') => {
     const { rollout } = this.state;
     if (this.disposed || !rollout || !validTargets(rollout.targets)) return;
+    const guidance = buildFailureGuidance(rollout);
+    const retryRegions = Array.isArray(confirmedRegions) && confirmedRegions.length
+      ? [...confirmedRegions]
+      : [...guidance.failedRegions];
+    const recordId = typeof confirmedRecordId === 'string' && confirmedRecordId
+      ? confirmedRecordId
+      : (rollout.recordId || '');
+    const batchId = typeof confirmedBatchId === 'string' && confirmedBatchId
+      ? confirmedBatchId
+      : (rollout.submissionBatchId || '');
     const generation = ++this.generation;
     clearTimeout(this.timer);
     this.setState({ loading: true, error: '', restoreError: '' });
@@ -1321,7 +1368,10 @@ export default class OnlineUpgrade extends PureComponent {
         operation: 'retryFailed',
         version: rollout.version,
         targets: rollout.targets,
-        expectedRegionNames: rollout.expectedRegionNames
+        expectedRegionNames: rollout.expectedRegionNames,
+        regions: retryRegions,
+        recordId,
+        batchId
       });
       if (response?.__onlineUpgradeRequestFailure && (response.status_code === 409 || response._code === 409)) {
         if (!this.current(generation)) return;
@@ -1344,9 +1394,14 @@ export default class OnlineUpgrade extends PureComponent {
       const responseData = response?.response_data?.data || response?.data || response || {};
       const next = {
         ...rollout,
+        recordId: responseData?.upgrade_record?.record_id || rollout.recordId || '',
+        submissionBatchId: extractSubmissionBatchId(responseData?.upgrade_record) || rollout.submissionBatchId || '',
         plan,
         submissionReceipt: projectUpgradeReceipt(response),
         recoveryPolicy: responseData?.upgrade_record?.recovery_policy || rollout.recoveryPolicy,
+        rollbackHistory: Array.isArray(responseData?.upgrade_record?.rollback_history)
+          ? responseData.upgrade_record.rollback_history
+          : (rollout.rollbackHistory || []),
         regions,
         phase: accepted ? 'pending' : 'failed',
         finishedAt: accepted ? undefined : Date.now(),
