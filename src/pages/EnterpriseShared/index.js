@@ -1101,8 +1101,7 @@ export default class EnterpriseShared extends PureComponent {
                   {versions && versions.length > 0 ? (
                     <p className={styles.dev_version}>
                       {isLocalsContent
-                        ? versions[isHelmContent ? 0 : versions.length - 1]
-                          .version
+                        ? versions[0].version
                         : versions[0].app_version}
                     </p>
                   ) : (

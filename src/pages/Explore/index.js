@@ -1039,7 +1039,7 @@ class Explore extends PureComponent {
                 {versions && versions.length > 0 ? (
                   <p className={styles.version}>
                     {isLocalsContent
-                      ? versions[versions.length - 1].version
+                      ? versions[0].version
                       : versions[0].app_version}
                   </p>
                 ) : (
