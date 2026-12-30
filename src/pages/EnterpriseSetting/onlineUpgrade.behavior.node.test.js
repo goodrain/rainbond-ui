@@ -658,6 +658,39 @@ test('an old check cannot enable an upgrade while the newly selected version is 
   assert.equal(page.state.preflightLoading, false);
 });
 
+test('only a verified matching completion retires a browser receipt after the feed changes', async () => {
+  const version = 'v6.13.0';
+  const submittedTask = await submitted({ reply: payload => payload.operation === 'start'
+    ? receipt(plan(), data => { data.upgrade_record = { record_id: 'finished' }; })
+    : status(payload.regionPlan, 'Upgrading') });
+  const completed = { record_id: 'finished', version, expected_regions: names };
+  const initial = new Map(submittedTask.values);
+  for (const [record, installed, active, matches] of [
+    [completed, version, null, true],
+    [null, version, null, false],
+    [{ ...completed, record_id: 'other' }, version, null, false],
+    [{ ...completed, expected_regions: ['one'] }, version, null, false],
+    [{ ...completed, version: 'v6.14.0' }, version, null, false],
+    [completed, 'v6.12.0', null, false],
+    [completed, version, { status: 'upgrading' }, false]
+  ]) {
+    const fixture = pageFixture({
+      values: new Map(initial), rainbondInfo: { version: { value: installed } },
+      images: { ...targets, 'rbd-app-ui': 'registry.invalid/republished:v6.13.0' },
+      versionsReply: () => ({ response_data: [installed] }),
+      reply: payload => payload.operation === 'record'
+        ? { response_data: { code: 200, data: { record: active, bean: active || {}, completed_record: record } } }
+        : {}
+    });
+    await fixture.page.restore();
+    await settle();
+    assert.equal(fixture.values.has(fixture.page.storageKey()), !matches);
+    assert.equal(fixture.page.state.rollout?.phase, matches ? undefined : 'unconfirmed');
+    assert.equal(fixture.page.state.completedBannerVersion, '');
+    assert.ok(!fixture.calls.some(c => ['start', 'recordUpdate', 'retryFailed', 'rollback'].includes(c.operation)));
+  }
+});
+
 test('partial failures show the same current cause in the summary and details after restoring a receipt', async () => {
   const locale = fs.readFileSync(path.join(__dirname, '../../locales/zh-CN/onlineUpgrade.js'), 'utf8');
   const labels = vm.runInNewContext(locale.replace('export default ', 'result = '), {});

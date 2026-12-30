@@ -609,7 +609,9 @@ export default class OnlineUpgrade extends PureComponent {
         return { ok: false, record: null };
       }
       const record = data.record || data.bean || null;
-      return { ok: true, record: serverRecordToCandidate(record) };
+      const completed = data.record === null && (!data.bean || isEmptyObject(data.bean))
+        ? data.completed_record : null;
+      return { ok: true, record: serverRecordToCandidate(record), completed };
     } catch (_) {
       return { ok: false, record: null };
     }
@@ -742,10 +744,29 @@ export default class OnlineUpgrade extends PureComponent {
       if (!retryable) {
         throw nonRetryableError(t('restoreInvalid'));
       }
-      const [images, clusters] = await Promise.all([
-        this.request({ operation: 'images', version: candidate.version }), this.fetchClusters()
+      const checkCompletion = !candidate.fromServerRecord && candidate.mode !== 'rollback' &&
+        typeof candidate.recordId === 'string' && candidate.recordId && hasSavedProof(candidate);
+      const [images, clusters, server] = await Promise.all([
+        this.request({ operation: 'images', version: candidate.version }), this.fetchClusters(),
+        checkCompletion ? this.fetchServerRecordState() : null
       ]);
       if (!this.current(generation) || sequence !== this.restoreSequence) return;
+
+      // A retry can finish in another browser. Do not compare an already finished
+      // task against a subsequently republished image list or claim a new success.
+      const completed = server?.completed;
+      if (completed && completed.record_id === candidate.recordId && completed.version === candidate.version &&
+          matchesExpectedUpgradeRegions(names, clusters) && matchesExpectedUpgradeRegions(completed.expected_regions, clusters)) {
+        const installed = await this.fetchFreshPlatformVersion();
+        if (!this.current(generation) || sequence !== this.restoreSequence) return;
+        if (installed === candidate.version && this.saved()?.recordId === candidate.recordId) {
+          this.clearSaved();
+          this.setState({ rollout: null, restoring: false, restoreError: '', error: '', reconnecting: false,
+            verifiedPlatformVersion: installed, completedBannerVersion: '' });
+          this.loadVersions(installed);
+          return;
+        }
+      }
       const feedImages = images && images.response_data;
       const feedUnavailable = isEmptyObject(feedImages);
       // When the external version feed is temporarily offline/empty, rely on the
