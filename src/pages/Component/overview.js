@@ -23,6 +23,12 @@ import VMProfilePanel from './component/Basic/VMProfilePanel';
 import OperationRecord from './component/Basic/operationRecord';
 import BuildHistory from './component/BuildHistory/index';
 import Instance from './component/Instance/index';
+import LogShow from './component/LogShow';
+import {
+  isBuildOptType,
+  isEligibleManualBuildService,
+  resolveOverviewBuildSummary
+} from './component/LogShow/buildFeedbackHelpers';
 import styles from './Index.less';
 import { shouldRefreshVMProfileForVNC } from './vmProfileRefreshHelpers';
 import { shouldLoadStorageUsage } from '../../components/SlidePanel/components/componentViewPerformance';
@@ -387,12 +393,18 @@ export default class Index extends PureComponent {
       status: '',
       isopenLog: false,
       buildSource: null,
+      latestBuild: null,
+      latestBuildDiagnosis: null,
+      dismissedBuildKey: null,
+      overviewBuildModal: null,
       componentTimers: this.props.timers,
       storageUsed: {
         value: 0,
         unit: 'MB'
       }
     };
+    this.latestDiagnosisRequestedIds = new Set();
+    this.lastObservedBuildSignature = '';
     this.storageUsageRequested = false;
     this.operationLogPollFailures = 0;
     this.podsPollFailures = 0;
@@ -418,6 +430,12 @@ export default class Index extends PureComponent {
       this.loadBuildSourceInfo();
       this.getVersionList();
     }
+    if (this.props.showVersionsSignal && this.handleMore) {
+      this.handleMore(true);
+      if (this.props.onConsumeShowVersions) {
+        this.props.onConsumeShowVersions();
+      }
+    }
     this.fetchAppDiskAndMemory();
     this.load();
     this.refreshVMProfileForVNC();
@@ -430,6 +448,16 @@ export default class Index extends PureComponent {
     }
     if (this.props.section !== 'operations' && prevProps.pluginsList !== this.props.pluginsList) {
       this.loadStorageUsageIfNeeded(this.props.pluginsList);
+    }
+    if (
+      this.props.section !== 'operations' &&
+      prevProps.showVersionsSignal !== this.props.showVersionsSignal &&
+      this.props.showVersionsSignal
+    ) {
+      this.handleMore(true);
+      if (this.props.onConsumeShowVersions) {
+        this.props.onConsumeShowVersions();
+      }
     }
   }
 
@@ -465,12 +493,27 @@ export default class Index extends PureComponent {
   syncPolling = () => {
     const identity = this.getPollingIdentity();
     const enabled = !!this.props.timers;
-    if (identity !== this.pollingIdentity || enabled !== this.pollingEnabled) {
+    const identityChanged = identity !== this.pollingIdentity;
+    if (identityChanged || enabled !== this.pollingEnabled) {
       this.resetPolling();
       this.pollingIdentity = identity;
       this.pollingEnabled = enabled;
       this.operationLogPollFailures = 0;
       this.podsPollFailures = 0;
+      if (identityChanged) {
+        this.latestDiagnosisRequestedIds.clear();
+        this.lastObservedBuildSignature = '';
+        this.setState({
+          latestBuild: null,
+          latestBuildDiagnosis: null,
+          dismissedBuildKey: null,
+          overviewBuildModal: null
+        });
+        if (this.props.section !== 'operations' && this.props.method !== 'vm') {
+          this.loadBuildSourceInfo();
+          this.getVersionList();
+        }
+      }
       if (enabled) this.load();
     }
   };
@@ -552,14 +595,33 @@ export default class Index extends PureComponent {
         if (!request.complete() || refreshPending()) return;
         if (res && res.status_code === 200) {
           this.operationLogPollFailures = 0;
+          const nextLogList = res.list || [];
+          const latestBuildOp = nextLogList.find(item => {
+            const opt = String((item && item.opt_type) || '').toLowerCase();
+            return opt === 'build-service' || opt.indexOf('build') > -1;
+          });
+          const nextBuildSig = latestBuildOp
+            ? `${latestBuildOp.event_id}:${latestBuildOp.final_status || ''}:${latestBuildOp.status || ''}`
+            : '';
+          const shouldRefreshVersions =
+            this.props.section !== 'operations' &&
+            this.props.method !== 'vm' &&
+            nextBuildSig &&
+            nextBuildSig !== this.lastObservedBuildSignature;
+          if (nextBuildSig) {
+            this.lastObservedBuildSignature = nextBuildSig;
+          }
           this.setState(
             {
               isopenLog,
               has_next: res.has_next || false,
-              logList: res.list || [],
+              logList: nextLogList,
               recordLoading: false
             },
             () => {
+              if (shouldRefreshVersions) {
+                this.getVersionList();
+              }
               if (shouldCycle && request.isCurrent()) {
                 this.handleTimers(
                   'fetchOperationLogTimer',
@@ -697,13 +759,21 @@ export default class Index extends PureComponent {
         if (data && data.bean && data.list) {
           const { bean, list, total = 0 } = data;
           const beanobj = list.find(item => item.build_version === bean.current_version) || null;
+          const hasLatestBuildField = Object.prototype.hasOwnProperty.call(bean, 'latest_build');
+          const nextLatestBuild = hasLatestBuildField ? bean.latest_build : null;
 
-          this.setState({
-            current_version: bean.current_version,
-            beanData: beanobj,
-            dataList: list,
-            total
-          });
+          this.setState(
+            {
+              current_version: bean.current_version,
+              beanData: beanobj,
+              dataList: list,
+              total,
+              latestBuild: nextLatestBuild
+            },
+            () => {
+              this.fetchLatestFailureDiagnosisIfNeeded(nextLatestBuild);
+            }
+          );
         }
       },
       handleError: err => {
@@ -871,9 +941,140 @@ export default class Index extends PureComponent {
       });
   };
 
+  fetchLatestFailureDiagnosisIfNeeded = latestBuild => {
+    const { appDetail, appAlias, dispatch } = this.props;
+    if (
+      !latestBuild ||
+      latestBuild.state !== 'failed' ||
+      !latestBuild.event_id ||
+      typeof isEligibleManualBuildService !== 'function' ||
+      !isEligibleManualBuildService(appDetail && appDetail.service)
+    ) {
+      return;
+    }
+    const eventId = latestBuild.event_id;
+    if (this.latestDiagnosisRequestedIds.has(eventId)) {
+      return;
+    }
+    this.latestDiagnosisRequestedIds.add(eventId);
+    const identity = this.getPollingIdentity();
+    dispatch({
+      type: 'appControl/fetchComponentBuildDetail',
+      shouldApply: () => this.mounted && identity === this.getPollingIdentity(),
+      payload: {
+        team_name: globalUtil.getCurrTeamName(),
+        service_alias: appAlias,
+        event_id: eventId,
+        diagnose: true
+      },
+      callback: res => {
+        if (!this.mounted || identity !== this.getPollingIdentity()) {
+          return;
+        }
+        const bean = res && res.bean ? res.bean : null;
+        if (bean && bean.event_id === eventId && bean.diagnosis) {
+          this.setState({
+            latestBuildDiagnosis: {
+              eventId,
+              detail: bean,
+              diagnosis: bean.diagnosis
+            }
+          });
+        }
+      },
+      handleError: () => {
+        // Allow retry on later explicit open or refresh; do not cache failure permanently.
+        this.latestDiagnosisRequestedIds.delete(eventId);
+      }
+    });
+  };
+
+  buildModalContextObject = () => {
+    const {
+      appDetail,
+      appAlias,
+      componentPermissions,
+      isSlidePanel,
+      onNavigateBuildSource,
+      currUser
+    } = this.props;
+    const service = appDetail && appDetail.service;
+    if (
+      typeof isEligibleManualBuildService !== 'function' ||
+      !isEligibleManualBuildService(service)
+    ) {
+      return null;
+    }
+    return {
+      teamName: globalUtil.getCurrTeamName(),
+      serviceAlias: appAlias,
+      componentName: (service && service.service_cname) || appAlias,
+      serviceSource: service && service.service_source,
+      isSlidePanel: Boolean(isSlidePanel),
+      permissions: {
+        isSource: componentPermissions ? componentPermissions.isSource !== false : true,
+        isEnterpriseAdmin: Boolean(currUser && currUser.is_enterprise_admin)
+      },
+      onNavigateConfig: actionKey => {
+        this.setState({ overviewBuildModal: null });
+        if (onNavigateBuildSource) {
+          onNavigateBuildSource(actionKey);
+        }
+      },
+      onNavigateVersions: () => {
+        this.setState({ overviewBuildModal: null });
+        this.handleMore(true);
+      },
+      onBuildStatusUpdate: bean => {
+        if (bean && bean.event_id && bean.diagnosis) {
+          this.setState({
+            latestBuildDiagnosis: {
+              eventId: bean.event_id,
+              detail: bean,
+              diagnosis: bean.diagnosis
+            }
+          });
+        }
+        if (bean && (bean.state === 'succeeded' || bean.state === 'failed')) {
+          this.getVersionList();
+        }
+      }
+    };
+  };
+
+  handleOpenLatestBuild = summary => {
+    if (!summary || !summary.eventId) {
+      return;
+    }
+    const { submittedBuildTask } = this.props;
+    const { latestBuildDiagnosis } = this.state;
+    const isSubmittedMatch =
+      submittedBuildTask &&
+      submittedBuildTask.status === 'accepted' &&
+      submittedBuildTask.eventId === summary.eventId;
+    this.setState({
+      overviewBuildModal: {
+        eventId: summary.eventId,
+        showEventStream: summary.state === 'submitted' || summary.state === 'running',
+        upgradeRequested: isSubmittedMatch ? submittedBuildTask.upgradeRequested : undefined,
+        isHistorical: Boolean(summary.isHistorical),
+        initialDetail:
+          latestBuildDiagnosis && latestBuildDiagnosis.eventId === summary.eventId
+            ? latestBuildDiagnosis.detail
+            : null
+      }
+    });
+  };
+
+  handleDismissLatestBuild = key => {
+    this.setState({ dismissedBuildKey: key });
+  };
+
   renderOperationRecord = () => (
     <OperationRecord
       isopenLog={this.state.isopenLog}
+      suppressAutoOpenLog={Boolean(this.props.suppressAutoOpenLog)}
+      buildModalContext={this.buildModalContextObject()}
       onLogPush={this.onLogPush}
       has_next={this.state.has_next}
       logList={this.state.logList}
@@ -884,7 +1085,7 @@ export default class Index extends PureComponent {
 
   render() {
     if (this.props.section === 'operations') return this.renderOperationRecord();
-    const { status, componentPermissions, appDetail, method, pluginsList } = this.props;
+    const { status, componentPermissions, appDetail, method, pluginsList, submittedBuildTask } = this.props;
     const {
       resourcesLoading,
       memory,
@@ -900,11 +1101,57 @@ export default class Index extends PureComponent {
       pages,
       pageSize,
       total,
-      storageUsed
+      storageUsed,
+      latestBuild,
+      latestBuildDiagnosis,
+      dismissedBuildKey,
+      overviewBuildModal,
+      logList
     } = this.state;
     const showStorageUsed = shouldLoadStorageUsage(pluginsList);
+    const buildModalContext = this.buildModalContextObject();
+    const latestBuildEvent =
+      (logList || []).find(
+        item =>
+          item &&
+          typeof isBuildOptType === 'function' &&
+          isBuildOptType(item.opt_type)
+      ) || null;
+    const rawLatestBuildSummary =
+      typeof resolveOverviewBuildSummary === 'function'
+        ? resolveOverviewBuildSummary({
+            submittedTask: submittedBuildTask,
+            latestBuild,
+            latestBuildEvent,
+            latestDiagnosis: latestBuildDiagnosis,
+            isSupportedComponent:
+              typeof isEligibleManualBuildService === 'function' &&
+              isEligibleManualBuildService(appDetail && appDetail.service)
+          })
+        : null;
+    const latestBuildSummary =
+      rawLatestBuildSummary && rawLatestBuildSummary.key !== dismissedBuildKey
+        ? rawLatestBuildSummary
+        : null;
     return (
       <Fragment>
+        {overviewBuildModal && buildModalContext && (
+          <LogShow
+            title="构建过程"
+            width="90%"
+            EventID={overviewBuildModal.eventId}
+            showEventStream={overviewBuildModal.showEventStream}
+            isBuildEvent
+            buildContext={{
+              ...buildModalContext,
+              upgradeRequested: overviewBuildModal.upgradeRequested,
+              isHistorical: overviewBuildModal.isHistorical,
+              initialDetail: overviewBuildModal.initialDetail
+            }}
+            onOk={() => this.setState({ overviewBuildModal: null })}
+            onCancel={() => this.setState({ overviewBuildModal: null })}
+          />
+        )}
         <Basic
           isThird={appDetail?.is_third}
           buildSource={buildSource}
@@ -922,6 +1169,9 @@ export default class Index extends PureComponent {
           vmDiskAllocation={appDetail?.service?.disk_cap}
           showStorageUsed={showStorageUsed}
           storageUsed={storageUsed}
+          latestBuildSummary={latestBuildSummary}
+          onOpenLatestBuild={this.handleOpenLatestBuild}
+          onDismissLatestBuild={this.handleDismissLatestBuild}
         />
         {!more && method === 'vm' && appDetail?.vm_profile && (
           <VMProfilePanel
@@ -937,6 +1187,7 @@ export default class Index extends PureComponent {
             beanData={beanData}
             current_version={current_version}
             dataList={dataList}
+            buildModalContext={buildModalContext}
             onPageChange={this.onPageChange}
             onShowSizeChange={this.onShowSizeChange}
             handleDel={this.handleDel}

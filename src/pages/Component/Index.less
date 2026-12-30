@@ -899,6 +899,70 @@
   border-left: 1px solid #f0f0f0;
 }
 
+.basicBuildRow {
+  margin-top: 10px;
+  padding: 8px 12px;
+  border-radius: 6px;
+  border: 1px solid @border-color-split;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: @font-size-sm;
+}
+
+.basicBuildInfo {
+  background: @primary-1;
+  border-color: @primary-3;
+}
+
+.basicBuildSuccess {
+  background: #f6ffed;
+  border-color: #b7eb8f;
+}
+
+.basicBuildWarning {
+  background: #fffbe6;
+  border-color: #ffe58f;
+}
+
+.basicBuildError {
+  background: #fff2f0;
+  border-color: #ffccc7;
+}
+
+.basicBuildMain {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+}
+
+.basicBuildBadge {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.basicBuildMeta {
+  color: @text-color-secondary;
+  white-space: nowrap;
+}
+
+.basicBuildSummary {
+  color: @text-color;
+  word-break: break-word;
+}
+
+.basicBuildActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
 // 构建历史列表样式
 .historyListWrapper {
   display: flex;

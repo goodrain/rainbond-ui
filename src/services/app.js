@@ -2422,13 +2422,37 @@ export async function fetchLogContent(
 ) {
   // console/teams/{tenantAlias}/events/{eventID}/log
   // http://localhost:7070/console/teams/{tenantAlias}/{eventID}/logcontent
+  const params = {
+    eventID: body.eventID ? body.eventID : ''
+  };
+  if (body.service_alias) {
+    params.service_alias = body.service_alias;
+  }
   return request(
     `${apiconfig.baseUrl}/console/teams/${body.team_name}/events/${body.eventID}/log`,
     {
       method: 'get',
-      params: {
-        eventID: body.eventID ? body.eventID : ''
-      }
+      params
+    }
+  );
+}
+
+/*
+  获取单组件构建状态及按需失败诊断（只读）
+*/
+export async function getComponentBuildDetail(body = {}, handleError) {
+  const params = {};
+  if (body.diagnose) {
+    params.diagnose = 1;
+  }
+  return request(
+    `${apiconfig.baseUrl}/console/teams/${body.team_name}/apps/${body.service_alias}/builds/${encodeURIComponent(body.event_id)}`,
+    {
+      method: 'get',
+      params,
+      handleError,
+      showMessage: false,
+      showLoading: false
     }
   );
 }

@@ -6,6 +6,7 @@ import React, { PureComponent } from 'react';
 import { routerRedux } from 'dva/router';
 import globalUtil from '../../../../utils/global';
 import LogShow from '../LogShow';
+import { isBuildOptType } from '../LogShow/buildFeedbackHelpers';
 import styles from './operation.less';
 // eslint-disable-next-line import/first
 import { FormattedMessage } from 'umi';
@@ -29,6 +30,7 @@ class Index extends PureComponent {
       activeLogTooltipEventID: null,
       logVisible: false,
       selectEventID: '',
+      selectOptType: '',
       showEventStream: false,
       isLoadingMore: false
     };
@@ -126,6 +128,7 @@ class Index extends PureComponent {
     this.setState({
       logVisible: true,
       selectEventID: event_id,
+      selectOptType: opt_type || '',
       showEventStream
     });
   };
@@ -276,8 +279,8 @@ class Index extends PureComponent {
   };
 
   render() {
-    const { logList, has_next, recordLoading, isopenLog } = this.props;
-    const { logVisible, selectEventID, showEventStream, showModalArr, showModal, isLoadingMore, activeLogTooltipEventID } = this.state;
+    const { logList, has_next, recordLoading, isopenLog, suppressAutoOpenLog, buildModalContext } = this.props;
+    const { logVisible, selectEventID, selectOptType, showEventStream, showModalArr, showModal, isLoadingMore, activeLogTooltipEventID } = this.state;
     let showLogEvent = '';
     return (
       <Card
@@ -304,6 +307,7 @@ class Index extends PureComponent {
                 } = item;
                 if (
                   isopenLog &&
+                  !suppressAutoOpenLog &&
                   isOperationLogRunning(final_status) &&
                   opt_type &&
                   opt_type.indexOf('build') > -1 &&
@@ -443,7 +447,7 @@ class Index extends PureComponent {
                   </div>
                 );
               })}
-            {showLogEvent && this.showLogModal(showLogEvent, true)}
+            {showLogEvent && this.showLogModal(showLogEvent, true, 'build-service')}
             {!logList ||
               (logList && logList.length === 0 && (
                 <div
@@ -484,6 +488,15 @@ class Index extends PureComponent {
             onCancel={this.handleCancel}
             showEventStream={showEventStream}
             EventID={selectEventID}
+            isBuildEvent={Boolean(buildModalContext && isBuildOptType(selectOptType))}
+            buildContext={
+              buildModalContext && isBuildOptType(selectOptType)
+                ? {
+                    ...buildModalContext,
+                    isHistorical: !showEventStream
+                  }
+                : null
+            }
           />
         )}
         <Modal

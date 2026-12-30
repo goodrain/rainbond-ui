@@ -326,11 +326,36 @@ export default class Index extends PureComponent {
       compose_id: globalUtil.getSlidePanelComponentID(),
     };
   }
+  notifyBuildConfigSaved = messageId => {
+    const { componentPermissions, onTriggerManualBuild } = this.props;
+    const canConstruct = Boolean(
+      componentPermissions && componentPermissions.isConstruct && typeof onTriggerManualBuild === 'function'
+    );
+    const noticeKey = `build-config-saved-${Date.now()}`;
+    notification.success({
+      key: noticeKey,
+      message: formatMessage({ id: messageId }),
+      description: canConstruct ? '当前构建配置已保存，需要手动重新构建后才会生效。' : undefined,
+      btn: canConstruct ? (
+        <Button
+          type="primary"
+          size="small"
+          onClick={() => {
+            notification.close(noticeKey);
+            onTriggerManualBuild();
+          }}
+        >
+          手动重新构建
+        </Button>
+      ) : null
+    });
+  };
   onChangeBuildSource = () => {
     this.hideBuildSource();
     this.loadBuildSourceInfo();
     const { loadBuildState } = this.context;
     loadBuildState(true);
+    this.notifyBuildConfigSaved('notification.success.edit_deploy');
   };
   getRuntimeRequestIdentity = () => {
     const service = this.props.appDetail && this.props.appDetail.service;
@@ -380,7 +405,7 @@ export default class Index extends PureComponent {
       },
       callback: res => {
         if (shouldApply() && res && res.status_code === 200) {
-          notification.success({ message: formatMessage({ id: 'notification.success.modified' }) });
+          this.notifyBuildConfigSaved('notification.success.modified');
           this.getRuntimeInfo();
         }
       },
@@ -747,7 +772,7 @@ export default class Index extends PureComponent {
           service_source: 'source_code'
         },
         callback: () => {
-          notification.success({ message: formatMessage({ id: 'notification.success.edit_deploy' }) });
+          this.notifyBuildConfigSaved('notification.success.edit_deploy');
           this.loadBuildSourceInfo();
           this.hideEditOauth();
         },

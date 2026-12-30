@@ -65,6 +65,48 @@
     word-wrap: normal;
   }
 }
+
+.loglineHit {
+  background: rgba(205, 2, 0, 0.28) !important;
+  box-shadow: inset 3px 0 0 #ff7875;
+}
+
+.buildLogBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 6px 12px;
+  background: #2f3237;
+  color: #e6ebf2;
+  font-size: 12px;
+  border-radius: 4px 4px 0 0;
+}
+
+.buildLogBarActions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.buildModal {
+  :global {
+    .ant-modal-header {
+      background: #fafafa !important;
+      border-bottom: 1px solid #f0f0f0 !important;
+    }
+
+    .ant-modal-title {
+      color: rgba(0, 0, 0, 0.85) !important;
+    }
+
+    .ant-modal-close-x {
+      color: rgba(0, 0, 0, 0.45);
+    }
+  }
+}
 .logModal {
   :global {
     .ant-modal-close-x {

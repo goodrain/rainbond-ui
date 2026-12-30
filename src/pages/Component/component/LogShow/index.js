@@ -14,6 +14,11 @@ import {
   shouldAppendEventStreamMessage,
   shouldAppendEventLog
 } from './eventLogStreamHelpers';
+import {
+  extractRealtimeBuildProgress,
+  findEvidenceLineIndex
+} from './buildFeedbackHelpers';
+import BuildProcessPanel from './BuildProcessPanel';
 import styles from './index.less';
 
 @connect(
@@ -31,8 +36,18 @@ class Index extends React.Component {
       logs: [],
       dockerprogress: null,
       status: null,
+      terminalState: null,
       dynamic: false,
-      logConnection: null
+      logConnection: null,
+      buildDetail: null,
+      diagnoseLoading: false,
+      diagnoseUnavailable: false,
+      onlyErrorLogs: false,
+      logsCollapsed: false,
+      userToggledLogs: false,
+      highlightedLineIndex: -1,
+      evidenceLocateMessage: '',
+      silenceClock: Date.now()
     };
     this.state.dockerprogress = new Map();
     // 仅供需要保留历史行为的独立 WebSocket 日志去重
@@ -41,12 +56,19 @@ class Index extends React.Component {
     this.eventSource = null;
     this.socket = null;
     this.unmounted = false;
+    this.buildDetailSeq = 0;
+    this.silenceTimer = null;
+    this.terminalSyncTimer = null;
   }
   componentDidMount() {
     this.loadEventLog();
+    this.initBuildFeedback();
   }
   componentWillUnmount() {
     this.unmounted = true;
+    this.buildDetailSeq += 1;
+    this.stopSilenceTimer();
+    this.clearTerminalSyncTimer();
     this.closeEventSource();
     if (this.socket) {
       this.socket.destroy();
@@ -57,15 +79,207 @@ class Index extends React.Component {
     return true;
   }
   componentDidUpdate(prevProps, prevState) {
+    if (prevProps.EventID !== this.props.EventID) {
+      this.buildDetailSeq += 1;
+      this.stopSilenceTimer();
+      this.clearTerminalSyncTimer();
+      this.closeEventSource();
+      if (this.socket) {
+        this.socket.destroy();
+        this.socket = null;
+      }
+      this.seenMessages = new Set();
+      this.setState(
+        {
+          logs: [],
+          dockerprogress: new Map(),
+          status: null,
+          terminalState: null,
+          dynamic: false,
+          logConnection: null,
+          buildDetail: null,
+          diagnoseLoading: false,
+          diagnoseUnavailable: false,
+          onlyErrorLogs: false,
+          logsCollapsed: false,
+          userToggledLogs: false,
+          highlightedLineIndex: -1,
+          evidenceLocateMessage: '',
+          silenceClock: Date.now()
+        },
+        () => {
+          this.loadEventLog();
+          this.initBuildFeedback();
+        }
+      );
+      return;
+    }
     // 判断日志是否有更新
     if (prevState.logs.length !== this.state.logs.length && this.refs.box) {
       // 将滚动条滚动到底部
       this.refs.box.scrollTop = this.refs.box.scrollHeight;
     }
   }
-  getLineHtml = (lineNumber, message) => {
+  stopSilenceTimer = () => {
+    if (this.silenceTimer) {
+      clearInterval(this.silenceTimer);
+      this.silenceTimer = null;
+    }
+  };
+  clearTerminalSyncTimer = () => {
+    if (this.terminalSyncTimer) {
+      clearTimeout(this.terminalSyncTimer);
+      this.terminalSyncTimer = null;
+    }
+  };
+  startSilenceTimer = () => {
+    this.stopSilenceTimer();
+    if (!this.props.isBuildEvent || !this.props.showEventStream) {
+      return;
+    }
+    this.silenceTimer = setInterval(() => {
+      if (!this.unmounted) {
+        this.setState({ silenceClock: Date.now() });
+      }
+    }, 30000);
+  };
+  initBuildFeedback = () => {
+    const { isBuildEvent, buildContext } = this.props;
+    if (!isBuildEvent || !buildContext) {
+      return;
+    }
+    this.startSilenceTimer();
+    if (buildContext.initialDetail) {
+      const initState = buildContext.initialDetail.state;
+      this.setState({
+        buildDetail: buildContext.initialDetail,
+        logsCollapsed: initState === 'succeeded' && !buildContext.initialDetail.upgrade_dispatch_failed
+      });
+    }
+    this.loadBuildDetail(false);
+  };
+  loadBuildDetail = (diagnose = false, allowTerminalRetry = false) => {
+    const { EventID, isBuildEvent, buildContext, dispatch } = this.props;
+    if (!isBuildEvent || !buildContext || !EventID || !dispatch) {
+      return;
+    }
+    const teamName = buildContext.teamName || globalUtil.getCurrTeamName();
+    const serviceAlias = buildContext.serviceAlias;
+    if (!teamName || !serviceAlias) {
+      return;
+    }
+    this.clearTerminalSyncTimer();
+    const seq = (this.buildDetailSeq += 1);
+    if (diagnose) {
+      this.setState({ diagnoseLoading: true, diagnoseUnavailable: false });
+    }
+    dispatch({
+      type: 'appControl/fetchComponentBuildDetail',
+      shouldApply: () => !this.unmounted && seq === this.buildDetailSeq,
+      payload: {
+        team_name: teamName,
+        service_alias: serviceAlias,
+        event_id: EventID,
+        diagnose
+      },
+      callback: res => {
+        if (this.unmounted || seq !== this.buildDetailSeq) {
+          return;
+        }
+        const bean = res && res.bean ? res.bean : null;
+        if (!bean || bean.event_id !== EventID) {
+          if (diagnose) {
+            this.setState({ diagnoseLoading: false, diagnoseUnavailable: true });
+          }
+          return;
+        }
+        const shouldAutoCollapse =
+          !this.state.userToggledLogs &&
+          bean.state === 'succeeded' &&
+          !bean.upgrade_dispatch_failed;
+        this.setState(
+          prev => ({
+            buildDetail: bean,
+            diagnoseLoading: false,
+            diagnoseUnavailable: false,
+            logsCollapsed: shouldAutoCollapse ? true : prev.logsCollapsed
+          }),
+          () => {
+            if (buildContext.onBuildStatusUpdate) {
+              buildContext.onBuildStatusUpdate(bean);
+            }
+            if (!diagnose && bean.state === 'failed' && !bean.diagnosis) {
+              this.loadBuildDetail(true, false);
+            } else if (
+              allowTerminalRetry &&
+              (bean.state === 'submitted' || bean.state === 'running')
+            ) {
+              this.terminalSyncTimer = setTimeout(() => {
+                this.terminalSyncTimer = null;
+                if (!this.unmounted && seq === this.buildDetailSeq) {
+                  this.loadBuildDetail(diagnose, false);
+                }
+              }, 1200);
+            }
+          }
+        );
+      },
+      handleError: () => {
+        if (this.unmounted || seq !== this.buildDetailSeq) {
+          return;
+        }
+        if (diagnose) {
+          this.setState({ diagnoseLoading: false, diagnoseUnavailable: true });
+        }
+      }
+    });
+  };
+  handleLocateEvidence = () => {
+    const { logs, buildDetail } = this.state;
+    const evidence =
+      buildDetail && buildDetail.diagnosis && Array.isArray(buildDetail.diagnosis.evidence)
+        ? buildDetail.diagnosis.evidence
+        : [];
+    const match =
+      typeof findEvidenceLineIndex === 'function'
+        ? findEvidenceLineIndex(logs, evidence)
+        : { matched: false, ambiguous: false, index: -1 };
+    if (!match.matched) {
+      this.setState({
+        logsCollapsed: false,
+        onlyErrorLogs: false,
+        highlightedLineIndex: -1,
+        evidenceLocateMessage: match.ambiguous
+          ? '该报错片段在日志中出现多次，暂不自动跳转，请参考上方脱敏片段核实。'
+          : '当前日志窗口未匹配到完整片段，请展开日志或下载完整日志查看。'
+      });
+      return;
+    }
+    this.setState(
+      {
+        logsCollapsed: false,
+        onlyErrorLogs: false,
+        highlightedLineIndex: match.index,
+        evidenceLocateMessage: ''
+      },
+      () => {
+        if (this.refs.box) {
+          const lineEl = this.refs.box.querySelector(`[data-log-index="${match.index}"]`);
+          if (lineEl && typeof lineEl.scrollIntoView === 'function') {
+            lineEl.scrollIntoView({ block: 'center' });
+          }
+        }
+      }
+    );
+  };
+  getLineHtml = (lineNumber, message, logIndex = -1) => {
+    const isHit = logIndex >= 0 && logIndex === this.state.highlightedLineIndex;
     return (
-      <div className={styles.logline} key={lineNumber}>
+      <div
+        className={`${styles.logline}${isHit ? ` ${styles.loglineHit}` : ''}`}
+        key={`${lineNumber}-${logIndex}`}
+        data-log-index={logIndex >= 0 ? logIndex : undefined}
+      >
         <a>{lineNumber}</a>
         <Ansi>{message}</Ansi>
       </div>
@@ -75,14 +289,19 @@ class Index extends React.Component {
     this.props.handleCancel();
   };
   loadEventLog() {
-    const { EventID } = this.props;
-    const teamName = globalUtil.getCurrTeamName();
+    const { EventID, buildContext } = this.props;
+    const teamName =
+      (buildContext && buildContext.teamName) || globalUtil.getCurrTeamName();
+    const payload = {
+      team_name: teamName,
+      eventID: EventID
+    };
+    if (buildContext && buildContext.serviceAlias) {
+      payload.service_alias = buildContext.serviceAlias;
+    }
     this.props.dispatch({
       type: 'appControl/fetchLogContent',
-      payload: {
-        team_name: teamName,
-        eventID: EventID
-      },
+      payload,
       callback: res => {
         if (this.unmounted) {
           return;
@@ -226,14 +445,23 @@ class Index extends React.Component {
       }
       const terminalState = getEventLogTerminalState(message);
       if (terminalState) {
-        this.setState({
-          status:
-            terminalState === 'success' ? (
-              <p style={{ color: 'green' }}>操作已成功</p>
-            ) : (
-              <p style={{ color: 'red' }}>操作失败</p>
-            )
-        });
+        this.stopSilenceTimer();
+        this.setState(
+          {
+            terminalState,
+            status:
+              terminalState === 'success' ? (
+                <p style={{ color: 'green' }}>操作已成功</p>
+              ) : (
+                <p style={{ color: 'red' }}>操作失败</p>
+              )
+          },
+          () => {
+            if (this.props.isBuildEvent) {
+              this.loadBuildDetail(terminalState === 'failure', true);
+            }
+          }
+        );
         this.closeEventSource();
       }
     };
@@ -288,12 +516,120 @@ class Index extends React.Component {
   }
 
   render() {
-    const { title, onOk, onCancel, width } = this.props;
-    const { logs, status, dockerprogress, dynamic, logConnection } = this.state;
+    const { title, onOk, onCancel, width, EventID, isBuildEvent, buildContext } = this.props;
+    const {
+      logs,
+      status,
+      terminalState,
+      dockerprogress,
+      dynamic,
+      logConnection,
+      buildDetail,
+      diagnoseLoading,
+      diagnoseUnavailable,
+      onlyErrorLogs,
+      logsCollapsed,
+      evidenceLocateMessage,
+      silenceClock
+    } = this.state;
+    const showBuildPanel = Boolean(
+      isBuildEvent && buildContext && typeof BuildProcessPanel === 'function'
+    );
+    const realtimeProgress =
+      showBuildPanel && typeof extractRealtimeBuildProgress === 'function'
+        ? extractRealtimeBuildProgress(logs, {
+            logConnection,
+            nowMs: silenceClock
+          })
+        : null;
+    const isErrorOrWarnLine = msg =>
+      /(error|err!|fatal|exception|failed|unauthorized|denied|timed out|warn|warning|失败|超时)/i.test(
+        String(msg || '')
+      );
     let lineNumber = 0;
     let bodyText = '';
+    const renderLogLines = () =>
+      logs &&
+      logs.map((log, rawIdx) => {
+        if (showBuildPanel && onlyErrorLogs && !isErrorOrWarnLine(log && log.message)) {
+          return null;
+        }
+        lineNumber += 1;
+        try {
+          if (log.message.indexOf('"stream"') != -1) {
+            const m = JSON.parse(log.message);
+            if (m && m.stream !== undefined) {
+              return this.getLineHtml(lineNumber, m.stream, rawIdx);
+            }
+          }
+          const progress = this.parseProgressMessage(log.message);
+          if (progress && (progress.status !== undefined || progress.progress !== undefined)) {
+            if (!dynamic) {
+              lineNumber -= 1;
+              return null;
+            }
+            const m = progress;
+            if (m && m.status !== undefined && m.id !== undefined) {
+              const dp = dockerprogress.get(m.id);
+              if (dp && dp.progress !== undefined) {
+                return this.getLineHtml(
+                  lineNumber,
+                  `${m.id}:${m.status} ${dp.progress}`,
+                  rawIdx
+                );
+              }
+              return this.getLineHtml(lineNumber, `${m.id}:${m.status}`, rawIdx);
+            }
+            if (m && m.status !== undefined) {
+              return this.getLineHtml(lineNumber, m.status, rawIdx);
+            }
+            if (m && m.progress !== undefined && m.id !== undefined) {
+              return this.getLineHtml(
+                lineNumber,
+                `${m.id}:${m.progress}`,
+                rawIdx
+              );
+            }
+          }
+          return this.getLineHtml(lineNumber, log.message, rawIdx);
+        } catch (err) {
+          // ignore
+          return this.getLineHtml(lineNumber, log.message, rawIdx);
+        }
+      });
+
+    if (logs && logs.length > 0) {
+      logs.map(item => {
+        bodyText = `${bodyText}\n${item.message}`;
+      });
+    }
+    const isDownloadb = bodyText.length >= 1024 * 1024 && !dynamic;
+
+    const buildPanel = showBuildPanel ? (
+      <BuildProcessPanel
+        eventId={EventID}
+        componentName={buildContext.componentName}
+        serviceSource={buildContext.serviceSource}
+        buildDetail={buildDetail}
+        realtimeProgress={realtimeProgress}
+        terminalState={terminalState}
+        upgradeRequested={buildContext.upgradeRequested}
+        isHistorical={buildContext.isHistorical}
+        isSlidePanel={buildContext.isSlidePanel}
+        permissions={buildContext.permissions}
+        diagnoseLoading={diagnoseLoading}
+        diagnoseUnavailable={diagnoseUnavailable}
+        evidenceLocateMessage={evidenceLocateMessage}
+        onRetryDiagnose={() => this.loadBuildDetail(true)}
+        onLocateEvidence={this.handleLocateEvidence}
+        onNavigateConfig={buildContext.onNavigateConfig}
+        onNavigateVersions={buildContext.onNavigateVersions}
+      />
+    ) : null;
+
     const box = (
       <div>
+        {buildPanel}
         {logConnection && !status && (
           <div className={styles.connectionBar} role="status" aria-live="polite">
             <span className={logConnection === 'connected' ? styles.connected : styles.connectionWarning}>
@@ -306,88 +642,91 @@ class Index extends React.Component {
             )}
           </div>
         )}
-        <div className={styles.logsss} ref="box">
-          {logs &&
-            logs.map(log => {
-              lineNumber += 1;
-              try {
-                if (log.message.indexOf('"stream"') != -1) {
-                  const m = JSON.parse(log.message);
-                  if (m && m.stream !== undefined) {
-                    return this.getLineHtml(lineNumber, m.stream);
-                  }
+        {showBuildPanel && (
+          <div className={styles.buildLogBar}>
+            <span>构建日志</span>
+            <div className={styles.buildLogBarActions}>
+              <Button
+                size="small"
+                onClick={() =>
+                  this.setState(prev => ({
+                    onlyErrorLogs: !prev.onlyErrorLogs,
+                    logsCollapsed: false
+                  }))
                 }
-                const progress = this.parseProgressMessage(log.message);
-                if (progress && (progress.status !== undefined || progress.progress !== undefined)) {
-                  if (!dynamic) {
-                    lineNumber -= 1;
-                    return null;
-                  }
-                  const m = progress;
-                  if (m && m.status !== undefined && m.id !== undefined) {
-                    const dp = dockerprogress.get(m.id);
-                    if (dp && dp.progress !== undefined) {
-                      return this.getLineHtml(
-                        lineNumber,
-                        `${m.id}:${m.status} ${dp.progress}`
-                      );
-                    }
-                    return this.getLineHtml(lineNumber, `${m.id}:${m.status}`);
-                  }
-                  if (m && m.status !== undefined) {
-                    return this.getLineHtml(lineNumber, m.status);
-                  }
-                  if (m && m.progress !== undefined && m.id !== undefined) {
-                    return this.getLineHtml(
-                      lineNumber,
-                      `${m.id}:${m.progress}`
-                    );
-                  }
+              >
+                {onlyErrorLogs ? '全部日志' : '只看报错与警告'}
+              </Button>
+              <Button
+                size="small"
+                onClick={() =>
+                  this.setState(prev => ({
+                    logsCollapsed: !prev.logsCollapsed,
+                    userToggledLogs: true
+                  }))
                 }
-                return this.getLineHtml(lineNumber, log.message);
-              } catch (err) {
-                // ignore
-                return this.getLineHtml(lineNumber, log.message);
-              }
-            })}
-        </div>
-        {status && <div style={{ textAlign: 'center' }}>{status}</div>}
+              >
+                {logsCollapsed ? '展开日志' : '收起日志'}
+              </Button>
+              {bodyText && (
+                <Button
+                  size="small"
+                  onClick={() => {
+                    downLoadTools.saveTXT(bodyText, `build-${EventID || 'log'}`);
+                  }}
+                >
+                  下载完整日志
+                </Button>
+              )}
+            </div>
+          </div>
+        )}
+        {(!showBuildPanel || !logsCollapsed) && (
+          <div className={styles.logsss} ref="box">
+            {renderLogLines()}
+          </div>
+        )}
+        {!showBuildPanel && status && <div style={{ textAlign: 'center' }}>{status}</div>}
       </div>
     );
 
     const downloadbBox = (
       <div>
-        当前日志过大请下载后查看
-        <a
-          style={{ marginLeft: '30px' }}
-          onClick={() => {
-            downLoadTools.saveTXT(bodyText, '日志');
-          }}
-        >
-          下载日志
-        </a>
+        {buildPanel}
+        <div style={{ padding: '12px 0' }}>
+          当前日志过大请下载后查看
+          <a
+            style={{ marginLeft: '30px' }}
+            onClick={() => {
+              downLoadTools.saveTXT(bodyText, '日志');
+            }}
+          >
+            下载日志
+          </a>
+        </div>
       </div>
     );
 
-    if (logs && logs.length > 0) {
-      logs.map(item => {
-        lineNumber += 1;
-        bodyText = `${bodyText}\n${item.message}`;
-      });
-    }
-    const isDownloadb = bodyText.length >= 1024 * 1024 && !dynamic;
+    const modalClassName = showBuildPanel
+      ? styles.buildModal
+      : !isDownloadb && styles.logModal;
+    const modalBodyStyle = showBuildPanel
+      ? { background: '#f5f7fa', padding: '14px 16px' }
+      : isDownloadb
+      ? {}
+      : { background: '#222222', color: '#fff' };
 
     return (
       <Modal
-        className={!isDownloadb && styles.logModal}
-        title={title}
+        className={modalClassName}
+        title={showBuildPanel ? `构建过程${buildContext.componentName ? ` · ${buildContext.componentName}` : ''}` : title}
         maskClosable={false}
         visible
         onOk={onOk}
         onCancel={onCancel}
-        width={isDownloadb ? '520px' : width}
-        bodyStyle={isDownloadb ? {} : { background: '#222222', color: '#fff' }}
-        footer={isDownloadb ? [<Button onClick={onCancel}>关闭</Button>] : null}
+        width={isDownloadb && !showBuildPanel ? '520px' : width}
+        bodyStyle={modalBodyStyle}
+        footer={isDownloadb && !showBuildPanel ? [<Button onClick={onCancel}>关闭</Button>] : null}
       >
         <div>{isDownloadb ? downloadbBox : box}</div>
       </Modal>

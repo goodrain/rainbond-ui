@@ -56,6 +56,7 @@ import {
   fetchHelmInstanceDetails,
   fetchInstanceDetails,
   fetchLogContent,
+  getComponentBuildDetail,
   getActionLogDetail,
   fetchOperationLog,
   getAnalyzePlugins,
@@ -734,6 +735,28 @@ export default {
     },
     *fetchLogContent({ payload, callback }, { call }) {
       const response = yield call(fetchLogContent, payload);
+      if (response && callback) {
+        callback(response);
+      }
+    },
+    *fetchComponentBuildDetail({ payload, callback, handleError, shouldApply }, { call }) {
+      const active = () => {
+        if (shouldApply === undefined) return true;
+        try {
+          return typeof shouldApply === 'function' && Boolean(shouldApply());
+        } catch (_) {
+          return false;
+        }
+      };
+      if (!active()) return;
+      const readError =
+        shouldApply !== undefined && typeof handleError === 'function'
+          ? err => {
+              if (active()) handleError(err);
+            }
+          : handleError;
+      const response = yield call(getComponentBuildDetail, payload, readError);
+      if (!active()) return;
       if (response && callback) {
         callback(response);
       }
