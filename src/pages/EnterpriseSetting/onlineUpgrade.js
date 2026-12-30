@@ -82,6 +82,32 @@ const localizeStatus = status => {
 };
 const TERMINAL_ROLLOUT_PHASES = new Set(['completed', 'rolled_back', 'aborted', 'failed', 'stale']);
 
+const upgradePhaseLabels = {
+  CandidateVerifying: 'phaseStartup',
+  RollingOut: 'phaseUpdating',
+  Observing: 'phaseVerifying',
+  AbortedBeforeCutover: 'phaseAborted',
+  AutoRollingBack: 'phaseRollingBack',
+  RolledBack: 'rolledBackTitle',
+  RollbackFailed: 'rollbackFailedShort',
+  Completed: 'phaseCompleted'
+};
+
+const releaseBody = (detail, version) => {
+  if (detail?.tag_name && detail.tag_name !== version) return '';
+  const body = typeof detail?.body === 'string' ? detail.body.trim() : '';
+  // Older feeds sometimes contain only a GitHub link in place of release notes.
+  if (/^(?:For update details,\s*reference:\s*)?(?:https?:\/\/\S+|\[[^\]]*\]\(https?:\/\/\S+\))\.?$/i.test(body)) return '';
+  return body;
+};
+
+const noteRenderers = {
+  image: ({ alt }) => alt || null,
+  imageReference: ({ alt }) => alt || null
+};
+
+const markdownNotes = body => <ReactMarkdown source={body || t('emptyNotes')} skipHtml renderers={noteRenderers} />;
+
 const stripTechnicalNoise = text => {
   if (!text) return '';
   return String(text)
@@ -97,7 +123,7 @@ const stripTechnicalNoise = text => {
 const localizeMessage = text => {
   if (!text) return '';
   if (text === 'Target image rollout completed') return t('rolloutCompletedMsg');
-  const raw = String(text);
+  const raw = String(text).replace(/看门狗|\bwatchdog\b/gi, t('upgradeMonitor'));
   const lower = raw.toLowerCase();
   if (lower.includes('does not match the requested upgrade target') || lower.includes('desired image does not match')) {
     return t('reasonImageMismatch');
@@ -447,9 +473,10 @@ export default class OnlineUpgrade extends PureComponent {
     verifiedPlatformVersion: '',
     elapsedSec: 0,
     showRolloutDetails: false,
-    showRolloutNotes: false,
+    notesDialog: null,
     completedBannerVersion: ''
   };
+  notesSequence = 0;
   disposed = false;
   generation = 0;
   pollInFlight = false;
@@ -859,7 +886,7 @@ export default class OnlineUpgrade extends PureComponent {
     try {
       const response = await this.request({ operation: 'details', version });
       if (this.current(generation) && sequence === this.detailSequence) {
-        this.setState({ detail: response.response_data || {}, detailLoading: false });
+        this.setState({ detail: this.versionNotes(version, response.response_data), detailLoading: false });
         this.runPreflightPreview(version);
       }
     } catch (error) {
@@ -941,14 +968,62 @@ export default class OnlineUpgrade extends PureComponent {
     }
   };
 
-  toggleRolloutNotes = () => {
-    const { showRolloutNotes, rollout, detail } = this.state;
-    const nextVisible = !showRolloutNotes;
-    this.setState({ showRolloutNotes: nextVisible });
-    if (nextVisible && rollout?.version && detail?.tag_name !== rollout.version) {
-      this.selectVersion(rollout.version);
+  // Cache descriptions only. Versions, images and upgrade eligibility always come from the server.
+  versionNotes = (version, detail) => {
+    const body = releaseBody(detail, version);
+    try {
+      const key = `${this.storageKey()}:notes`;
+      const recent = JSON.parse(window.localStorage.getItem(key) || '[]');
+      const entries = Array.isArray(recent) ? recent.filter(item =>
+        typeof item?.version === 'string' && typeof item.body === 'string') : [];
+      if (!body) {
+        const saved = entries.find(item => item.version === version);
+        if (saved) return { version, body: saved.body, cached: true };
+      } else if (body.length <= 65536) {
+        const updated = [{ version, body }, ...entries.filter(item => item.version !== version)];
+        window.localStorage.setItem(key, JSON.stringify(updated.slice(0, 4)));
+      }
+    } catch (_) { /* Release notes are optional when browser storage is unavailable. */ }
+    return { version, body, cached: false };
+  };
+
+  openNotes = async version => {
+    if (!version || this.disposed) return;
+    const requestId = ++this.notesSequence;
+    const detail = this.state.detail;
+    if (detail?.version === version && detail.body) {
+      this.setState({ notesDialog: detail });
+      return;
+    }
+    this.setState({ notesDialog: { version, loading: true } });
+    let result;
+    try {
+      const response = await this.request({ operation: 'details', version });
+      result = response?.response_data;
+    } catch (_) { /* Allow previously read notes to remain available offline. */ }
+    if (!this.disposed && requestId === this.notesSequence && this.state.notesDialog?.version === version) {
+      this.setState({ notesDialog: this.versionNotes(version, result) });
     }
   };
+
+  notesButton(version) {
+    if (!parseSemver(version)) return null;
+    return (
+      <button type="button" className={styles.notesLink} onClick={() => this.openNotes(version)}>
+        {t('showNotes')}
+      </button>
+    );
+  }
+
+  renderNotes(notes) {
+    if (notes.loading) return <Spin size="small" />;
+    return (
+      <div className={styles.markdown}>
+        {notes.cached && <div className={styles.muted}>{t('cachedNotes')}</div>}
+        {markdownNotes(notes.body)}
+      </div>
+    );
+  }
 
   confirm = () => {
     const { version, preflightPreview: preview } = this.state;
@@ -962,7 +1037,12 @@ export default class OnlineUpgrade extends PureComponent {
       content: (
         <div>
           <p>{t('confirmScope', { count: preview.regions.length })}</p>
-          {summary.tone === 'warning' && <p><strong>{decisionText(summary)}</strong></p>}
+          {summary.tone === 'warning' && (
+            <p><strong>{summary.reason === 'limitedProtection'
+              ? t('protectionUnverified') : decisionText(summary)}</strong>
+              {summary.reason === 'limitedProtection' && summary.more && <span> {t('otherChecks')}</span>}
+            </p>
+          )}
           <div>{t('confirmHint')}</div>
         </div>
       ),
@@ -979,7 +1059,7 @@ export default class OnlineUpgrade extends PureComponent {
     this.setState({
       rollout: null,
       showRolloutDetails: false,
-      showRolloutNotes: false,
+      notesDialog: null,
       completedBannerVersion: '',
       error: '',
       restoreError: '',
@@ -1002,7 +1082,7 @@ export default class OnlineUpgrade extends PureComponent {
       reconnecting: false,
       completedBannerVersion: '',
       showRolloutDetails: false,
-      showRolloutNotes: false
+      notesDialog: null
     });
     this.loadVersions(verifiedVersion || undefined);
   };
@@ -1022,7 +1102,7 @@ export default class OnlineUpgrade extends PureComponent {
       reconnecting: false,
       completedBannerVersion: '',
       showRolloutDetails: false,
-      showRolloutNotes: false
+      notesDialog: null
     });
     this.loadVersions(verifiedVersion || undefined);
   };
@@ -1090,7 +1170,7 @@ export default class OnlineUpgrade extends PureComponent {
           error: '',
           reconnecting: false,
           showRolloutDetails: false,
-          showRolloutNotes: false
+          notesDialog: null
         });
         this.loadVersions();
       }
@@ -1102,7 +1182,7 @@ export default class OnlineUpgrade extends PureComponent {
     clearTimeout(this.timer);
     this.setState({
       loading: true, restoring: false, restoreError: '', error: '', reconnecting: false,
-      showRolloutDetails: false, showRolloutNotes: false, completedBannerVersion: ''
+      showRolloutDetails: false, notesDialog: null, completedBannerVersion: ''
     });
     let rollout;
     try {
@@ -1729,7 +1809,7 @@ export default class OnlineUpgrade extends PureComponent {
             verifiedPlatformVersion: verifiedVersion,
             verifyingPlatformVersion: false,
             showRolloutDetails: false,
-            showRolloutNotes: false,
+            notesDialog: null,
             loading: false,
             restoring: false,
             restoreError: '',
@@ -1768,6 +1848,9 @@ export default class OnlineUpgrade extends PureComponent {
 
   renderRegionTables(rollout, { showImages = true } = {}) {
     return rollout.regions.map(region => {
+      const supervisor = resolveRegionSupervisor(region, rollout.version);
+      const phaseKey = supervisor.known && Object.prototype.hasOwnProperty.call(upgradePhaseLabels, supervisor.phase)
+        ? upgradePhaseLabels[supervisor.phase] : 'checkPending';
       const total = Array.isArray(region.components) ? region.components.length : 0;
       const done = total ? region.components.filter(item => item.status === 'Completed').length : 0;
       const columns = [
@@ -1816,13 +1899,13 @@ export default class OnlineUpgrade extends PureComponent {
             dataSource={region.components}
             columns={columns}
           />
-          {showImages && region.supervisor_state && (
-            <div className={styles.section}>
-              <Alert
-                type="info"
-                message={`看门狗阶段：${region.supervisor_state.phase || 'Unknown'}${region.supervisor_state.upgrade_id ? ` · 任务 ${region.supervisor_state.upgrade_id}` : ''}`}
-                description={region.supervisor_state.failure_reason || region.supervisor_state.message || ''}
-              />
+          {showImages && rollout.mode !== 'rollback' && supervisor.isSupervised && (
+            <div className={styles.phaseInfo}>
+              <span>{t('upgradePhase')}</span>
+              <strong>{t(phaseKey)}</strong>
+              {supervisor.known && supervisor.state.failure_reason && (
+                <span>{localizeMessage(supervisor.state.failure_reason)}</span>
+              )}
             </div>
           )}
         </Card>
@@ -1832,8 +1915,8 @@ export default class OnlineUpgrade extends PureComponent {
 
   renderRolloutView(currentVersion) {
     const {
-      rollout, detail, detailLoading, restoring, restoreError, error, reconnecting, loading,
-      verifyingPlatformVersion, verifiedPlatformVersion, elapsedSec, showRolloutDetails, showRolloutNotes
+      rollout, restoring, restoreError, error, reconnecting, loading,
+      verifyingPlatformVersion, verifiedPlatformVersion, elapsedSec, showRolloutDetails
     } = this.state;
     const { phase, version, regions, startedAt, finishedAt } = rollout;
     const pending = phase === 'pending' || phase === 'rolling_back';
@@ -1939,6 +2022,7 @@ export default class OnlineUpgrade extends PureComponent {
               {showRolloutDetails ? t('hideTechDetails') : t('showTechDetails')}
               <Icon type={showRolloutDetails ? 'up' : 'down'} />
             </button>
+            {this.notesButton(version)}
             <div className={styles.actions}>
               {showRefresh && <Button disabled={loading || (restoring && !reconnecting)} onClick={refresh}>{t('refreshStatus')}</Button>}
               {guidance?.canSafeRollback && (
@@ -1957,15 +2041,7 @@ export default class OnlineUpgrade extends PureComponent {
         </div>
         {showRolloutDetails && (
           <div className={styles.section}>
-            <div className={styles.actions}>
-              {version && <Button onClick={this.toggleRolloutNotes}>{t(showRolloutNotes ? 'hideNotes' : 'showNotes')}</Button>}
-              {guidance && <Button type="danger" ghost disabled={loading} onClick={this.confirmDismissRecord}>{t('dismissRecord')}</Button>}
-            </div>
-            {showRolloutNotes && (
-              <Card size="small" className={styles.section} title={t('notes')}>
-                {detailLoading ? <Spin /> : <div className={styles.markdown}><ReactMarkdown source={detail.body || t('emptyNotes')} /></div>}
-              </Card>
-            )}
+            {guidance && <Button type="danger" ghost disabled={loading} onClick={this.confirmDismissRecord}>{t('dismissRecord')}</Button>}
             {rollout.hadSubmissionError && phase === 'completed' && <p>{t('completedAfterSubmissionError')}</p>}
             {!!guidance && (
               <div className={styles.diagnostic}>
@@ -2059,7 +2135,7 @@ export default class OnlineUpgrade extends PureComponent {
           <div className={styles.versionHeader}>
             <div>
               <strong className={styles.updateTitle}>{t(latest ? 'upToDateTitle' : 'feedUnavailableTitle')}</strong>
-              <div className={styles.updateHint}>{t('current')} {currentVersion}</div>
+              <div className={styles.updateHint}>{t('current')} {currentVersion} {this.notesButton(currentVersion)}</div>
               {!latest && <div className={styles.updateHint}>{t('feedUnavailableDesc')}</div>}
             </div>
             <Button loading={loading} onClick={recheck}>{t(latest ? 'checkUpdates' : 'retryCheck')}</Button>
@@ -2069,7 +2145,7 @@ export default class OnlineUpgrade extends PureComponent {
             <div className={styles.upgradeSummary}>
               <div className={styles.versionPair}>
                 <div>
-                  <div className={styles.versionLabel}>{t('current')}</div>
+                  <div className={styles.versionLabel}>{t('current')} {this.notesButton(currentVersion)}</div>
                   <div className={styles.versionValue}>{currentVersion}</div>
                 </div>
                 <Icon type="arrow-right" className={styles.versionArrow} />
@@ -2112,11 +2188,11 @@ export default class OnlineUpgrade extends PureComponent {
                   aria-expanded={hasNotes && !hideVersionNotes}
                   onClick={() => this.setState({ hideVersionNotes: !hideVersionNotes })}
                 >
-                  {t('releaseChanges')} {hasNotes && <Icon type={hideVersionNotes ? 'down' : 'up'} />}
+                  {t('releaseChanges')} · {version} {hasNotes && <Icon type={hideVersionNotes ? 'down' : 'up'} />}
                 </button>
                 {!hideVersionNotes && (
-                  <div className={`${styles.releaseChanges} ${styles.markdown}`}>
-                    {detailLoading || loading ? <Spin size="small" /> : <ReactMarkdown source={detail.body || t('emptyNotes')} />}
+                  <div className={styles.releaseChanges}>
+                    {detailLoading || loading ? <Spin size="small" /> : this.renderNotes(detail)}
                   </div>
                 )}
               </section>
@@ -2159,11 +2235,25 @@ export default class OnlineUpgrade extends PureComponent {
   }
 
   render() {
-    const { rollout } = this.state;
+    const { rollout, notesDialog } = this.state;
     const currentVersion = this.props.rainbondInfo?.version?.value || '—';
     return (
       <div className={styles.container}>
         {rollout ? this.renderRolloutView(currentVersion) : this.renderVersionView(currentVersion)}
+        {notesDialog && (
+          <Modal
+            visible
+            width={680}
+            footer={null}
+            title={`${t('releaseChanges')} · ${notesDialog.version}`}
+            onCancel={() => {
+              this.notesSequence += 1;
+              this.setState({ notesDialog: null });
+            }}
+          >
+            {this.renderNotes(notesDialog)}
+          </Modal>
+        )}
       </div>
     );
   }

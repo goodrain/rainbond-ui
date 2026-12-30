@@ -58,7 +58,7 @@ function pageFixture(options = {}) {
     if (name === 'react') return React;
     if (name === 'antd') return {
       Alert: 'alert', Button: 'button', Icon: 'i', Card: 'section', Progress: 'progress',
-      Table: 'table', Tag: 'span', Spin: 'span', ...options.antd
+      Table: 'table', Tag: 'span', Spin: 'span', Modal: 'dialog', ...options.antd
     };
     if (name === 'dva') return { connect: () => Component => Component };
     if (name === 'react-markdown') return () => null;
@@ -532,7 +532,7 @@ test('the upgrade page and confirmation both surface a risk without exposing raw
   page.setState({ showVersionChecks: true });
   assert.match(text(), /long internal message/);
   page.confirm();
-  assert.match(collectText(dialog.content).join(' '), /onlineUpgrade.limitedProtection/);
+  assert.match(collectText(dialog.content).join(' '), /onlineUpgrade.protectionUnverified/);
   let submitted = false;
   page.start = () => { submitted = true; };
   page.setState({ preflightPreview: { ...preview, canUpgrade: false } });
@@ -566,6 +566,61 @@ test('release notes and upgrade scope remain readable without opening diagnostic
   assert.match(text(), /internal check/);
   toggle('checkDetails');
   assert.doesNotMatch(text(), /internal check/);
+});
+
+test('release notes are version-specific and can be read without rechecking or submitting an upgrade', async () => {
+  const version = 'v6.13.1-release';
+  const note = '## 更新内容\n- 控制台访问验证';
+  const fixture = pageFixture({ reply: ({version: tag}) => ({ response_data: { tag_name: tag, body: note } }) });
+  const { page, calls, values } = fixture;
+  page.setState({ version: 'v6.14.0-release', detail: { version: 'v6.14.0-release', body: 'different' },
+    loading: false, feedStatus: 'up_to_date' });
+  assert.match(collectText(page.renderVersionView(version)).join(' '), /onlineUpgrade.showNotes/);
+  await page.openNotes(version);
+  assert.equal(page.state.notesDialog.body, note);
+  assert.equal(page.state.version, 'v6.14.0-release');
+  assert.deepEqual(calls.map(item => item.operation), ['details']);
+  const offline = pageFixture({ values });
+  await offline.page.openNotes(version);
+  assert.equal(offline.page.state.notesDialog.body, note);
+  assert.equal(offline.page.state.notesDialog.cached, true);
+  await offline.page.openNotes('v6.12.0-release');
+  assert.equal(offline.page.state.notesDialog.body, '');
+  assert.equal(offline.page.state.preflightPreview, null);
+});
+
+test('link-only feeds never replace actual notes and a late response cannot overwrite another version', async () => {
+  let finish;
+  const { page } = pageFixture({ reply: ({ version }) => version === '6.13.2'
+    ? new Promise(resolve => { finish = resolve; }) : { response_data: { tag_name: version, body: 'updated' } } });
+  assert.equal(page.versionNotes('6.13.2', { body: 'For update details, reference: https://github.com/example/repo/releases/tag/6.13.2.' }).body, '');
+  assert.equal(page.versionNotes('6.13.2', { tag_name: '6.13.1', body: 'different' }).body, '');
+  const pending = page.openNotes('6.13.2');
+  await page.openNotes('6.13.3');
+  finish({ response_data: { tag_name: '6.13.2', body: 'old' } });
+  await pending;
+  assert.equal(page.state.notesDialog.version, '6.13.3');
+  assert.equal(page.state.notesDialog.body, 'updated');
+});
+
+test('cluster details show only the current task phase in the selected language', () => {
+  const { page } = pageFixture();
+  const detail = (phase, id = 'current') => collectText(page.renderRegionTables({
+    version: '6.13.3', regions: [{ region_name: 'one', upgrade_id: 'current',
+      supervisor_state: { phase, upgrade_id: id, message: 'watchdog output' } }]
+  })).join(' ');
+  const expected = {
+    CandidateVerifying: 'phaseStartup', RollingOut: 'phaseUpdating', Observing: 'phaseVerifying',
+    AbortedBeforeCutover: 'phaseAborted', Completed: 'phaseCompleted', AutoRollingBack: 'phaseRollingBack',
+    RolledBack: 'rolledBackTitle', RollbackFailed: 'rollbackFailedShort', Unknown: 'checkPending'
+  };
+  for (const [phase, key] of Object.entries(expected)) {
+    const rendered = detail(phase);
+    assert.ok(rendered.includes('onlineUpgrade.' + key));
+    assert.doesNotMatch(rendered, /看门狗|watchdog|CandidateVerifying|AbortedBeforeCutover/);
+  }
+  assert.match(detail('Completed', 'unrelated'), /onlineUpgrade.checkPending/);
+  assert.doesNotMatch(detail('Completed', 'unrelated'), /onlineUpgrade.phaseCompleted/);
 });
 
 test('only the known deferred download check is safe to explain as a later check', () => {
@@ -1598,7 +1653,8 @@ test('AbortedBeforeCutover freezes timer, syncs server abort, shows Chinese top-
   f.page.state.showRolloutDetails = true;
   const detailTree = f.page.render();
   const detailText = collectText(detailTree).join('\n');
-  assert.equal(detailText.includes('AbortedBeforeCutover'), true);
+  assert.match(detailText, /onlineUpgrade.phaseAborted/);
+  assert.doesNotMatch(detailText, /AbortedBeforeCutover|看门狗阶段/);
   const findTables2 = (node, out = []) => {
     if (!node || typeof node !== 'object') return out;
     if (Array.isArray(node)) { node.forEach(item => findTables2(item, out)); return out; }
