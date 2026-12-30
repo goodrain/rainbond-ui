@@ -455,7 +455,7 @@ function buildRedactedCopySummary({
   diagnosis
 }) {
   const lines = [
-    '=== Rainbond 构建脱敏摘要 ===',
+    '=== 平台构建诊断摘要 ===',
     `组件: ${componentName || '-'}`,
     `事件 ID: ${eventId || '-'}`,
     `构建版本: ${buildVersion || '未生成'}`,
@@ -468,10 +468,10 @@ function buildRedactedCopySummary({
     lines.push(`已确认故障: ${diagnosis.summary}`);
   }
   if (diagnosis && diagnosis.first_responder) {
-    lines.push(`建议首查: ${diagnosis.first_responder}`);
+    lines.push(`排查建议: ${diagnosis.first_responder}`);
   }
   if (diagnosis && diagnosis.handoff) {
-    lines.push(`转交条件: ${diagnosis.handoff}`);
+    lines.push(`补充说明: ${diagnosis.handoff}`);
   }
   if (diagnosis && Array.isArray(diagnosis.evidence) && diagnosis.evidence.length > 0) {
     lines.push('关键脱敏证据:');
@@ -574,9 +574,10 @@ function resolveBuildWindowPresentation({
     if (upgradeDispatchFailed) {
       tone = 'warning';
       title = '产物已生成，但自动升级任务派发失败';
-      description = '请平台运维检查平台服务、事件与消息队列；本次构建版本已保留，核对后再决定是否手动升级。';
-      handoff = '排除环境问题仍可复现、多个正常项目同阶段异常或疑似平台回归时，再反馈 Rainbond。';
+      description = '平台自动升级任务派发出现异常，请联系平台运维检查平台服务与消息队列；本次构建版本已保留，核对后可手动升级。';
+      handoff = '平台构建或升级服务可能存在异常，请复制诊断信息并联系平台技术支持。';
       actions.push({ key: 'versions', label: '查看版本记录', primary: true });
+      actions.push({ key: 'copy_summary', label: '复制诊断信息', primary: false });
     } else if (!isHistorical && upgradeRequested === false) {
       tone = 'success';
       title = '已生成版本，本次未自动部署';
@@ -598,7 +599,7 @@ function resolveBuildWindowPresentation({
     title = (diagnosis && diagnosis.summary) || '构建失败，暂未能自动识别明确原因';
     description =
       (diagnosis && diagnosis.first_responder) ||
-      '请先对照下方关键报错与原始日志核对构建配置和环境；若缺少关键日志或状态信息，请平台运维协助排查。';
+      '请对照上方关键报错与下方原始日志核对构建配置和运行环境；如需进一步排查，请联系运维协助检查。';
     handoff = (diagnosis && diagnosis.handoff) || '';
     statusNote = isHistorical
       ? '历史记录仅反映当时的任务，当前组件配置可能已变更，请结合日志证据核实。'
@@ -690,6 +691,7 @@ function resolveBuildWindowPresentation({
     diagnosis,
     actions,
     upgradeDispatchFailed,
+    showSupportFooter: state === 'failed' || upgradeDispatchFailed,
     shouldDefaultCollapseLogs: false
   };
 }

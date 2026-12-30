@@ -280,8 +280,8 @@ test('buildStageItems never ticks unobserved preceding stages and honors Git clo
       diagnosis: {
         kind: 'git_fetch_failed',
         summary: '拉取代码失败，无法访问 Git 仓库',
-        first_responder: '请应用开发者先核对仓库路径、分支和项目读取权限。当前编译尚未开始。',
-        handoff: '地址和权限确认无误后仍失败，请运维核对构建环境能否读取同一仓库和分支。',
+        first_responder: '请核对仓库地址、分支及访问权限。若配置正确，请联系运维人员检查构建环境的网络连通性。',
+        handoff: '',
         evidence: [
           { message: '访问仓库失败。可能的原因：① 仓库地址错误或不存在', count: 3, is_primary: true }
         ],
@@ -295,8 +295,9 @@ test('buildStageItems never ticks unobserved preceding stages and honors Git clo
     evidenceMatchCursor: -1
   });
   assert.equal(presentation.title, '拉取代码失败，无法访问 Git 仓库');
-  assert.ok(presentation.description.includes('当前编译尚未开始'));
-  assert.ok(presentation.handoff.includes('请运维核对'));
+  assert.ok(presentation.description.includes('核对仓库地址'));
+  assert.equal(presentation.handoff, '');
+  assert.equal(presentation.showSupportFooter, true);
   assert.equal(presentation.actions[0].key, 'check_source');
   assert.equal(presentation.actions[1].label, '定位报错（3 处）');
 
