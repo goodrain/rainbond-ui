@@ -1,11 +1,12 @@
 import React, { PureComponent } from 'react';
-import { Alert, Button, Card, Descriptions, Icon, Modal, Progress, Select, Spin, Steps, Table, Tag, message } from 'antd';
+import { Alert, Button, Card, Icon, Modal, Progress, Select, Spin, Table, Tag, message } from 'antd';
 import { connect } from 'dva';
 import ReactMarkdown from 'react-markdown';
 import { formatMessage } from '@/utils/intl';
 import globalUtil from '../../utils/global';
 import { validUpgradeTargets, validateUpgradePlan, normalizeUpgradeSubmission, normalizeUpgradeStatus, isUpgradeComplete } from '../../utils/upgradeProtocol';
 import styles from './onlineUpgrade.less';
+import { checksOf, regionBlocked, regionUnknown, describePreview } from './onlineUpgradeChecks';
 import { expectedUpgradeRegions, matchesExpectedUpgradeRegions, sameUpgradeTargets, sameUpgradePlans, acceptedLegacyUpgrade, projectUpgradeReceipt } from './onlineUpgradeRegions';
 
 const t = (key, values) => formatMessage({ id: `onlineUpgrade.${key}` }, values);
@@ -146,16 +147,13 @@ const formatElapsed = seconds => {
   const secs = String(safe % 60).padStart(2, '0');
   return `${mins}:${secs}`;
 };
-const checkLabelMap = {
-  node_health: '节点健康与磁盘空间',
-  database_writable: '数据库可写性与空间',
-  registry_coordination: '镜像仓库协调状态',
-  operator_capability: 'Operator 运行与保护能力',
-  target_images: '目标组件镜像检查',
-  mq_guard: 'rbd-mq 保护检查',
-  core_preflight: '集群端预检能力'
-};
-const localizeCheckName = name => checkLabelMap[name] || name;
+const checkNames = ['node_health', 'database_writable', 'registry_coordination', 'operator_capability',
+  'target_images', 'mq_guard', 'core_preflight'];
+const localizeCheckName = name => checkNames.includes(name) ? t(`check.${name}`) : name;
+const decisionText = summary => [
+  t(summary.reason, { region: summary.region || t('thisCluster') }),
+  summary.more ? t('otherChecks') : ''
+].filter(Boolean).join(' ');
 const hasRegionPreviousTargets = region => Boolean(
   region && (
     (region.previous_targets && typeof region.previous_targets === 'object' && Object.keys(region.previous_targets).length > 0) ||
@@ -363,92 +361,67 @@ const extractEnvelopeError = (response, fallback) => {
   return fallback;
 };
 
-const buildFailureGuidance = rollout => {
-  const regions = Array.isArray(rollout?.regions) ? rollout.regions : [];
-  const failedRegions = regions.filter(isRegionFailed);
-  const verifiedCompletedRegions = regions.filter(
-    r => !isRegionFailed(r) && r?.snapshot?.success === true && r?.snapshot?.completed === true
-  );
-  const unverifiedRegions = regions.filter(
-    r => !isRegionFailed(r) && !(r?.snapshot?.success === true && r?.snapshot?.completed === true)
-  );
-  const failedItems = [];
-  if (rollout?.supervisorDiagnosticSummary) {
-    failedItems.push(summarizeChineseReason(rollout.supervisorDiagnosticSummary));
-  } else if (rollout?.abortedBeforeCutover && rollout?.supervisorFailureReason) {
-    failedItems.push(summarizeChineseReason(rollout.supervisorFailureReason));
-  }
-  // When cutover was aborted before touching live components, do NOT list the 4 untouched
-  // components' expected "desired image does not match" messages as component failures!
-  if (!rollout?.abortedBeforeCutover) {
-    failedRegions.forEach(region => {
-      const badComps = (Array.isArray(region.components) ? region.components : []).filter(c => c && c.status === 'Failed');
-      if (badComps.length) {
-        badComps.forEach(c => {
-          failedItems.push(`${region.region_name} 的 ${c.name}：${summarizeChineseReason(c.message)}`);
-        });
-      } else if (region.error) {
-        failedItems.push(`${region.region_name}：${summarizeChineseReason(region.error)}`);
-      } else {
-        failedItems.push(`${region.region_name} 存在未完成或异常组件`);
-      }
-    });
-  }
-  const where = failedItems.length ? failedItems.join('；') : summarizeChineseReason(rollout?.submissionError || t('failed'));
+// Keep raw service messages out of the decision and retain them in the expandable report.
+const conciseReason = value => {
+  const localized = summarizeChineseReason(value);
+  if (localized !== stripTechnicalNoise(value)) return localized;
+  if (typeof value === 'string' && value.length < 100 && /[\u4e00-\u9fff]/.test(value) &&
+    !/https?:|sha256:|[a-z]{8,}\s+[a-z]{5,}/i.test(value)) return localized;
+  return t('reasonGenericFailure');
+};
 
-  const oldVersionVerified = Boolean(
-    rollout?.oldVersionAvailable === true ||
-    rollout?.abortedBeforeCutover === true ||
-    regions.some(r => r?.supervisor_state?.old_version_available === true)
-  );
-  let impact;
-  if (rollout?.unverified) {
-    impact = '升级提交结果尚未确认，平台不会盲目重复提交；各集群实际状态与旧版入口待核实。';
-  } else {
-    const impactParts = [];
-    if (verifiedCompletedRegions.length > 0) {
-      impactParts.push(`集群 ${verifiedCompletedRegions.map(r => r.region_name).join('、')} 目标组件已核实就绪`);
-    }
-    if (unverifiedRegions.length > 0) {
-      impactParts.push(`集群 ${unverifiedRegions.map(r => r.region_name).join('、')} 状态待核实`);
-    }
-    if (failedRegions.length > 0) {
-      impactParts.push(`集群 ${failedRegions.map(r => r.region_name).join('、')} 存在失败组件`);
-    }
-    if (oldVersionVerified) {
-      impactParts.push('已核实旧版本保持可用，未影响存量服务');
-    } else {
-      impactParts.push('旧版本入口与存量业务状态待核实，请点击“立即核实状态”确认');
-    }
-    impact = `${impactParts.join('；')}。`;
-  }
-  const supervisorMsg = regions.find(r => r?.supervisor_state?.message)?.supervisor_state?.message;
-  const platformAction = supervisorMsg
-    || rollout?.recoveryPolicy?.reason
-    || '平台已保留本次升级记录与升级前原镜像快照，不会重复提交或盲目覆盖数据库。';
-  const canRetryFailed = Boolean(
-    rollout && !rollout.unverified && !rollout.legacy && !rollout.abortedBeforeCutover && failedRegions.length > 0
-  );
-  const canSafeRollback = Boolean(
-    rollout && !rollout.unverified && !rollout.legacy && !rollout.abortedBeforeCutover && (
-      rollout.recoveryPolicy?.image_only_rollback_safe === true ||
-      (rollout.recoveryPolicy?.requires_operator_db_check !== true && regions.some(hasRegionPreviousTargets))
-    )
-  );
-  const nextParts = [];
-  if (canRetryFailed) nextParts.push(`点击“仅重试失败集群”修复 ${failedRegions.map(r => r.region_name).join('、')}`);
-  if (canSafeRollback) nextParts.push('或点击“安全回退至升级前版本”恢复旧镜像');
-  nextParts.push('也可先点击“立即核实状态”确认最新进展');
-  return {
-    where,
-    impact,
-    platformAction,
-    nextSteps: nextParts.join('，') + '。',
-    failedRegions: failedRegions.map(r => r.region_name),
-    verifiedCompletedRegions: verifiedCompletedRegions.map(r => r.region_name),
-    unverifiedRegions: unverifiedRegions.map(r => r.region_name),
-    canRetryFailed,
-    canSafeRollback
+const regionProgress = (region, rollout) => {
+  const items = region.components || [];
+  const total = items.length;
+  const done = items.filter(item => item.status === 'Completed').length;
+  const info = resolveRegionSupervisor(region, rollout.version);
+  const phase = info.known && rollout.mode !== 'rollback' ? info.phase : '';
+  let label = 'statusUpgrading';
+  let tone = 'pending';
+  if (rollout.mode !== 'rollback' && (info.stale || info.missing)) label = 'checkPending';
+  else if (phase === 'CandidateVerifying') label = 'regionPreparing';
+  else if (phase === 'AutoRollingBack') label = 'regionRollingBack';
+  else if (phase === 'Observing') label = 'regionVerifying';
+  else if (phase === 'RolledBack') label = 'regionReverted';
+  else if (phase === 'RollingOut') label = 'statusUpgrading';
+  else if (phase === 'RollbackFailed' || phase === 'AbortedBeforeCutover' || isRegionFailed(region)) {
+    label = phase === 'RollbackFailed' ? 'rollbackFailedShort' : 'statusFailed';
+    tone = 'blocked';
+  } else if (phase && phase !== 'Completed') label = 'checkPending';
+  else if (region.snapshot?.success && region.snapshot.completed) {
+    label = 'statusCompleted';
+    tone = 'ready';
+  } else if (!total || region.snapshot?.success === false) label = 'checkPending';
+  else if (rollout.mode === 'rollback') label = 'regionRollingBack';
+  return { name: region.region_name, total, done, label, tone };
+};
+
+const buildFailureGuidance = rollout => {
+  const regions = rollout.regions || [];
+  const failed = regions.filter(isRegionFailed);
+  const failedRegions = failed.map(region => region.region_name);
+  const rollbackFailure = rollout.mode === 'rollback' || rollout.rollbackFailedRegions?.length > 0;
+  const confirmed = !rollout.unverified && !rollout.legacy && !rollout.abortedBeforeCutover;
+  const canRetryFailed = Boolean(confirmed && !rollbackFailure && failed.length);
+  const canSafeRollback = Boolean(confirmed && (
+    rollout.recoveryPolicy?.image_only_rollback_safe === true ||
+    (rollout.recoveryPolicy?.requires_operator_db_check !== true && regions.some(hasRegionPreviousTargets))
+  ));
+  const first = failed[0];
+  const supervisor = first && resolveRegionSupervisor(first, rollout.version);
+  const failure = first?.components?.find(item => item.status === 'Failed' && item.message && !isDesiredImageMismatchMessage(item.message));
+  const reason = (supervisor?.known && supervisor.state.failure_reason) || failure?.message ||
+    first?.error || rollout.supervisorFailureReason || rollout.submissionError;
+  const where = rollbackFailure ? t('rollbackFailedTitle') : rollout.versionMismatch ? t('versionMismatchTitle')
+    : rollout.unverified ? t('unconfirmed')
+      : first ? t('failureAt', { region: first.region_name, reason: conciseReason(reason) }) : conciseReason(reason);
+  const oldReady = failed.length && failed.every(region => {
+    const info = resolveRegionSupervisor(region, rollout.version);
+    return info.known && info.state.old_version_available === true;
+  });
+  return { failedRegions, canRetryFailed, canSafeRollback, where,
+    impact: oldReady ? t('oldStillAvailable') : t('oldUnknown'),
+    next: canRetryFailed ? t('retryAdvice') : t('refreshAdvice')
   };
 };
 
@@ -462,6 +435,7 @@ export default class OnlineUpgrade extends PureComponent {
     detailLoading: false,
     preflightLoading: false,
     preflightPreview: null,
+    versionPanel: '',
     feedStatus: 'loading',
     restoring: false,
     restoreError: '',
@@ -839,7 +813,9 @@ export default class OnlineUpgrade extends PureComponent {
   loadVersions = async (installedOverride, notifyUpToDate = false) => {
     const generation = this.generation;
     const sequence = this.versionsSequence = (this.versionsSequence || 0) + 1;
-    this.setState({ loading: true, error: '' });
+    this.detailSequence = (this.detailSequence || 0) + 1;
+    this.preflightSequence = (this.preflightSequence || 0) + 1;
+    this.setState({ loading: true, error: '', detailLoading: false, preflightLoading: false, preflightPreview: null, versionPanel: '' });
     try {
       const response = await this.request({ operation: 'versions' });
       if (!this.current(generation) || sequence !== this.versionsSequence) return;
@@ -877,7 +853,8 @@ export default class OnlineUpgrade extends PureComponent {
   selectVersion = async version => {
     const generation = this.generation;
     const sequence = this.detailSequence = (this.detailSequence || 0) + 1;
-    this.setState({ version, detail: {}, detailLoading: true, preflightPreview: null, error: '' });
+    this.preflightSequence = (this.preflightSequence || 0) + 1;
+    this.setState({ version, detail: {}, detailLoading: true, preflightLoading: false, preflightPreview: null, versionPanel: '', error: '' });
     try {
       const response = await this.request({ operation: 'details', version });
       if (this.current(generation) && sequence === this.detailSequence) {
@@ -904,7 +881,7 @@ export default class OnlineUpgrade extends PureComponent {
       if (!validTargets(targets)) {
         this.setState({
           preflightLoading: false,
-          preflightPreview: { version, status: 'blocked', canUpgrade: false, regions: [], error: t('invalidTargets') }
+          preflightPreview: { version, status: 'blocked', canUpgrade: false, regions: [], reason: 'missingFiles', error: t('invalidTargets') }
         });
         return;
       }
@@ -917,7 +894,7 @@ export default class OnlineUpgrade extends PureComponent {
       if (!expectedRegionNames.length) {
         this.setState({
           preflightLoading: false,
-          preflightPreview: { version, status: 'blocked', canUpgrade: false, regions: [], error: t('noRegions') }
+          preflightPreview: { version, status: 'blocked', canUpgrade: false, regions: [], reason: 'noRegions', error: t('noRegions') }
         });
         return;
       }
@@ -928,14 +905,11 @@ export default class OnlineUpgrade extends PureComponent {
       const regions = Array.isArray(payload.regions) ? payload.regions : [];
       const blocked = Boolean(
         response?.__onlineUpgradeRequestFailure ||
-        payload.success === false ||
-        !regions.length ||
-        regions.some(r => r && r.success === false)
+        payload.success !== true ||
+        !matchesExpectedUpgradeRegions(expectedRegionNames, regions) ||
+        regions.some(regionBlocked)
       );
-      const hasUnknown = regions.some(r =>
-        r && (r.preflight_status === 'legacy_core_no_preflight' || r.preflight?.status === 'unknown' ||
-          (Array.isArray(r.preflight?.checks) && r.preflight.checks.some(c => c && c.status === 'unknown')))
-      );
+      const hasUnknown = regions.some(regionUnknown);
       this.setState({
         preflightLoading: false,
         preflightPreview: {
@@ -976,13 +950,24 @@ export default class OnlineUpgrade extends PureComponent {
   };
 
   confirm = () => {
-    const version = this.state.version;
+    const { version, preflightPreview: preview } = this.state;
+    const stillReady = () => !this.disposed && !this.state.loading && !this.state.rollout &&
+      !this.state.preflightLoading && !this.state.detailLoading && version && version === this.state.version &&
+      preview === this.state.preflightPreview && preview?.version === version && preview.canUpgrade;
+    if (!stillReady()) return;
+    const summary = describePreview(preview);
     Modal.confirm({
-      title: version ? t('confirmUpgradeTitle', { version }) : t('confirm'),
-      content: t('confirmHint'),
-      okText: version ? t('upgradeToVersion', { version }) : t('submit'),
+      title: t('confirmUpgradeTitle', { version }),
+      content: (
+        <div>
+          <p>{t('confirmScope', { count: preview.regions.length })}</p>
+          {summary.tone === 'warning' && <p><strong>{decisionText(summary)}</strong></p>}
+          <div>{t('confirmHint')}</div>
+        </div>
+      ),
+      okText: t('upgradeToVersion', { version }),
       cancelText: t('cancel'),
-      onOk: () => !this.disposed && version === this.state.version && this.start(version)
+      onOk: () => stillReady() && this.start(version)
     });
   };
 
@@ -1202,13 +1187,13 @@ export default class OnlineUpgrade extends PureComponent {
     const { rollout } = this.state;
     if (!rollout) return;
     const guidance = buildFailureGuidance(rollout);
-    if (!guidance.failedRegions.length) return;
+    if (!guidance.canRetryFailed) return;
     Modal.confirm({
       title: t('retryFailedConfirmTitle'),
       content: t('retryFailedConfirmHint', { regions: guidance.failedRegions.join('、') }),
       okText: t('retryFailedRegions'),
       cancelText: t('cancel'),
-      onOk: () => !this.disposed && this.retryFailed()
+      onOk: () => !this.disposed && rollout === this.state.rollout && !this.state.loading && this.retryFailed()
     });
   };
 
@@ -1251,6 +1236,9 @@ export default class OnlineUpgrade extends PureComponent {
         recoveryPolicy: responseData?.upgrade_record?.recovery_policy || rollout.recoveryPolicy,
         regions,
         phase: accepted ? 'pending' : 'failed',
+        finishedAt: accepted ? undefined : Date.now(),
+        supervisorDiagnosticSummary: '', supervisorFailureReason: '', rollbackFailedRegions: [],
+        versionMismatch: false, oldVersionAvailable: false,
         submissionFailed: !accepted,
         hadSubmissionError: true,
         submissionError: accepted ? '' : (result.errors.join('; ') || t('partialFailure')),
@@ -1270,13 +1258,16 @@ export default class OnlineUpgrade extends PureComponent {
   confirmSafeRollback = () => {
     const { rollout } = this.state;
     if (!rollout) return;
+    const guidance = buildFailureGuidance(rollout);
+    if (!guidance.canSafeRollback) return;
+    const scope = guidance.failedRegions.length ? guidance.failedRegions : rollout.expectedRegionNames;
     Modal.confirm({
       title: t('rollbackConfirmTitle'),
-      content: t('rollbackConfirmHint'),
+      content: t('rollbackConfirmHint', { regions: scope.join('、') }),
       okText: t('safeRollback'),
       okType: 'danger',
       cancelText: t('cancel'),
-      onOk: () => !this.disposed && this.executeRollback()
+      onOk: () => !this.disposed && rollout === this.state.rollout && !this.state.loading && this.executeRollback()
     });
   };
 
@@ -1319,6 +1310,8 @@ export default class OnlineUpgrade extends PureComponent {
         ...rollout,
         mode: 'rollback',
         phase: 'rolling_back',
+        finishedAt: undefined,
+        supervisorDiagnosticSummary: '', supervisorFailureReason: '',
         submissionFailed: false,
         regions: mergedRegions,
         rollbackHistory: Array.isArray(updatedRecord?.rollback_history) ? updatedRecord.rollback_history : (rollout.rollbackHistory || []),
@@ -1543,7 +1536,7 @@ export default class OnlineUpgrade extends PureComponent {
             waitingSupervisor: false,
             oldVersionAvailable: consensus.abortedRegions.every(item => item.state?.old_version_available === true),
             supervisorDiagnosticSummary: summary,
-            supervisorFailureReason: summary,
+            supervisorFailureReason: consensus.abortedRegions[0].state?.failure_reason || consensus.abortedRegions[0].state?.message || summary,
             submissionError: summary
           };
           this.persist(abortedRollout);
@@ -1838,410 +1831,221 @@ export default class OnlineUpgrade extends PureComponent {
 
   renderRolloutView(currentVersion) {
     const {
-      rollout, detail, detailLoading, restoring, restoreError, error, reconnecting,
-      verifyingPlatformVersion, verifiedPlatformVersion, elapsedSec,
-      showRolloutDetails, showRolloutNotes
+      rollout, detail, detailLoading, restoring, restoreError, error, reconnecting, loading,
+      verifyingPlatformVersion, verifiedPlatformVersion, elapsedSec, showRolloutDetails, showRolloutNotes
     } = this.state;
-    const Step = Steps && Steps.Step;
-    const allComponents = rollout.regions.reduce(
-      (list, region) => list.concat(Array.isArray(region.components) ? region.components : []),
-      []
-    );
-    const totalComponents = allComponents.length;
-    const doneComponents = allComponents.filter(item => item.status === 'Completed').length;
-    const percent = totalComponents ? Math.round((doneComponents / totalComponents) * 100) : 10;
-    const displayCurrentVersion = verifiedPlatformVersion || currentVersion;
-
-    if (rollout.phase === 'stale') {
-      const activeVersion = rollout.verifiedInstalledVersion || displayCurrentVersion;
-      return (
-        <section>
-          <div className={styles.completedCard}>
-            <Icon type="exclamation-circle" theme="filled" className={`${styles.statusIcon} ${styles.statusIconWarning}`} />
-            <div className={styles.completedTitle}>
-              {t('staleRecordTitle', { version: rollout.version })}
-            </div>
-            <div className={styles.completedDesc}>
-              {t('staleRecordDesc', { current: activeVersion, version: rollout.version })}
-            </div>
-            <div className={styles.completedActions}>
-              <Button type="primary" onClick={this.archiveStaleRecord}>
-                {t('archiveStaleRecord')}
-              </Button>
-              <Button onClick={this.poll}>
-                {t('refreshStatus')}
-              </Button>
-              <Button onClick={() => this.setState({ showRolloutDetails: !showRolloutDetails })}>
-                {showRolloutDetails ? t('hideTechDetails') : t('showTechDetails')}
-              </Button>
-            </div>
-          </div>
-          {showRolloutDetails && (
-            <div className={styles.section}>{this.renderRegionTables(rollout)}</div>
-          )}
-        </section>
+    const { phase, version, regions, startedAt, finishedAt } = rollout;
+    const pending = phase === 'pending' || phase === 'rolling_back';
+    const settled = ['completed', 'rolled_back', 'aborted', 'stale'].includes(phase);
+    const success = phase === 'completed' || phase === 'rolled_back';
+    const versionNow = rollout.verifiedInstalledVersion || verifiedPlatformVersion || currentVersion;
+    const rows = regions.map(region => regionProgress(region, rollout));
+    const total = rows.reduce((sum, row) => sum + row.total, 0);
+    const done = rows.reduce((sum, row) => sum + row.done, 0);
+    const elapsed = startedAt && formatElapsed(finishedAt ? (finishedAt - startedAt) / 1000
+      : elapsedSec || (Date.now() - startedAt) / 1000);
+    const guidance = pending || settled ? null : buildFailureGuidance(rollout);
+    const titles = {
+      completed: 'completedTitle', stale: 'staleRecordTitle', aborted: 'abortedCardTitle',
+      rolled_back: 'rolledBackTitle', rolling_back: 'rollingBackTitle', pending: 'upgradingTitle',
+      failed: rollout.mode === 'rollback' ? 'rollbackFailedShort' : 'failedTitle'
+    };
+    const refresh = () => {
+      if (rollout.mode === 'rollback') return this.pollRollback();
+      if (rollout.unverified || restoring) return this.restore();
+      return this.poll();
+    };
+    const returnAction = phase === 'aborted' ? this.archiveAbortedRecord
+      : phase === 'stale' ? this.archiveStaleRecord : this.dismissCompleted;
+    const stage = () => {
+      if (reconnecting) return restoring ? 'reconnectingRestore' : 'reconnecting';
+      if (phase === 'rolling_back') return rollout.autoRollingBack ? 'autoRollingBack' : 'rollbackProgress';
+      if (verifyingPlatformVersion) return 'verifyingPlatformVersion';
+      if (rollout.candidateVerifying) return 'candidateVerifying';
+      if (rollout.rollingOutSupervisor) return 'rollingOutSupervisor';
+      if (rollout.observingSupervisor) return 'observingSupervisor';
+      if (rollout.waitingSupervisor) return 'waitingSupervisorState';
+      return restoring ? 'restoring' : 'pending';
+    };
+    const result = () => {
+      if (phase === 'completed') return t('completedDesc', { current: versionNow, regions: regions.length, components: total });
+      if (phase === 'stale') return t('staleRecordDesc', { current: versionNow, version });
+      if (phase === 'aborted') return (
+        <>
+          <div>{conciseReason(rollout.supervisorFailureReason || rollout.submissionError)}</div>
+          {t(rollout.oldVersionAvailable ? 'abortedCardImpact' : 'oldUnknown')}
+        </>
       );
-    }
-
-    if (rollout.phase === 'aborted') {
-      const frozenElapsed = rollout.startedAt
-        ? t('elapsedLabel', { elapsed: formatElapsed(Math.max(0, Math.floor(((rollout.finishedAt || Date.now()) - rollout.startedAt) / 1000))) })
-        : '';
-      const primaryReason = summarizeChineseReason(rollout.supervisorFailureReason || rollout.submissionError || t('abortedBeforeCutoverTitle'));
-      return (
-        <section>
-          <div className={styles.completedCard}>
-            <Icon type="exclamation-circle" theme="filled" className={`${styles.statusIcon} ${styles.statusIconWarning}`} />
-            <div className={styles.completedTitle}>
-              {t('abortedCardTitle', { version: rollout.version })}
-              {frozenElapsed && <Tag style={{ marginLeft: 8 }}>{frozenElapsed}</Tag>}
-            </div>
-            <div className={styles.completedDesc}>
-              {`${primaryReason}。${t('abortedCardImpact')}`}
-            </div>
-            <div className={styles.completedActions}>
-              <Button type="primary" onClick={this.archiveAbortedRecord}>
-                {t('returnToVersionList')}
-              </Button>
-              <Button onClick={() => this.setState({ showRolloutDetails: !showRolloutDetails })}>
-                {showRolloutDetails ? t('hideTechDetails') : t('showTechDetails')}
-              </Button>
-            </div>
-          </div>
-          {showRolloutDetails && (
-            <div className={styles.section}>{this.renderRegionTables(rollout, { showImages: true })}</div>
-          )}
-        </section>
+      if (phase === 'rolled_back') return (
+        <>
+          {t('rolledBackDesc')}
+          {rollout.supervisorFailureReason && <div>{conciseReason(rollout.supervisorFailureReason)}</div>}
+        </>
       );
-    }
-
-    if (rollout.phase === 'rolled_back') {
-      return (
-        <section>
-          <div className={styles.completedCard}>
-            <Icon type="check-circle" theme="filled" className={styles.completedIcon} />
-            <div className={styles.completedTitle}>{t('rolledBackTitle')}</div>
-            <div className={styles.completedDesc}>
-              {rollout.supervisorFailureReason
-                ? `${t('rolledBackDesc')}（原因：${summarizeChineseReason(rollout.supervisorFailureReason)}）`
-                : t('rolledBackDesc')}
-            </div>
-            <div className={styles.completedActions}>
-              <Button type="primary" onClick={this.dismissCompleted}>{t('finishReturn')}</Button>
-              <Button onClick={() => this.setState({ showRolloutDetails: !showRolloutDetails })}>
-                {showRolloutDetails ? t('hideTechDetails') : t('showTechDetails')}
-              </Button>
-            </div>
-          </div>
-          {showRolloutDetails && (
-            <div className={styles.section}>{this.renderRegionTables(rollout, { showImages: true })}</div>
-          )}
-        </section>
+      if (guidance) return (
+        <>
+          <div>{guidance.where}</div>
+          <div>{guidance.impact} {guidance.next}</div>
+        </>
       );
-    }
-
-    if (rollout.phase === 'completed') {
-      return (
-        <section>
-          <div className={styles.completedCard}>
-            <Icon type="check-circle" theme="filled" className={styles.completedIcon} />
-            <div className={styles.completedTitle}>
-              {t('completedTitle', { version: rollout.version || displayCurrentVersion })}
-            </div>
-            <div className={styles.completedDesc}>
-              {t('completedDesc', {
-                current: displayCurrentVersion,
-                regions: rollout.regions.length,
-                components: totalComponents
-              })}
-            </div>
-            <div className={styles.completedActions}>
-              <Button type="primary" onClick={this.dismissCompleted}>
-                {t('finishReturn')}
-              </Button>
-              <Button onClick={() => this.setState({ showRolloutDetails: !showRolloutDetails })}>
-                {showRolloutDetails ? t('hideDetails') : t('showDetails')}
-              </Button>
-            </div>
-            <div className={styles.completedHint}>{t('completedHint')}</div>
-            {rollout.hadSubmissionError && (
-              <Alert
-                className={styles.section}
-                type="info"
-                showIcon
-                message={t('completedAfterSubmissionError')}
-              />
-            )}
-          </div>
-          {showRolloutDetails && (
-            <div className={styles.section}>
-              {rollout.legacy && <Alert className={styles.notice} type="warning" showIcon message={t('legacyScope')} />}
-              {this.renderRegionTables(rollout)}
-            </div>
-          )}
-        </section>
-      );
-    }
-
-    const isPending = rollout.phase === 'pending' || rollout.phase === 'rolling_back';
-    const isRollingBack = rollout.phase === 'rolling_back';
-    const isFailed = rollout.phase === 'failed';
-    const guidance = !isPending ? buildFailureGuidance(rollout) : null;
-    const stepStatus = isFailed ? 'error' : isPending ? 'process' : 'error';
-    const focusTitle = isRollingBack
-      ? t('rollingBackTitle')
-      : isPending
-        ? t('upgradingTitle', { version: rollout.version })
-        : isFailed
-          ? t('failedTitle', { version: rollout.version })
-          : t('unconfirmedTitle', { version: rollout.version });
-    const elapsedSeconds = rollout.startedAt
-      ? (rollout.finishedAt
-        ? Math.max(0, Math.floor((rollout.finishedAt - rollout.startedAt) / 1000))
-        : (elapsedSec || Math.floor((Date.now() - rollout.startedAt) / 1000)))
-      : 0;
-    const elapsedText = rollout.startedAt ? t('elapsedLabel', { elapsed: formatElapsed(elapsedSeconds) }) : '';
-
+      return t(stage());
+    };
+    const tone = pending ? 'pending' : success ? 'ready' : settled ? 'warning' : 'blocked';
+    const icons = { pending: 'loading', ready: 'check-circle', blocked: 'close-circle', warning: 'exclamation-circle' };
+    const showRefresh = !success && phase !== 'aborted';
+    const showCount = total > 0 && rows.every(row => row.total > 0) && !rollout.autoRollingBack;
     return (
       <section>
-        <div className={styles.focusCard}>
-          <div className={styles.focusHeader}>
-            <div className={styles.summaryMain}>
-              <Icon
-                type={isPending ? 'sync' : 'exclamation-circle'}
-                spin={isPending}
-                theme={isPending ? undefined : 'filled'}
-                className={`${styles.statusIcon} ${isPending ? styles.statusIconPrimary : isFailed ? styles.statusIconError : styles.statusIconWarning}`}
-              />
-              <div className={styles.summaryText}>
-                <div className={styles.summaryHeading}>
-                  <span>{focusTitle}</span>
-                  {elapsedText && <Tag>{elapsedText}</Tag>}
-                </div>
-                <div className={styles.versionRow}>
-                  <span>{t('current')}:</span>
-                  <span className={styles.versionCode}>{displayCurrentVersion}</span>
-                </div>
-              </div>
-            </div>
-            <div className={styles.actions}>
-              {rollout.version && (
-                <Button onClick={this.toggleRolloutNotes}>
-                  {showRolloutNotes ? t('hideNotes') : t('showNotes')}
-                </Button>
-              )}
-              <Button disabled={restoring && !reconnecting} onClick={() => (isRollingBack && rollout.mode === 'rollback' ? this.pollRollback() : (rollout.unverified || restoring ? this.restore() : this.poll()))}>
-                {t('refreshStatus')}
-              </Button>
-              {guidance?.canRetryFailed && (
-                <Button type="primary" onClick={this.confirmRetryFailed}>
-                  {t('retryFailedRegions')}
-                </Button>
-              )}
-              {guidance?.canSafeRollback && (
-                <Button type="danger" ghost onClick={this.confirmSafeRollback}>
-                  {t('safeRollback')}
-                </Button>
-              )}
-              {isPending && (
-                <Button onClick={() => this.setState({ showRolloutDetails: !showRolloutDetails })}>
-                  {showRolloutDetails ? t('hideTechDetails') : t('showTechDetails')}
-                </Button>
-              )}
-              {!isPending && (
-                <Button onClick={() => this.setState({ showRolloutDetails: !showRolloutDetails })}>
-                  {showRolloutDetails ? t('hideTechDetails') : t('showTechDetails')}
-                </Button>
-              )}
-              {!isPending && (
-                <Button type="danger" ghost onClick={this.confirmDismissRecord}>
-                  {t('dismissRecord')}
-                </Button>
-              )}
+        <div className={styles.updatePanel}>
+          <div role="status" aria-live="polite" className={styles.rolloutStatus}>
+            <Icon type={icons[tone]} className={styles[tone]} />
+            <div>
+              <strong className={styles.updateTitle}>{t(titles[phase] || 'unconfirmedTitle', { version })}</strong>
+              <div className={styles.updateHint}>{result()}</div>
             </div>
           </div>
-
-          {Steps && Step && (
-            <div className={styles.stepsWrap}>
-              <Steps size="small" current={verifyingPlatformVersion ? 2 : 1} status={stepStatus}>
-                <Step title={t('stepSubmit')} status={rollout.unverified ? 'error' : 'finish'} />
-                <Step title={t('stepRollout')} status={verifyingPlatformVersion ? 'finish' : undefined} />
-                <Step title={t('stepComplete')} />
-              </Steps>
-            </div>
-          )}
-
-          {isPending && (
+          {pending && (
             <div className={styles.progressWrap}>
               <div className={styles.progressMeta}>
-                <span>
-                  {reconnecting
-                    ? (restoring ? t('reconnectingRestore') : t('reconnecting'))
-                    : rollout.autoRollingBack
-                      ? t('autoRollingBack')
-                      : rollout.candidateVerifying
-                        ? t('candidateVerifying')
-                        : rollout.rollingOutSupervisor
-                          ? t('rollingOutSupervisor')
-                          : rollout.observingSupervisor
-                            ? t('observingSupervisor')
-                            : rollout.waitingSupervisor
-                              ? t('waitingSupervisorState')
-                              : verifyingPlatformVersion
-                                ? t('verifyingPlatformVersion')
-                                : restoring
-                                  ? t('restoring')
-                                  : t('pending')}
-                </span>
-                <span>
-                  {totalComponents ? t('progressCount', { done: doneComponents, total: totalComponents }) : t('regionLoading')}
-                </span>
+                <span>{showCount ? t('progressCount', { done, total }) : t('regionLoading')}</span>
+                {elapsed && <span>{t('elapsedLabel', { elapsed })}</span>}
               </div>
-              <Progress percent={verifyingPlatformVersion ? 99 : percent} status="active" showInfo={false} />
+              {showCount && <Progress percent={Math.min(99, Math.round(done * 100 / total))} status="active" showInfo={false} />}
             </div>
           )}
-
-          {guidance && (
-            <div className={styles.guidanceGrid}>
-              <div className={styles.guidanceItem}>
-                <div className={styles.guidanceLabel}>{t('failureWhere')}</div>
-                <div className={styles.guidanceValue}>{guidance.where}</div>
-              </div>
-              <div className={styles.guidanceItem}>
-                <div className={styles.guidanceLabel}>{t('failureImpact')}</div>
-                <div className={styles.guidanceValue}>{guidance.impact}</div>
-              </div>
-              <div className={styles.guidanceItem}>
-                <div className={styles.guidanceLabel}>{t('failurePlatformAction')}</div>
-                <div className={styles.guidanceValue}>{guidance.platformAction}</div>
-              </div>
-              <div className={styles.guidanceItem}>
-                <div className={styles.guidanceLabel}>{t('failureNextStep')}</div>
-                <div className={styles.guidanceValue}>{guidance.nextSteps}</div>
-              </div>
-            </div>
+          {!settled && rows.length > 0 && (
+            <ul className={styles.clusterList}>
+              {rows.map(row => (
+                <li key={row.name}>
+                  <span>{row.name}</span>
+                  <span>
+                    {showCount && <span className={styles.clusterCount}>{row.done} / {row.total}</span>}
+                    <Icon className={styles[row.tone]} type={row.tone === 'pending' ? 'clock-circle' : icons[row.tone]} />
+                    {t(row.label)}
+                  </span>
+                </li>
+              ))}
+            </ul>
           )}
-
-          {rollout.legacy && <Alert className={styles.section} type="warning" showIcon message={t('legacyScope')} />}
-          {restoreError && <Alert className={styles.section} type="warning" showIcon message={restoreError} />}
-          {error && <Alert className={styles.section} type="error" showIcon message={error} />}
+          {rollout.legacy && !success && <Alert className={styles.notice} type="warning" showIcon message={t('legacyScope')} />}
+          {restoreError && <Alert className={styles.notice} type="warning" showIcon message={conciseReason(restoreError)} />}
+          {error && !settled && !rollout.supervisorDiagnosticSummary && (
+            <Alert className={styles.notice} type="error" showIcon message={conciseReason(error)} />
+          )}
+          <div className={styles.updateFooter}>
+            <button className={styles.disclosure} type="button" aria-expanded={showRolloutDetails}
+              onClick={() => this.setState({ showRolloutDetails: !showRolloutDetails })}>
+              {showRolloutDetails ? t('hideTechDetails') : t('showTechDetails')}
+              <Icon type={showRolloutDetails ? 'up' : 'down'} />
+            </button>
+            <div className={styles.actions}>
+              {showRefresh && <Button disabled={loading || (restoring && !reconnecting)} onClick={refresh}>{t('refreshStatus')}</Button>}
+              {guidance?.canSafeRollback && (
+                <Button disabled={loading} onClick={this.confirmSafeRollback}>{t('safeRollback')}</Button>
+              )}
+              {guidance?.canRetryFailed && (
+                <Button disabled={loading} type="primary" onClick={this.confirmRetryFailed}>{t('retryFailedRegions')}</Button>
+              )}
+              {settled && (
+                <Button type="primary" onClick={returnAction}>
+                  {t(phase === 'stale' ? 'archiveStaleRecord' : phase === 'aborted' ? 'returnToVersionList' : 'finishReturn')}
+                </Button>
+              )}
+            </div>
+          </div>
         </div>
-
-        {showRolloutNotes && (
-          <Card size="small" className={styles.notesCard} title={`${t('notes')} · ${rollout.version}`}>
-            {detailLoading
-              ? <Spin />
-              : <div className={styles.markdown}><ReactMarkdown source={detail.body || t('emptyNotes')} /></div>}
-          </Card>
-        )}
-
-        {(isPending || showRolloutDetails) && (
+        {showRolloutDetails && (
           <div className={styles.section}>
-            {this.renderRegionTables(rollout, { showImages: showRolloutDetails })}
+            <div className={styles.actions}>
+              {version && <Button onClick={this.toggleRolloutNotes}>{t(showRolloutNotes ? 'hideNotes' : 'showNotes')}</Button>}
+              {guidance && <Button type="danger" ghost disabled={loading} onClick={this.confirmDismissRecord}>{t('dismissRecord')}</Button>}
+            </div>
+            {showRolloutNotes && (
+              <Card size="small" className={styles.section} title={t('notes')}>
+                {detailLoading ? <Spin /> : <div className={styles.markdown}><ReactMarkdown source={detail.body || t('emptyNotes')} /></div>}
+              </Card>
+            )}
+            {rollout.hadSubmissionError && phase === 'completed' && <p>{t('completedAfterSubmissionError')}</p>}
+            {!!guidance && (
+              <div className={styles.diagnostic}>
+                <strong>{t('failureWhere')}</strong>
+                <p>{error || restoreError || rollout.supervisorDiagnosticSummary || rollout.submissionError || guidance.where}</p>
+                <strong>{t('failureImpact')}</strong><p>{guidance.impact}</p>
+                <strong>{t('failurePlatformAction')}</strong><p>{rollout.recoveryPolicy?.reason || t('recordKept')}</p>
+                <strong>{t('failureNextStep')}</strong><p>{guidance.next}</p>
+              </div>
+            )}
+            {this.renderRegionTables(rollout)}
           </div>
         )}
-
-        <div className={styles.footer}>
-          <span className={styles.muted}>{t('targetHint')}</span>
-        </div>
       </section>
+    );
+  }
+
+  renderCheckDetails(preview) {
+    const regions = (preview.regions || []).filter(Boolean);
+    return (
+      <div className={styles.checkDetails}>
+        {preview.error && !regions.some(region => region.error) && <div>{preview.error}</div>}
+        {regions.map(region => {
+          const checks = checksOf(region);
+          const skipped = region.preflight_code === 'UPGRADE_PLANNING_ABORTED';
+          const names = Object.keys(region.targets || {});
+          return (
+            <section key={region.region_name}>
+              <strong>{region.region_name}</strong>
+              {names.length > 0 && <div className={styles.componentNames}>{t('componentsList', { names: names.join(', ') })}</div>}
+              {skipped ? <div>{t('checkSkipped')}</div> : (
+                <>
+                  {region.error && <div>{localizeMessage(region.error)}</div>}
+                  {!checks.length && !region.error && (
+                    <div>{t(regionBlocked(region) ? 'checkFail' : regionUnknown(region) ? 'checkUnknown' : 'checkPass')}</div>
+                  )}
+                  {checks.map((check, index) => (
+                    <div className={styles.checkLine} key={`${check.name}-${index}`}>
+                      <span>{localizeCheckName(check.name)}</span>
+                      <span>{t(check.status === 'pass' ? 'checkPass' : check.status === 'fail' ? 'checkFail'
+                        : check.code === 'IMAGE_PULL_NOT_PREPULLED' ? 'checkLater' : 'checkUnknown')}</span>
+                    </div>
+                  ))}
+                  {checks.some(check => check.message) && (
+                    <details className={styles.rawChecks}>
+                      <summary>{t('rawChecks')}</summary>
+                      {checks.map((check, index) => check.message && (
+                        <p key={`${check.name}-${index}`}>{localizeCheckName(check.name)} · {check.message}</p>
+                      ))}
+                    </details>
+                  )}
+                </>
+              )}
+            </section>
+          );
+        })}
+      </div>
     );
   }
 
   renderVersionView(currentVersion) {
     const {
       versions, version, detail, loading, detailLoading, preflightLoading, preflightPreview,
-      feedStatus, error, completedBannerVersion
+      feedStatus, error, completedBannerVersion, versionPanel
     } = this.state;
-    const Option = Select && Select.Option;
-    const preflightReady = Boolean(
-      preflightPreview && preflightPreview.version === version && preflightPreview.canUpgrade
-    );
-
-    if (loading && !versions.length) {
-      return (
-        <div className={styles.loadingWrap}>
-          <Spin />
-        </div>
-      );
-    }
-
-    if (feedStatus === 'up_to_date') {
-      return (
-        <div>
-          {completedBannerVersion && (
-            <Alert
-              className={styles.notice}
-              type="success"
-              showIcon
-              closable
-              onClose={() => this.setState({ completedBannerVersion: '' })}
-              message={t('completedBanner', { version: completedBannerVersion })}
-            />
-          )}
-          <div className={styles.summaryCard}>
-            <div className={styles.summaryMain}>
-              <Icon type="check-circle" theme="filled" className={`${styles.statusIcon} ${styles.statusIconSuccess}`} />
-              <div className={styles.summaryText}>
-                <div className={styles.summaryHeading}>
-                  <span>{t('upToDateTitle')}</span>
-                  <Tag color="green">{t('upToDateBadge')}</Tag>
-                </div>
-                <div className={styles.versionRow}>
-                  <span>{t('current')}:</span>
-                  <span className={styles.versionCode}>{currentVersion}</span>
-                </div>
-                <div className={styles.summaryDesc}>{t('upToDateDesc')}</div>
-              </div>
-            </div>
-            <div className={styles.actions}>
-              <Button loading={loading} onClick={() => this.loadVersions(undefined, true)}>
-                {t('checkUpdates')}
-              </Button>
-            </div>
-          </div>
-        </div>
-      );
-    }
-
-    if (feedStatus === 'unavailable' || (!loading && !versions.length)) {
-      return (
-        <div>
-          {completedBannerVersion && (
-            <Alert
-              className={styles.notice}
-              type="success"
-              showIcon
-              closable
-              onClose={() => this.setState({ completedBannerVersion: '' })}
-              message={t('completedBanner', { version: completedBannerVersion })}
-            />
-          )}
-          {error && <Alert className={styles.notice} type="error" showIcon message={error} />}
-          <div className={styles.summaryCard}>
-            <div className={styles.summaryMain}>
-              <Icon type="exclamation-circle" theme="filled" className={`${styles.statusIcon} ${styles.statusIconWarning}`} />
-              <div className={styles.summaryText}>
-                <div className={styles.summaryHeading}>{t('feedUnavailableTitle')}</div>
-                <div className={styles.versionRow}>
-                  <span>{t('current')}:</span>
-                  <span className={styles.versionCode}>{currentVersion}</span>
-                </div>
-                <div className={styles.summaryDesc}>{t('feedUnavailableDesc')}</div>
-              </div>
-            </div>
-            <div className={styles.actions}>
-              <Button loading={loading} onClick={() => this.loadVersions(undefined, true)}>
-                {t('retryCheck')}
-              </Button>
-            </div>
-          </div>
-        </div>
-      );
-    }
-
+    if (loading && !versions.length) return <div className={styles.loadingWrap}><Spin /></div>;
+    const latest = feedStatus === 'up_to_date';
+    const unavailable = feedStatus === 'unavailable' || !versions.length;
+    const busy = loading || detailLoading || preflightLoading;
+    const preview = !busy && version && preflightPreview?.version === version ? preflightPreview : null;
+    const summary = !busy && !preview
+      ? { tone: 'blocked', title: 'checkUnavailableTitle', reason: 'checkUnavailable' }
+      : describePreview(preview);
+    const icons = { pending: 'loading', ready: 'check-circle', blocked: 'close-circle', warning: 'exclamation-circle' };
+    const togglePanel = panel => this.setState({ versionPanel: versionPanel === panel ? '' : panel });
+    const recheck = () => this.loadVersions(undefined, true);
+    const showNotes = versionPanel === 'notes';
+    const showChecks = versionPanel === 'checks';
+    const count = preview?.regions?.length || 0;
     return (
-      <div>
+      <div className={styles.updatePanel}>
         {completedBannerVersion && (
           <Alert
             className={styles.notice}
@@ -2252,117 +2056,76 @@ export default class OnlineUpgrade extends PureComponent {
             message={t('completedBanner', { version: completedBannerVersion })}
           />
         )}
-        {error && <Alert className={styles.notice} type="error" showIcon message={error} />}
-        <div className={styles.summaryCard}>
-          <div className={styles.summaryMain}>
-            <div className={styles.summaryText}>
-              <div className={styles.summaryHeading}>
-                <span>{t('current')}</span>
-                <span className={styles.versionCode}>{currentVersion}</span>
-                <Tag color="blue">{t('newVersionsFound', { count: versions.length })}</Tag>
-              </div>
-              <div className={styles.summaryDesc}>{t('upgradableHint')}</div>
+        {latest || unavailable ? (
+          <div className={styles.versionHeader}>
+            <div>
+              <strong className={styles.updateTitle}>{t(latest ? 'upToDateTitle' : 'feedUnavailableTitle')}</strong>
+              <div className={styles.updateHint}>{t('current')} {currentVersion}</div>
+              {!latest && <div className={styles.updateHint}>{t('feedUnavailableDesc')}</div>}
             </div>
+            <Button loading={loading} onClick={recheck}>{t(latest ? 'checkUpdates' : 'retryCheck')}</Button>
           </div>
-          <div className={styles.toolbar}>
-            {Select && Option && (
-              <Select
-                className={styles.region}
-                value={version || undefined}
-                disabled={loading}
-                onChange={this.selectVersion}
-                placeholder={t('select')}
-              >
-                {versions.map(item => <Option key={item}>{item}</Option>)}
-              </Select>
-            )}
-            <div className={styles.actions}>
-              <Button loading={loading} onClick={() => this.loadVersions(undefined, true)}>
-                {t('refreshVersions')}
-              </Button>
-              {version && (
-                <Button loading={preflightLoading} onClick={() => this.runPreflightPreview(version)}>
-                  {t('preflightRecheck')}
-                </Button>
-              )}
-              <Button type="primary" disabled={loading || preflightLoading || !preflightReady || !version} onClick={this.confirm}>
-                {version ? t('upgradeToVersion', { version }) : t('submit')}
-              </Button>
-            </div>
-          </div>
-        </div>
-
-        {(preflightLoading || preflightPreview) && (
-          <Card
-            size="small"
-            className={styles.preflightCard}
-            title={
-              <div className={styles.regionHeader}>
-                <span>{t('preflightCardTitle')}</span>
-                {preflightPreview && (
-                  <Tag color={preflightPreview.status === 'ready' ? 'green' : preflightPreview.status === 'blocked' ? 'red' : 'orange'}>
-                    {preflightPreview.status === 'ready'
-                      ? t('preflightPassed')
-                      : preflightPreview.status === 'blocked'
-                        ? t('preflightBlocked')
-                        : t('preflightPartialUnknown')}
-                  </Tag>
-                )}
-              </div>
-            }
-          >
-            {preflightLoading ? (
-              <div className={styles.muted}>{t('preflightRunning')}</div>
-            ) : (
-              <div>
-                {preflightPreview.error && (
-                  <Alert className={styles.notice} type="error" showIcon message={preflightPreview.error} />
-                )}
-                {preflightPreview.regions?.length > 0 && (
-                  <div className={styles.muted}>
-                    {t('preflightImpact', {
-                      regions: preflightPreview.regions.length,
-                      components: Object.keys(preflightPreview.targets || {}).join('、')
-                    })}
-                  </div>
-                )}
-                <div className={styles.checkList}>
-                  {(preflightPreview.regions || []).map(reg => (
-                    <div key={reg.region_name} className={styles.checkRow}>
-                      <div>
-                        <strong>{reg.region_name}</strong>
-                        {reg.error && <div>{localizeMessage(reg.error)}</div>}
-                        {Array.isArray(reg.preflight?.checks) && reg.preflight.checks.map(chk => (
-                          <div key={`${reg.region_name}-${chk.name}`} className={styles.muted}>
-                            {localizeCheckName(chk.name)}：{chk.message}
-                          </div>
-                        ))}
-                      </div>
-                      <Tag color={!reg.success ? 'red' : reg.preflight?.status === 'unknown' ? 'orange' : 'green'}>
-                        {!reg.success ? t('checkFail') : reg.preflight?.status === 'unknown' ? t('checkUnknown') : t('checkPass')}
-                      </Tag>
-                    </div>
-                  ))}
+        ) : (
+          <>
+            <div className={styles.versionHeader}>
+              <div className={styles.versionPair}>
+                <div>
+                  <div className={styles.versionLabel}>{t('current')}</div>
+                  <div className={styles.versionValue}>{currentVersion}</div>
+                </div>
+                <Icon type="arrow-right" className={styles.versionArrow} />
+                <div>
+                  <div className={styles.versionLabel}>{t('newVersion')}</div>
+                  {versions.length > 1 && Select?.Option ? (
+                    <Select
+                      aria-label={t('select')}
+                      className={styles.versionSelect}
+                      value={version || undefined}
+                      disabled={loading}
+                      onChange={this.selectVersion}
+                      placeholder={t('select')}
+                      dropdownMatchSelectWidth={false}
+                    >
+                      {versions.map(item => <Select.Option key={item} value={item}>{item}</Select.Option>)}
+                    </Select>
+                  ) : <div className={styles.versionValue}>{version}</div>}
                 </div>
               </div>
-            )}
-          </Card>
-        )}
-
-        {detailLoading && (
-          <div className={styles.loadingWrap}>
-            <Spin />
-          </div>
-        )}
-        {!detailLoading && detail.tag_name && (
-          <Descriptions bordered column={1} className={styles.notesCard}>
-            <Descriptions.Item label={t('version')}>{detail.tag_name}</Descriptions.Item>
-            <Descriptions.Item label={t('notes')}>
-              <div className={styles.markdown}>
+              <button
+                type="button" className={styles.disclosure} disabled={detailLoading || loading || (!detail.tag_name && !detail.body)}
+                aria-expanded={showNotes} onClick={() => togglePanel('notes')}
+              >
+                {t('releaseChanges')} <Icon type={showNotes ? 'up' : 'down'} />
+              </button>
+            </div>
+            {showNotes && (
+              <div className={`${styles.releaseChanges} ${styles.markdown}`}>
                 <ReactMarkdown source={detail.body || t('emptyNotes')} />
               </div>
-            </Descriptions.Item>
-          </Descriptions>
+            )}
+            <div className={styles.decision} role="status" aria-live="polite">
+              <Icon type={icons[summary.tone]} className={styles[summary.tone]} />
+              <div>
+                <strong className={styles.updateTitle}>{t(summary.title)}</strong>
+                {summary.reason && <div className={styles.updateHint}>{decisionText(summary)}</div>}
+              </div>
+            </div>
+            {error && preview && <Alert className={styles.notice} type="error" showIcon message={error} />}
+            <div className={styles.updateFooter}>
+              {preview && (count > 0 || preview.error) && (
+                <button type="button" className={styles.disclosure} aria-expanded={showChecks} onClick={() => togglePanel('checks')}>
+                  {count > 1 ? t('clusterChecks', { count }) : t('checkDetails')} <Icon type={showChecks ? 'up' : 'down'} />
+                </button>
+              )}
+              <div className={styles.actions}>
+                <Button disabled={busy} onClick={recheck}>{t('preflightRecheck')}</Button>
+                <Button type="primary" disabled={!preview?.canUpgrade} onClick={this.confirm}>
+                  {t(summary.tone === 'warning' ? 'reviewUpgrade' : 'submit')}
+                </Button>
+              </div>
+            </div>
+            {showChecks && preview && this.renderCheckDetails(preview)}
+          </>
         )}
       </div>
     );

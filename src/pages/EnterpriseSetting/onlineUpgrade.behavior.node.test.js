@@ -56,13 +56,17 @@ function pageFixture(options = {}) {
   const values = options.values || new Map(), calls = [], timers = [], module = { exports: {} };
   const fakeRequire = name => {
     if (name === 'react') return React;
-    if (name === 'antd') return {};
+    if (name === 'antd') return {
+      Alert: 'alert', Button: 'button', Icon: 'i', Card: 'section', Progress: 'progress',
+      Table: 'table', Tag: 'span', Spin: 'span', ...options.antd
+    };
     if (name === 'dva') return { connect: () => Component => Component };
     if (name === 'react-markdown') return () => null;
     if (name === '@/utils/intl') return { formatMessage: ({ id }) => id };
     if (name === '../../utils/global') return { getCurrEnterpriseId: () => 'fixture-enterprise' };
     if (name === '../../utils/upgradeProtocol') return protocol;
     if (name === './onlineUpgradeRegions') return regions;
+    if (name === './onlineUpgradeChecks') return require(name);
     if (name.endsWith('.less')) return {};
     throw new Error(`Unexpected page dependency: ${name}`);
   };
@@ -510,6 +514,67 @@ test('runPreflightPreview surfaces blocked, partial-unknown, and ready states be
   assert.equal(legacyUnknown.page.state.preflightPreview.canUpgrade, true);
 });
 
+test('the upgrade page and confirmation both surface a risk without exposing raw check output', () => {
+  let dialog;
+  const { page } = pageFixture({ antd: {
+    Modal: { confirm: options => { dialog = options; } }, Button: 'button', Icon: 'i'
+  } });
+  const version = '6.13.3';
+  const checks = [
+    { name: 'operator_capability', status: 'unknown', code: 'LEGACY_OPERATOR_LIMITED_PROTECTION', message: 'long internal message' },
+    { name: 'target_images', status: 'unknown', code: 'IMAGE_PULL_NOT_PREPULLED' }
+  ];
+  const preview = { version, canUpgrade: true, regions: [{ region_name: 'one', success: true, preflight: { status: 'unknown', checks } }] };
+  page.setState({ loading: false, versions: [version], version, preflightPreview: preview });
+  const text = () => collectText(page.renderVersionView('6.13.2')).join(' ');
+  assert.match(text(), /onlineUpgrade.limitedProtection/);
+  assert.doesNotMatch(text(), /long internal message|onlineUpgrade.preflightPassed/);
+  page.setState({ versionPanel: 'checks' });
+  assert.match(text(), /long internal message/);
+  page.confirm();
+  assert.match(collectText(dialog.content).join(' '), /onlineUpgrade.limitedProtection/);
+  let submitted = false;
+  page.start = () => { submitted = true; };
+  page.setState({ preflightPreview: { ...preview, canUpgrade: false } });
+  dialog.onOk();
+  assert.equal(submitted, false);
+});
+
+test('only the known deferred download check is safe to explain as a later check', () => {
+  const { describePreview } = require('./onlineUpgradeChecks');
+  const summary = code => describePreview({
+    canUpgrade: true, regions: [{ success: true, preflight: {
+      status: 'unknown', checks: [{ status: 'unknown', code, name: 'target_images' }]
+    } }]
+  });
+  assert.equal(summary('IMAGE_PULL_NOT_PREPULLED').reason, 'deferredCheck');
+  assert.equal(summary('TARGET_IMAGES_UNSPECIFIED').tone, 'warning');
+  assert.equal(summary('UNRECOGNIZED').tone, 'warning');
+});
+
+test('a blocked upgrade names the cluster with low space instead of the skipped one', () => {
+  const { describePreview } = require('./onlineUpgradeChecks');
+  const result = describePreview({ canUpgrade: false, regions: [
+    { region_name: 'one', success: false, preflight_code: 'UPGRADE_PLANNING_ABORTED' },
+    { region_name: 'two', success: false, preflight_code: 'NODE_DISK_PRESSURE' }
+  ] });
+  assert.equal(result.region, 'two');
+  assert.equal(result.reason, 'diskFull');
+});
+
+test('an old check cannot enable an upgrade while the newly selected version is being loaded', async () => {
+  let finish;
+  const { page } = pageFixture({ reply: payload => payload.operation === 'plan'
+    ? new Promise(resolve => { finish = resolve; }) : Promise.reject(new Error('details unavailable')) });
+  const first = page.runPreflightPreview('6.13.3');
+  await settle();
+  await page.selectVersion('6.13.4');
+  finish({ response_data: { data: { success: true, regions: names.map(region_name => ({ region_name, success: true })) } } });
+  await first;
+  assert.equal(page.state.preflightPreview, null);
+  assert.equal(page.state.preflightLoading, false);
+});
+
 test('cluster A Completed and cluster B ImagePullBackOff shows 4-part guidance, exposes retry B without restarting A, and supports safe rollback', async () => {
   const fixture = await submitted({
     reply: payload => {
@@ -565,14 +630,19 @@ test('cluster A Completed and cluster B ImagePullBackOff shows 4-part guidance, 
   await fixture.page.poll(); await settle();
   assert.equal(fixture.page.state.rollout.phase, 'failed');
 
-  // Inspect rendered tree directly: 4-part guidance + retryFailed button + safeRollback button MUST appear,
-  // while raw technical component tables stay folded until user clicks showTechDetails.
   const rendered = fixture.page.render();
   const texts = collectText(rendered).join('\n');
-  assert.equal(texts.includes('onlineUpgrade.failureWhere'), true);
-  assert.equal(texts.includes('onlineUpgrade.failureImpact'), true);
-  assert.equal(texts.includes('onlineUpgrade.failurePlatformAction'), true);
-  assert.equal(texts.includes('onlineUpgrade.failureNextStep'), true);
+  assert.match(texts, /onlineUpgrade.failureAt/);
+  assert.match(texts, /onlineUpgrade.retryAdvice/);
+  assert.match(texts, /onlineUpgrade.statusCompleted/);
+  assert.match(texts, /onlineUpgrade.statusFailed/);
+  assert.doesNotMatch(texts, /registry.invalid|ImagePullBackOff|onlineUpgrade.dismissRecord/);
+  fixture.page.state.showRolloutDetails = true;
+  const details = collectText(fixture.page.render()).join('\n');
+  for (const key of ['failureWhere', 'failureImpact', 'failurePlatformAction', 'failureNextStep', 'dismissRecord']) {
+    assert.ok(details.includes('onlineUpgrade.' + key));
+  }
+  fixture.page.state.showRolloutDetails = false;
   assert.equal(texts.includes('onlineUpgrade.retryFailedRegions'), true);
   assert.equal(texts.includes('onlineUpgrade.safeRollback'), true);
   assert.equal(texts.includes('onlineUpgrade.showTechDetails'), true);
@@ -681,6 +751,7 @@ test('real unpatched page.request preserves structured 409 previewFailure, disab
     if (name === '../../utils/global') return { getCurrEnterpriseId: () => 'fixture-enterprise' };
     if (name === '../../utils/upgradeProtocol') return protocol;
     if (name === './onlineUpgradeRegions') return regions;
+    if (name === './onlineUpgradeChecks') return require(name);
     if (name.endsWith('.less')) return {};
     throw new Error(`Unexpected dep: ${name}`);
   };
@@ -808,8 +879,9 @@ test('failure guidance reports factual observed cluster state and never fabricat
   const texts = collectText(fixture.page.render()).join('\n');
   assert.equal(texts.includes('现有业务正常'), false);
   assert.equal(texts.includes('旧版入口仍可继续操作'), false);
-  assert.equal(texts.includes('集群 one 状态待核实'), true);
-  assert.equal(texts.includes('旧版本入口与存量业务状态待核实'), true);
+  assert.match(texts, /one[\s\S]*onlineUpgrade.statusUpgrading/);
+  assert.match(texts, /onlineUpgrade.oldUnknown/);
+  assert.doesNotMatch(texts, /onlineUpgrade.oldStillAvailable|onlineUpgrade.statusCompleted/);
 });
 
 test('restore recovers in-progress server rolling_back across refresh and confirms rollback_complete before marking rolled_back', async () => {
@@ -1406,8 +1478,9 @@ test('RollingOut vs Observing status banner is distinct at 0/4 and hides long im
   assert.equal(topRollingText.includes('onlineUpgrade.observingSupervisor'), false);
   // Long image URL column is hidden on top layer until technical details are expanded!
   const topTables = findTables(topTree);
-  assert.equal(topTables.length > 0, true);
-  assert.equal(topTables.some(tbl => tbl.props.columns.some(col => col.dataIndex === 'target_image')), false);
+  assert.equal(topTables.length, 0);
+  assert.match(topRollingText, /one[\s\S]*onlineUpgrade.statusUpgrading/);
+  assert.doesNotMatch(topRollingText, /registry.invalid|onlineUpgrade.statusCompleted/);
 
   f.page.state.showRolloutDetails = true;
   const expandedTree = f.page.render();
