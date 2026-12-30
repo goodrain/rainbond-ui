@@ -603,7 +603,7 @@ function resolveBuildWindowPresentation({
     handoff = (diagnosis && diagnosis.handoff) || '';
     statusNote = isHistorical
       ? '历史记录仅反映当时的任务，当前组件配置可能已变更，请结合日志证据核实。'
-      : '本次新版本未部署，原有运行实例状态保留不变。';
+      : '本次构建失败，未生成可部署的新版本。当前服务运行情况可在组件总览查看。';
 
     const nextAction = diagnosis && diagnosis.next_action ? diagnosis.next_action : 'none';
     if (nextAction === 'check_source') {
@@ -691,7 +691,7 @@ function resolveBuildWindowPresentation({
     diagnosis,
     actions,
     upgradeDispatchFailed,
-    showSupportFooter: state === 'failed' || upgradeDispatchFailed,
+    showSupportFooter: Boolean(handoff),
     shouldDefaultCollapseLogs: false
   };
 }
