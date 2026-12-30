@@ -255,20 +255,9 @@ class BuildProcessPanel extends PureComponent {
             </div>
           )}
 
-          {presentation.handoff ? (
+          {presentation.handoff && (
             <div className={styles.handoffBox}>{presentation.handoff}</div>
-          ) : presentation.showSupportFooter ? (
-            <div className={styles.handoffBox}>
-              仍未解决？
-              <a
-                onClick={() => this.handleActionClick('copy_summary')}
-                style={{ margin: '0 4px' }}
-              >
-                复制诊断信息
-              </a>
-              联系平台技术支持协助排查。
-            </div>
-          ) : null}
+          )}
         </div>
 
         {copyPreviewVisible && (

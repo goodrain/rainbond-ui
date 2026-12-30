@@ -297,7 +297,11 @@ test('buildStageItems never ticks unobserved preceding stages and honors Git clo
   assert.equal(presentation.title, '拉取代码失败，无法访问 Git 仓库');
   assert.ok(presentation.description.includes('核对仓库地址'));
   assert.equal(presentation.handoff, '');
-  assert.equal(presentation.showSupportFooter, true);
+  assert.equal(presentation.showSupportFooter, false);
+  assert.equal(
+    presentation.statusNote,
+    '本次构建失败，未生成可部署的新版本。当前服务运行情况可在组件总览查看。'
+  );
   assert.equal(presentation.actions[0].key, 'check_source');
   assert.equal(presentation.actions[1].label, '定位报错（3 处）');
 
