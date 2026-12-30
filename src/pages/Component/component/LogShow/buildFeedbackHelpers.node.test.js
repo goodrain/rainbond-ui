@@ -7,6 +7,7 @@ const {
   findEvidenceLineIndex,
   findEvidenceMatches,
   isEligibleManualBuildService,
+  parseBuildPreflightResult,
   parseDeploySubmissionResult,
   resolveBuildWindowPresentation,
   resolveOverviewBuildSummary
@@ -378,4 +379,47 @@ test('resolveOverviewBuildSummary separates unconfirmed submit, accepted submit,
 
   const stageItems = buildStageItems({ stage: 'unknown', state: 'submitted', serviceSource: 'source_code' });
   assert.deepEqual(stageItems, [{ key: 'submitted', label: '等待进展', status: 'active' }]);
+});
+
+test('extractRealtimeBuildProgress transitions npm retry to compile and parseBuildPreflightResult fails open safely', () => {
+  const logs = [
+    { message: 'npm ci' },
+    { message: 'npm warn retry ETIMEDOUT registry.npmjs.org' },
+    { message: 'added 420 packages in 28s' },
+    { message: '> tsc && vite build' },
+    { message: "src/App.tsx(12,5): error TS2322: Type 'string' is not assignable to type 'number'." }
+  ];
+  const progress = extractRealtimeBuildProgress(logs);
+  assert.equal(progress.stage, 'compile');
+  assert.deepEqual(progress.observedStages, ['dependencies', 'compile']);
+
+  assert.deepEqual(parseBuildPreflightResult(null), { hasIssues: false, canProceed: true, items: [] });
+  assert.deepEqual(
+    parseBuildPreflightResult({
+      bean: {
+        eligible: true,
+        can_proceed: true,
+        items: [{ level: 'warning', code: 'mutable_image_tag', title: '未锁定版本' }]
+      }
+    }),
+    {
+      hasIssues: true,
+      canProceed: true,
+      items: [{ level: 'warning', code: 'mutable_image_tag', title: '未锁定版本' }]
+    }
+  );
+  assert.deepEqual(
+    parseBuildPreflightResult({
+      bean: {
+        eligible: true,
+        can_proceed: false,
+        items: [{ level: 'error', code: 'invalid_git_url', title: '仓库地址格式无效' }]
+      }
+    }),
+    {
+      hasIssues: true,
+      canProceed: false,
+      items: [{ level: 'error', code: 'invalid_git_url', title: '仓库地址格式无效' }]
+    }
+  );
 });

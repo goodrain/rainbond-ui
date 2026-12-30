@@ -2457,6 +2457,22 @@ export async function getComponentBuildDetail(body = {}, handleError) {
   );
 }
 
+/*
+  单组件构建前只读配置预检（零外网调用，失败时前端默认放行不阻塞正常构建）
+*/
+export async function getComponentBuildPreflight(body = {}, handleError) {
+  return request(
+    `${apiconfig.baseUrl}/console/teams/${body.team_name}/apps/${body.service_alias}/build-preflight`,
+    {
+      method: 'get',
+      handleError,
+      timeout: 3000,
+      showMessage: false,
+      showLoading: false
+    }
+  );
+}
+
 export async function getMavensettings(body = {}) {
   return request(
     `${apiconfig.baseUrl}/console/enterprise/${body.enterprise_id}/regions/${body.region_name}/mavensettings`,
