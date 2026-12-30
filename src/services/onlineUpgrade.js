@@ -74,11 +74,19 @@ export async function submitOnlineUpgrade(targets, expectedRegionNames, version 
   return onlineRequest('/console/update', { method: 'post', data: JSON.stringify(targets), headers, timeout: 60000 });
 }
 
-export async function retryFailedOnlineUpgrade(targets, version = '') {
+export async function retryFailedOnlineUpgrade(targets, version = '', regions = [], recordId = '', batchId = '') {
   if (!validOnlineUpgradeTargets(targets)) return failureResponse();
+  const normalizedRegions = Array.isArray(regions)
+    ? Array.from(new Set(regions.filter(name => typeof name === 'string' && /^[A-Za-z0-9_-]+$/.test(name))))
+    : [];
+  const normalizedRecordId = typeof recordId === 'string' ? recordId.trim() : '';
+  const normalizedBatchId = typeof batchId === 'string' ? batchId.trim() : '';
   const headers = {
     'X-Upgrade-Retry-Failed': 'true',
-    ...(version ? { 'X-Upgrade-Version': version } : {})
+    ...(version ? { 'X-Upgrade-Version': version } : {}),
+    ...(normalizedRecordId ? { 'X-Upgrade-Record-Id': normalizedRecordId } : {}),
+    ...(normalizedBatchId ? { 'X-Upgrade-Batch-Id': normalizedBatchId } : {}),
+    ...(normalizedRegions.length ? { 'X-Upgrade-Retry-Regions': normalizedRegions.join(',') } : {})
   };
   return onlineRequest('/console/update?retry_failed_only=true', {
     method: 'post',
@@ -135,14 +143,14 @@ export function getOnlineUpgradeImages(version) {
   return onlineRequest(`/console/update/versions/${encodeURIComponent(version)}/images`, { method: 'get' });
 }
 
-export function requestOnlineUpgrade({ operation, version, region, regions, targets, expectedRegionNames, action, recordId } = {}) {
+export function requestOnlineUpgrade({ operation, version, region, regions, targets, expectedRegionNames, action, recordId, batchId } = {}) {
   switch (operation) {
     case 'versions': return getOnlineUpgradeVersions();
     case 'details': return getOnlineUpgradeVersion(version);
     case 'images': return getOnlineUpgradeImages(version);
     case 'plan': return getOnlineUpgradePlan(targets, expectedRegionNames);
     case 'start': return submitOnlineUpgrade(targets, expectedRegionNames, version);
-    case 'retryFailed': return retryFailedOnlineUpgrade(targets, version);
+    case 'retryFailed': return retryFailedOnlineUpgrade(targets, version, regions, recordId, batchId);
     case 'rollback': return rollbackOnlineUpgrade(regions, recordId);
     case 'status': return getOnlineUpgradeStatus(region, targets);
     case 'record': return getOnlineUpgradeRecord();

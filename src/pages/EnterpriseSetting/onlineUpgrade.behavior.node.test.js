@@ -1838,3 +1838,223 @@ test('auto-polling recovers from transient 502 Console restart and stalled fetch
   assert.equal(f.page.state.verifiedPlatformVersion, 'v6.13.0');
   assert.equal(f.values.get(f.page.storageKey()), undefined);
 });
+
+test('confirmRetryFailed pins modal-confirmed regions, recordId and batchId (including server restore) and forwards headers via service', async () => {
+  let dialog = null;
+  const fixture = pageFixture({
+    formatMessage: ({ id }, params = {}) => (params && params.regions ? `${id}:${params.regions}` : id),
+    antd: { Modal: { confirm: options => { dialog = options; } } },
+    reply: payload => {
+      if (payload.operation === 'retryFailed') {
+        return {
+          __onlineUpgradeRequestFailure: true,
+          _code: 409,
+          status_code: 409,
+          response_data: {
+            code: 409,
+            msg_show: '当前升级任务的执行批次已变化，请刷新页面核实最新结果后重新确认'
+          }
+        };
+      }
+      return {};
+    }
+  });
+  const basePlan = plan();
+  const initialRollout = {
+    recordId: 'rec-confirm-1',
+    submissionBatchId: 'batch-round-1',
+    version: 'v6.13.3',
+    targets,
+    expectedRegionNames: ['one', 'two'],
+    plan: basePlan,
+    regions: [
+      {
+        ...basePlan.regions[0],
+        success: true,
+        components: Object.entries(basePlan.regions[0].targets).map(([name, target_image]) => ({ name, target_image, status: 'Completed' }))
+      },
+      {
+        ...basePlan.regions[1],
+        success: false,
+        error: 'ImagePullBackOff',
+        components: Object.entries(basePlan.regions[1].targets).map(([name, target_image]) => ({ name, target_image, status: 'Failed' }))
+      }
+    ],
+    phase: 'failed',
+    rollbackHistory: [{ status: 'failed', message: 'initial rollback' }]
+  };
+  fixture.page.setState({ rollout: initialRollout, loading: false });
+
+  // 1. Open confirmation modal when only cluster 'two' failed -> confirm sends regions=['two'], recordId='rec-confirm-1', batchId='batch-round-1'.
+  fixture.page.confirmRetryFailed();
+  assert.ok(dialog, 'expected Modal.confirm to open');
+  assert.ok(String(dialog.content).includes('two'));
+  assert.ok(!String(dialog.content).includes('one'));
+
+  await dialog.onOk();
+  await settle();
+  const retryCalls = fixture.calls.filter(c => c.operation === 'retryFailed');
+  assert.equal(retryCalls.length, 1);
+  assert.deepEqual(Array.from(retryCalls[0].regions), ['two']);
+  assert.equal(retryCalls[0].recordId, 'rec-confirm-1');
+  assert.equal(retryCalls[0].batchId, 'batch-round-1');
+  assert.ok(fixture.page.state.error.includes('执行批次已变化'));
+
+  // 2. If rollout changes while the modal is open, confirming stale dialog sends ZERO requests.
+  dialog = null;
+  fixture.page.confirmRetryFailed();
+  assert.ok(dialog);
+  fixture.page.setState({
+    rollout: {
+      ...initialRollout,
+      submissionBatchId: 'batch-round-2',
+      regions: initialRollout.regions.map(r => ({ ...r, success: false }))
+    }
+  });
+  await dialog.onOk();
+  await settle();
+  assert.equal(fixture.calls.filter(c => c.operation === 'retryFailed').length, 1);
+
+  // 3. Restoring a partial_failed record from GET /console/update/record preserves submission.batch_id into retry dialog.
+  let restoreDialog = null;
+  const restoredPlan = plan();
+  const partialReceipt = receipt(restoredPlan, data => {
+    data.success = false;
+    data.regions[1].success = false;
+    data.regions[1].error = 'B failed';
+  });
+  const restoreFixture = pageFixture({
+    formatMessage: ({ id }, params = {}) => (params && params.regions ? `${id}:${params.regions}` : id),
+    antd: { Modal: { confirm: options => { restoreDialog = options; } } },
+    reply: payload => {
+      if (payload.operation === 'record') {
+        const rec = {
+          record_id: 'rec-restored-1',
+          version: 'v6.13.3',
+          status: 'partial_failed',
+          original_targets: targets,
+          expected_regions: ['one', 'two'],
+          plan: restoredPlan,
+          submission: { batch_id: 'batch-from-server-1', success: false, regions: partialReceipt.response_data.data.regions },
+          submission_receipt: partialReceipt,
+          recovery_policy: { can_retry_failed_regions: true, failed_regions: ['two'] }
+        };
+        return { response_data: { code: 200, data: { record: rec, bean: rec } } };
+      }
+      if (payload.operation === 'images') return { response_data: targets };
+      if (payload.operation === 'retryFailed') {
+        return {
+          __onlineUpgradeRequestFailure: true,
+          _code: 409,
+          status_code: 409,
+          response_data: { code: 409, msg_show: 'batch mismatch' }
+        };
+      }
+      return {};
+    }
+  });
+  restoreFixture.page.setState({ loading: false });
+  await restoreFixture.page.restore();
+  await settle();
+  assert.equal(restoreFixture.page.state.rollout.recordId, 'rec-restored-1');
+  assert.equal(restoreFixture.page.state.rollout.submissionBatchId, 'batch-from-server-1');
+  restoreFixture.page.confirmRetryFailed();
+  assert.ok(restoreDialog, 'expected restored partial_failed rollout to open retry dialog');
+  await restoreDialog.onOk();
+  await settle();
+  const restoredRetry = restoreFixture.calls.filter(c => c.operation === 'retryFailed');
+  assert.equal(restoredRetry.length, 1);
+  assert.equal(restoredRetry[0].recordId, 'rec-restored-1');
+  assert.equal(restoredRetry[0].batchId, 'batch-from-server-1');
+  assert.deepEqual(Array.from(restoredRetry[0].regions), ['two']);
+
+  // 3b. Refreshing a browser whose localStorage holds an older batch syncs to the server's newer batch_id.
+  let refreshedDialog = null;
+  const refreshedFixture = pageFixture({
+    values: restoreFixture.values,
+    formatMessage: ({ id }, params = {}) => (params && params.regions ? `${id}:${params.regions}` : id),
+    antd: { Modal: { confirm: options => { refreshedDialog = options; } } },
+    reply: payload => {
+      if (payload.operation === 'record') {
+        const rec = {
+          record_id: 'rec-restored-1',
+          version: 'v6.13.3',
+          status: 'partial_failed',
+          original_targets: targets,
+          expected_regions: ['one', 'two'],
+          plan: restoredPlan,
+          submission: { batch_id: 'batch-from-server-2', success: false, regions: partialReceipt.response_data.data.regions },
+          submission_receipt: partialReceipt,
+          recovery_policy: { can_retry_failed_regions: true, failed_regions: ['two'] }
+        };
+        return { response_data: { code: 200, data: { record: rec, bean: rec } } };
+      }
+      if (payload.operation === 'images') return { response_data: targets };
+      if (payload.operation === 'retryFailed') {
+        return receipt(restoredPlan, data => {
+          data.upgrade_record = { record_id: 'rec-restored-1', submission: { batch_id: 'batch-from-server-3' } };
+        });
+      }
+      return {};
+    }
+  });
+  refreshedFixture.page.setState({ loading: false });
+  await refreshedFixture.page.restore();
+  await settle();
+  assert.equal(refreshedFixture.page.state.rollout.submissionBatchId, 'batch-from-server-2');
+  refreshedFixture.page.confirmRetryFailed();
+  assert.ok(refreshedDialog, 'expected refreshed partial_failed rollout to open retry dialog');
+  await refreshedDialog.onOk();
+  await settle();
+  const refreshedRetry = refreshedFixture.calls.filter(c => c.operation === 'retryFailed');
+  assert.equal(refreshedRetry.length, 1);
+  assert.equal(refreshedRetry[0].recordId, 'rec-restored-1');
+  assert.equal(refreshedRetry[0].batchId, 'batch-from-server-2');
+  assert.deepEqual(Array.from(refreshedRetry[0].regions), ['two']);
+
+  // 4. Verify src/services/onlineUpgrade.js forwards X-Upgrade-Record-Id, X-Upgrade-Batch-Id, and X-Upgrade-Retry-Regions.
+  const serviceSrc = fs.readFileSync(path.join(__dirname, '../../services/onlineUpgrade.js'), 'utf8');
+  const transpiled = babel.transformSync(serviceSrc, {
+    filename: 'onlineUpgrade.service.js',
+    babelrc: false,
+    configFile: false,
+    presets: [[require('@umijs/deps/compiled/babel/preset-env').default, { targets: { node: 'current' }, modules: 'commonjs' }]]
+  }).code;
+  const httpCalls = [];
+  const svcExports = {};
+  const svcModule = { exports: svcExports };
+  vm.runInNewContext(transpiled, {
+    module: svcModule,
+    exports: svcExports,
+    require: id => {
+      if (id === '../../config/api.config') return { __esModule: true, default: { baseUrl: 'https://console.example.invalid' } };
+      if (id === '../utils/request') {
+        return {
+          __esModule: true,
+          default: async (url, opts) => {
+            httpCalls.push({ url, opts });
+            return { code: 200, data: { success: true } };
+          }
+        };
+      }
+      if (id === '../utils/upgradeProtocol') return require('../../utils/upgradeProtocol');
+      return require(id);
+    }
+  });
+  await svcModule.exports.requestOnlineUpgrade({
+    operation: 'retryFailed',
+    version: 'v6.13.3',
+    targets,
+    regions: ['two'],
+    recordId: 'rec-confirm-1',
+    batchId: 'batch-round-1'
+  });
+  assert.equal(httpCalls.length, 1);
+  assert.equal(httpCalls[0].url, 'https://console.example.invalid/console/update?retry_failed_only=true');
+  assert.equal(httpCalls[0].opts.headers['X-Upgrade-Retry-Failed'], 'true');
+  assert.equal(httpCalls[0].opts.headers['X-Upgrade-Version'], 'v6.13.3');
+  assert.equal(httpCalls[0].opts.headers['X-Upgrade-Record-Id'], 'rec-confirm-1');
+  assert.equal(httpCalls[0].opts.headers['X-Upgrade-Batch-Id'], 'batch-round-1');
+  assert.equal(httpCalls[0].opts.headers['X-Upgrade-Retry-Regions'], 'two');
+  assert.deepEqual(JSON.parse(httpCalls[0].opts.data), targets);
+});
