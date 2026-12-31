@@ -3115,7 +3115,7 @@ const CreateComponentModal = ({ visible, onCancel, dispatch, currentEnterprise, 
         width={
           currentView === 'imageRepo'
             ? 860
-            : currentView === 'thirdList'
+            : (currentView === 'thirdList' || (currentView === 'form' && currentFormType === 'docker-compose'))
               ? 700
               : 600
         }
