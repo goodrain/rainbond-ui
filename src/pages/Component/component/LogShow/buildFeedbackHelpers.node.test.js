@@ -76,13 +76,13 @@ test('extractRealtimeBuildProgress detects stage, silence, scheduling, upgrade d
   assert.equal(dispatchFail.upgradeDispatchFailed, true);
 });
 
-test('resolveBuildWindowPresentation enforces exact Batch 1 wording across all states and roles', () => {
+test('resolveBuildWindowPresentation uses concise success wording across all states and roles', () => {
   const noAutoUpgrade = resolveBuildWindowPresentation({
     buildDetail: { state: 'succeeded', stage: 'push_image', build_version: '202612301001' },
     upgradeRequested: false,
     isHistorical: false
   });
-  assert.equal(noAutoUpgrade.title, '已生成版本，本次未自动部署');
+  assert.equal(noAutoUpgrade.title, '构建成功（未自动部署）');
   assert.equal(noAutoUpgrade.shouldDefaultCollapseLogs, false);
   assert.equal(noAutoUpgrade.actions[0].key, 'versions');
 
@@ -91,16 +91,16 @@ test('resolveBuildWindowPresentation enforces exact Batch 1 wording across all s
     upgradeRequested: true,
     isHistorical: false
   });
-  assert.equal(autoUpgradeSet.title, '构建成功。本次已设置自动升级，部署结果待确认');
-  assert.ok(!autoUpgradeSet.title.includes('已发起自动升级'));
-  assert.ok(!autoUpgradeSet.title.includes('已上线'));
+  assert.equal(autoUpgradeSet.title, '构建成功，已触发滚动更新');
+  assert.ok(!autoUpgradeSet.title.includes('部署结果待确认'));
 
   const historicalSuccess = resolveBuildWindowPresentation({
     buildDetail: { state: 'succeeded', stage: 'push_image', build_version: '202612291000' },
     upgradeRequested: undefined,
     isHistorical: true
   });
-  assert.equal(historicalSuccess.title, '构建成功，部署结果待确认');
+  assert.equal(historicalSuccess.title, '构建成功');
+  assert.ok(!historicalSuccess.description.includes('部署结果待确认'));
 
   const dispatchFailed = resolveBuildWindowPresentation({
     buildDetail: {
@@ -381,6 +381,34 @@ test('resolveOverviewBuildSummary separates unconfirmed submit, accepted submit,
   assert.equal(superseded.state, 'failed');
   assert.equal(superseded.summary, '拉取源镜像失败');
   assert.equal(superseded.operator, 'bob');
+
+  // Settled successful builds must not linger as a permanent overview banner.
+  assert.equal(
+    resolveOverviewBuildSummary({
+      submittedTask: null,
+      latestBuild: { event_id: 'evt-ok', state: 'succeeded', build_version: '20261231143157' },
+      isSupportedComponent: true
+    }),
+    null
+  );
+  assert.equal(
+    resolveOverviewBuildSummary({
+      submittedTask: { status: 'accepted', eventId: 'evt-ok', state: 'succeeded', upgradeRequested: true },
+      latestBuild: { event_id: 'evt-ok', state: 'succeeded', build_version: '20261231143157' },
+      isSupportedComponent: true
+    }),
+    null
+  );
+
+  // Upgrade dispatch failure still surfaces a dismissible warning banner.
+  const dispatchWarn = resolveOverviewBuildSummary({
+    submittedTask: { status: 'accepted', eventId: 'evt-warn', state: 'succeeded', upgradeDispatchFailed: true },
+    latestBuild: { event_id: 'evt-warn', state: 'succeeded', build_version: '20261231143158' },
+    isSupportedComponent: true
+  });
+  assert.equal(dispatchWarn.tone, 'warning');
+  assert.equal(dispatchWarn.badge, '自动升级派发失败');
+  assert.equal(dispatchWarn.dismissible, true);
 
   const stageItems = buildStageItems({ stage: 'unknown', state: 'submitted', serviceSource: 'source_code' });
   assert.deepEqual(stageItems, [{ key: 'submitted', label: '等待进展', status: 'active' }]);
