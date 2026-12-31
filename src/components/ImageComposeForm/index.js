@@ -1,4 +1,4 @@
-import { Button, Card, Form, Input, Radio, Upload, Icon, message } from 'antd';
+import { Alert, Button, Card, Form, Input, Radio, Upload, Icon, message } from 'antd';
 import { connect } from 'dva';
 import React, { Fragment, PureComponent } from 'react';
 import { formatMessage } from '@/utils/intl';
@@ -8,6 +8,11 @@ import { pinyin } from 'pinyin-pro';
 import cookie from '../../utils/cookie';
 import handleAPIError from '../../utils/error';
 import {
+  buildInlineComposeZipBlob,
+  detectLocalComposeReferences,
+  validateComposeYamlContent
+} from './composeHelpers';
+import {
   getGroupNameRules,
   getK8sAppNameRules,
   getUsernameRules,
@@ -16,7 +21,16 @@ import {
 } from './validations';
 
 const { Dragger } = Upload;
+const { TextArea } = Input;
 const DOCKER_COMPOSE_DOC_PATH = 'docs/how-to-guides/app-deploy/docker-compose';
+const COMPOSE_YAML_PLACEHOLDER = [
+  "version: '3'",
+  'services:',
+  '  web:',
+  '    image: nginx:alpine',
+  '    ports:',
+  '      - "80:80"'
+].join('\n');
 
 @connect(
   ({ global, loading, teamControl }) => ({
@@ -34,12 +48,15 @@ export default class Index extends PureComponent {
   constructor(props) {
     super(props);
     this.state = {
+      inputMode: 'yaml',
       showUsernameAndPass: false,
       language: cookie.get('language') === 'zh-CN' ? true : false,
       // 文件上传相关
       fileList: [],
       event_id: '',
-      upload_url: ''
+      upload_url: '',
+      eventUsed: false,
+      uploadingYaml: false
     };
   }
 
@@ -54,25 +71,79 @@ export default class Index extends PureComponent {
     const teamName = globalUtil.getCurrTeamName();
     const regionName = globalUtil.getCurrRegionName();
 
-    dispatch({
-      type: "createApp/createJarWarServices",
-      payload: {
-        region: regionName,
-        team_name: teamName,
-        component_id: '',
-      },
-      callback: (res) => {
-        if (res && res.status_code === 200) {
-          this.setState({
-            event_id: res.bean.event_id,
-            upload_url: res.bean.upload_url
-          });
+    return new Promise((resolve, reject) => {
+      dispatch({
+        type: "createApp/createJarWarServices",
+        payload: {
+          region: regionName,
+          team_name: teamName,
+          component_id: '',
+        },
+        callback: (res) => {
+          if (res && res.status_code === 200 && res.bean) {
+            const session = {
+              event_id: res.bean.event_id,
+              upload_url: res.bean.upload_url
+            };
+            this.setState({
+              ...session,
+              eventUsed: false
+            });
+            resolve(session);
+            return;
+          }
+          reject(new Error('初始化上传通道失败'));
+        },
+        handleError: err => {
+          handleAPIError(err);
+          reject(err || new Error('初始化上传通道失败'));
         }
-      },
-      handleError: err => {
-        handleAPIError(err);
+      });
+    });
+  };
+
+  ensureUploadSession = async () => {
+    const { event_id, upload_url, eventUsed } = this.state;
+    if (event_id && upload_url && !eventUsed) {
+      return { event_id, upload_url };
+    }
+    return this.initUploadEvent();
+  };
+
+  handleInputModeChange = e => {
+    const nextMode = e.target.value;
+    const { fileList, eventUsed } = this.state;
+    this.setState({ inputMode: nextMode }, () => {
+      if (eventUsed || (nextMode === 'yaml' && fileList.length > 0)) {
+        this.initUploadEvent().catch(() => {});
       }
     });
+  };
+
+  handleImportYamlFile = file => {
+    if (!file) {
+      return false;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const content = typeof reader.result === 'string' ? reader.result : '';
+      this.props.form.setFieldsValue({ yaml_content: content });
+      message.success(`已导入 ${file.name}`);
+    };
+    reader.onerror = () => {
+      message.error(`读取 ${file.name} 失败`);
+    };
+    reader.readAsText(file, 'utf-8');
+    return false;
+  };
+
+  validateYamlContent = (_, value, callback) => {
+    const errorMsg = validateComposeYamlContent(value);
+    if (errorMsg) {
+      callback(new Error(errorMsg));
+      return;
+    }
+    callback();
   };
 
   componentWillUnmount() {
@@ -88,6 +159,7 @@ export default class Index extends PureComponent {
     this.setState({ fileList });
 
     if (info.file.status === 'done') {
+      this.setState({ eventUsed: true });
       message.success(`${info.file.name} 文件上传成功`);
     } else if (info.file.status === 'error') {
       message.error(`${info.file.name} 文件上传失败`);
@@ -96,44 +168,93 @@ export default class Index extends PureComponent {
 
   // 移除文件
   handleFileRemove = () => {
-    this.setState({ fileList: [] });
+    this.setState({ fileList: [] }, () => {
+      this.initUploadEvent().catch(() => {});
+    });
   };
+
+  uploadInlineComposeYaml = async (yamlContent) => {
+    const session = await this.ensureUploadSession();
+    const formData = new FormData();
+    const zipBlob = buildInlineComposeZipBlob(yamlContent);
+    formData.append('packageTarFile', zipBlob, 'docker-compose.zip');
+
+    const response = await fetch(session.upload_url, {
+      method: 'POST',
+      credentials: 'include',
+      headers: {
+        'X-TEAM-NAME': globalUtil.getCurrTeamName(),
+        'X-REGION-NAME': globalUtil.getCurrRegionName()
+      },
+      body: formData
+    });
+    if (!response.ok) {
+      throw new Error(`上传 Compose YAML 失败（HTTP ${response.status}）`);
+    }
+    this.setState({ eventUsed: true });
+    return session.event_id;
+  };
+
   handleSubmit = e => {
-    e.preventDefault();
+    if (e && e.preventDefault) {
+      e.preventDefault();
+    }
     const { form, onSubmit, archInfo } = this.props;
-    const { event_id, fileList } = this.state;
+    const { inputMode, event_id, fileList, uploadingYaml } = this.state;
+    if (uploadingYaml) {
+      return;
+    }
     const group_id = globalUtil.getAppID();
 
-    form.validateFields((err, fieldsValue) => {
-      if (!err && onSubmit) {
-        // 检查是否已上传文件
-        if (fileList.length === 0) {
-          message.error('请先上传 Docker Compose 项目文件');
-          return;
-        }
-
-        // 处理架构信息
-        if (archInfo && archInfo.length !== 2 && archInfo.length !== 0) {
-          fieldsValue.arch = archInfo[0];
-        }
-
-        // 设置应用组 ID
-        if (group_id) {
-          fieldsValue.group_id = group_id;
-        }
-
-        // 设置应用组名称和 K8s 应用名
-        if (!fieldsValue.k8s_app || !fieldsValue.group_name) {
-          fieldsValue.group_name = fieldsValue.service_cname;
-          fieldsValue.k8s_app = this.generateEnglishName(fieldsValue.service_cname);
-        }
-
-        // 添加 event_id 和 compose_file_path
-        fieldsValue.event_id = event_id;
-        fieldsValue.compose_file_path = fieldsValue.compose_file_path || 'docker-compose.yml';
-
-        onSubmit(fieldsValue);
+    form.validateFields(async (err, fieldsValue) => {
+      if (err || !onSubmit) {
+        return;
       }
+
+      // 处理架构信息
+      if (archInfo && archInfo.length !== 2 && archInfo.length !== 0) {
+        fieldsValue.arch = archInfo[0];
+      }
+
+      // 设置应用组 ID
+      if (group_id) {
+        fieldsValue.group_id = group_id;
+      }
+
+      // 设置应用组名称和 K8s 应用名
+      if (!fieldsValue.k8s_app || !fieldsValue.group_name) {
+        fieldsValue.group_name = fieldsValue.service_cname;
+        fieldsValue.k8s_app = this.generateEnglishName(fieldsValue.service_cname);
+      }
+
+      if (inputMode === 'yaml') {
+        const yamlContent = fieldsValue.yaml_content || '';
+        this.setState({ uploadingYaml: true });
+        try {
+          const uploadedEventId = await this.uploadInlineComposeYaml(yamlContent);
+          delete fieldsValue.yaml_content;
+          fieldsValue.event_id = uploadedEventId;
+          fieldsValue.compose_file_path = 'docker-compose.yml';
+          this.setState({ uploadingYaml: false });
+          onSubmit(fieldsValue);
+        } catch (uploadErr) {
+          this.setState({ uploadingYaml: false });
+          message.error((uploadErr && uploadErr.message) || '上传 Compose YAML 失败，请重试');
+        }
+        return;
+      }
+
+      // 检查是否已上传文件
+      if (fileList.length === 0) {
+        message.error('请先上传 Docker Compose 项目文件');
+        return;
+      }
+
+      // 添加 event_id 和 compose_file_path
+      fieldsValue.event_id = event_id;
+      fieldsValue.compose_file_path = fieldsValue.compose_file_path || 'docker-compose.yml';
+
+      onSubmit(fieldsValue);
     });
   };
   // 生成英文名
@@ -181,8 +302,8 @@ export default class Index extends PureComponent {
       groups,
       rainbondInfo
     } = this.props;
-    const { getFieldDecorator, setFieldsValue } = form;
-    const { language, fileList, upload_url } = this.state;
+    const { getFieldDecorator, getFieldValue } = form;
+    const { language, fileList, upload_url, inputMode, uploadingYaml } = this.state;
     const is_language = language ? formItemLayout : en_formItemLayout;
     const group_id = globalUtil.getAppID();
     const platformUrl =
@@ -190,6 +311,8 @@ export default class Index extends PureComponent {
       cookie.get('platform_url') ||
       'https://www.rainbond.com/';
     const dockerComposeDocUrl = `${platformUrl}${platformUrl.endsWith('/') ? '' : '/'}${DOCKER_COMPOSE_DOC_PATH}`;
+    const currentYamlValue = inputMode === 'yaml' ? (getFieldValue('yaml_content') || '') : '';
+    const localComposeRefs = inputMode === 'yaml' ? detectLocalComposeReferences(currentYamlValue) : [];
 
     // 直接使用后端返回的完整 upload_url，不需要再拼接
     const uploadProps = {
@@ -198,7 +321,7 @@ export default class Index extends PureComponent {
       onChange: this.handleFileChange,
       onRemove: this.handleFileRemove,
       fileList: fileList,
-      accept: '.tar,.tgz,.tar.gz,.zip',
+      accept: '.tar,.tgz,.tar.gz,.zip,.yml,.yaml',
       withCredentials: true,
       headers: {
         'X-TEAM-NAME': globalUtil.getCurrTeamName(),
@@ -241,42 +364,105 @@ export default class Index extends PureComponent {
                 </Form.Item>
               </>}
 
-            {/* Docker Compose 项目文件上传 */}
-            <Form.Item
-              {...is_language}
-              label="Docker Compose 项目文件"
-              extra={
-                <span>
-                  支持上传 .tar, .tgz, .zip 格式的压缩包，包含 docker-compose.yml 及相关文件；不确定项目包格式？
-                  <a href={dockerComposeDocUrl} target="_blank" rel="noopener noreferrer">
-                    点击参考部署说明
-                  </a>
-                </span>
-              }
-            >
-              <Dragger {...uploadProps}>
-                <p className="ant-upload-drag-icon">
-                  <Icon type="inbox" />
-                </p>
-                <p className="ant-upload-text">
-                  点击或拖拽文件到此区域上传
-                </p>
-                <p className="ant-upload-hint">
-                  支持 .tar, .tgz, .zip 格式的压缩包
-                </p>
-              </Dragger>
+            <Form.Item {...is_language} label="导入方式">
+              <Radio.Group
+                buttonStyle="solid"
+                value={inputMode}
+                onChange={this.handleInputModeChange}
+              >
+                <Radio.Button value="yaml">填写 YAML</Radio.Button>
+                <Radio.Button value="package">上传项目包</Radio.Button>
+              </Radio.Group>
             </Form.Item>
 
-            {/* Compose 文件路径（可选） */}
-            <Form.Item
-              {...is_language}
-              label="Compose 文件路径（可选）"
-              extra="如果 docker-compose.yml 不在项目根目录，请指定相对路径"
-            >
-              {getFieldDecorator('compose_file_path', {
-                initialValue: 'docker-compose.yml'
-              })(<Input placeholder="docker-compose.yml" />)}
-            </Form.Item>
+            {inputMode === 'yaml' ? (
+              <Form.Item
+                {...is_language}
+                label="Docker Compose YAML"
+                extra={
+                  <span>
+                    适合纯镜像组合编排；如包含 ./config、.env 等本地配套文件，请切换到「上传项目包」。
+                    <a href={dockerComposeDocUrl} target="_blank" rel="noopener noreferrer">
+                      点击参考部署说明
+                    </a>
+                  </span>
+                }
+              >
+                <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 8 }}>
+                  <Upload
+                    accept=".yml,.yaml"
+                    showUploadList={false}
+                    beforeUpload={this.handleImportYamlFile}
+                  >
+                    <Button size="small" icon="upload">
+                      导入 .yml 文件
+                    </Button>
+                  </Upload>
+                </div>
+                {getFieldDecorator('yaml_content', {
+                  initialValue: data.yaml_content || '',
+                  rules: [{ validator: this.validateYamlContent }]
+                })(
+                  <TextArea
+                    rows={10}
+                    spellCheck={false}
+                    placeholder={COMPOSE_YAML_PLACEHOLDER}
+                    style={{
+                      fontFamily: 'Menlo, Monaco, Consolas, "Courier New", monospace',
+                      fontSize: 13
+                    }}
+                  />
+                )}
+                {localComposeRefs.length > 0 && (
+                  <Alert
+                    type="warning"
+                    showIcon
+                    style={{ marginTop: 8 }}
+                    message={`检测到引用了本地文件或目录（${localComposeRefs.join('、')}）`}
+                    description="纯 YAML 模式不会附带本地文件；如这些文件在本地目录中，请切换到「上传项目包」打包上传。"
+                  />
+                )}
+              </Form.Item>
+            ) : (
+              <>
+                {/* Docker Compose 项目文件上传 */}
+                <Form.Item
+                  {...is_language}
+                  label="Docker Compose 项目文件"
+                  extra={
+                    <span>
+                      支持上传 .tar, .tgz, .zip 格式压缩包（包含 docker-compose.yml 及相关文件），也支持直接上传单个 .yml/.yaml 文件；
+                      <a href={dockerComposeDocUrl} target="_blank" rel="noopener noreferrer">
+                        点击参考部署说明
+                      </a>
+                    </span>
+                  }
+                >
+                  <Dragger {...uploadProps}>
+                    <p className="ant-upload-drag-icon">
+                      <Icon type="inbox" />
+                    </p>
+                    <p className="ant-upload-text">
+                      点击或拖拽文件到此区域上传
+                    </p>
+                    <p className="ant-upload-hint">
+                      支持 .tar, .tgz, .zip 压缩包或单个 .yml/.yaml 文件
+                    </p>
+                  </Dragger>
+                </Form.Item>
+
+                {/* Compose 文件路径（可选） */}
+                <Form.Item
+                  {...is_language}
+                  label="Compose 文件路径（可选）"
+                  extra="如果 docker-compose.yml 不在项目根目录，请指定相对路径"
+                >
+                  {getFieldDecorator('compose_file_path', {
+                    initialValue: 'docker-compose.yml'
+                  })(<Input placeholder="docker-compose.yml" />)}
+                </Form.Item>
+              </>
+            )}
 
             <Form.Item {...is_language} label={formatMessage({ id: 'teamAdd.create.image.notice' })}>
               {formatMessage({ id: 'teamAdd.create.image.configHint' })}{' '}
@@ -349,7 +535,7 @@ export default class Index extends PureComponent {
                   <Button
                     onClick={this.handleSubmit}
                     type="primary"
-                    loading={createAppByCompose}
+                    loading={createAppByCompose || uploadingYaml}
                   >
                     {formatMessage({ id: 'teamAdd.create.btn.create' })}
                   </Button>
