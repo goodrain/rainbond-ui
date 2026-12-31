@@ -6,6 +6,13 @@ import { SearchOutlined } from '@ant-design/icons';
 import ImageNameForm from '../../pages/Create/image-name';
 import { formatMessage } from '@/utils/intl';
 import globalUtil from '@/utils/global';
+import {
+  formatRegistryDate,
+  getImageLastPushValue,
+  formatImageSize,
+  formatImagePlatform,
+  formatPullCount,
+} from './formatters';
 import styles from './index.less';
 
 @connect(({ loading, user }) => ({
@@ -189,6 +196,14 @@ export default class ImgRepository extends Component {
 
   // 返回列表
   handleBack = () => {
+    if (this.state.showInstall) {
+      this.setState({
+        showInstall: false,
+        imageUrl: '',
+        tag: '',
+      });
+      return;
+    }
     this.setState({
       selectedImage: null,
       showDetail: false,
@@ -343,19 +358,19 @@ export default class ImgRepository extends Component {
       title: formatMessage({ id: 'versionUpdata_6_1.size' }),
       dataIndex: 'size',
       key: 'size',
-      width: 120,
-      render: (size) => `${(size / 1024 / 1024 / 1024).toFixed(2)} GB`
+      width: 100,
+      render: (size) => formatImageSize(size)
       },
       ...(handleType !== 'Service' ? [
       {
         title: formatMessage({ id: 'versionUpdata_6_1.os' }),
         key: 'platform',
-        width: 150,
+        width: 120,
         ellipsis: {
           showTitle: false,
         },
         render: (_, record) => {
-          const text = `${record.os || '-'}/${record.architecture || '-'}`;
+          const text = formatImagePlatform(record.os, record.architecture);
           return (
             <Tooltip placement="topLeft" title={text}>
               {text}
@@ -367,21 +382,21 @@ export default class ImgRepository extends Component {
         title: formatMessage({ id: 'versionUpdata_6_1.updated_at.title' }),
         dataIndex: 'updated_at',
         key: 'updated_at',
-        width: 180,
-        render: (updated_at) => new Date(updated_at).toLocaleString()
+        width: 155,
+        render: (updated_at, record) => formatRegistryDate(updated_at || record.created_at, true) || '-'
       }
       ] : []),
       {
       title: formatMessage({ id: 'versionUpdata_6_1.status' }),
       dataIndex: 'status',
       key: 'status',
-      width: 100,
-      render: (status) => status === 'active' ? '活跃' : status
+      width: 72,
+      render: (status) => status === 'active' ? '活跃' : (status || '-')
       },
       {
       title: formatMessage({ id: 'versionUpdata_6_1.action' }),
       key: 'action',
-      width: 100,
+      width: 72,
       render: (_, record) => (
         <a
         onClick={() => this.handleInstall(record)}
@@ -397,26 +412,34 @@ export default class ImgRepository extends Component {
           bordered={false}
           padding={0}
           title={
-            showDetail ? formatMessage({ id: 'versionUpdata_6_1.imageDetail.name' }, { name: selectedImage.name }) : (
-              <div style={{ marginBottom: 16, display: 'flex', gap: 16 }}>
+            showDetail ? (
+              <Tooltip placement="topLeft" title={selectedImage?.name}>
+                <div className={styles.detailHeaderTitle}>
+                  {formatMessage({ id: 'versionUpdata_6_1.imageDetail.name' }, { name: selectedImage?.name || '' })}
+                </div>
+              </Tooltip>
+            ) : (
+              <div className={styles.toolbar}>
                 <Select
-                  style={{ width: 200 }}
+                  className={styles.namespaceSelect}
                   value={currentNamespace}
                   onChange={this.handleNamespaceChange}
                   placeholder={formatMessage({ id: 'versionUpdata_6_1.namespace' })}
+                  showSearch
+                  optionFilterProp="children"
                 >
                   {namespaces.map(ns => (
-                    <Select.Option key={ns} value={ns}>
+                    <Select.Option key={ns} value={ns} title={ns}>
                       {ns}
                     </Select.Option>
                   ))}
                 </Select>
                 <Input.Search
+                  className={styles.searchInput}
                   placeholder={formatMessage({ id: 'versionUpdata_6_1.imageSearch' })}
                   allowClear
                   enterButton={<SearchOutlined />}
                   onSearch={this.handleImageSearch}
-                  style={{ width: 300 }}
                   defaultValue={imageSearchKey}
                 />
               </div>
@@ -426,6 +449,7 @@ export default class ImgRepository extends Component {
           extra={
             (showDetail && handleType != 'Service') ? (
               <Button
+                size="small"
                 onClick={this.handleBack}
               >
                 {formatMessage({ id: 'versionUpdata_6_1.back' })}
@@ -446,51 +470,76 @@ export default class ImgRepository extends Component {
                       <div
                         className={styles.imageList}
                         style={{
-                          maxHeight: 'calc(100vh - 400px)',
+                          maxHeight: 'calc(100vh - 380px)',
                           overflowY: 'auto',
+                          overflowX: 'hidden',
                           scrollbarWidth: 'thin',
-                          marginBottom: '16px'
+                          marginBottom: '12px'
                         }}
                       >
-                        {imageList.map(item => (
-                          <div
-                            key={item.name}
-                            className={styles.imageItem}
-                            onClick={() => this.handleImageClick(item)}
-                          >
-                            <div className={styles.imageCount}>
-                              <Tooltip placement="top" title={formatMessage({ id: 'versionUpdata_6_1.imageCount' }, { count: item.pull_count })}>
-                                {item.pull_count < 100 ? item.pull_count : '99+'}
-                              </Tooltip>
-                            </div>
-                            <div className={styles.imageIcon} >
-                              {globalUtil.fetchSvg('dockerIcon')}
-                            </div>
-                            <div className={styles.imageContent}>
-                              <div className={styles.imageTitle}>{item.name}</div>
-                              {handleType != 'Service' && (
-                                <Tooltip title={item.description || formatMessage({ id: 'versionUpdata_6_1.noDesc' })} placement="topLeft">
-                                  <div className={styles.imageDesc}>
-                                    {item.description || formatMessage({ id: 'versionUpdata_6_1.noDesc' })}
-                                  </div>
+                        {imageList.map(item => {
+                          const lastPushText = formatRegistryDate(getImageLastPushValue(item));
+                          const pullCountText = formatPullCount(item.pull_count);
+                          const descriptionText = (item.description || '').trim();
+                          return (
+                            <div
+                              key={item.name}
+                              className={styles.imageItem}
+                              onClick={() => this.handleImageClick(item)}
+                            >
+                              <div className={styles.imageIcon}>
+                                {globalUtil.fetchSvg('dockerIcon', null, 22)}
+                              </div>
+                              <div className={styles.imageContent}>
+                                <Tooltip title={item.name} placement="topLeft">
+                                  <div className={styles.imageTitle}>{item.name}</div>
                                 </Tooltip>
+                                {handleType != 'Service' && (descriptionText || pullCountText) && (
+                                  <div className={styles.imageMeta}>
+                                    {descriptionText && (
+                                      <Tooltip title={descriptionText} placement="topLeft">
+                                        <div className={styles.imageDesc}>
+                                          {descriptionText}
+                                        </div>
+                                      </Tooltip>
+                                    )}
+                                    {pullCountText && (
+                                      <Tooltip
+                                        placement="top"
+                                        title={formatMessage({ id: 'versionUpdata_6_1.imageCount' }, { count: item.pull_count })}
+                                      >
+                                        <span className={styles.imageCountBadge}>
+                                          {formatMessage({ id: 'versionUpdata_6_1.imageCount' }, { count: pullCountText })}
+                                        </span>
+                                      </Tooltip>
+                                    )}
+                                  </div>
+                                )}
+                              </div>
+                              {handleType != 'Service' && lastPushText && (
+                                <span className={styles.imageDate}>
+                                  {formatMessage({ id: 'versionUpdata_6_1.updated_at.title' })} {lastPushText}
+                                </span>
                               )}
+                              <div className={styles.imageDetail}>
+                                <Button
+                                  type="link"
+                                  size="small"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    this.handleImageClick(item);
+                                  }}
+                                >
+                                  {formatMessage({ id: 'versionUpdata_6_1.imageDetail' })}
+                                </Button>
+                              </div>
                             </div>
-                            {handleType != 'Service' && (
-                              <span className={styles.imageDate}>
-                                {formatMessage({ id: 'versionUpdata_6_1.updated_at.title' })} {new Date(item.created_at).toLocaleDateString()}
-                              </span>
-                            )}
-                            <div className={styles.imageDetail}>
-                              <Button type="link" onClick={() => this.handleImageClick(item)}>
-                                {formatMessage({ id: 'versionUpdata_6_1.imageDetail' })}
-                              </Button>
-                            </div>
-                          </div>
-                        ))}
+                          );
+                        })}
                       </div>
                       <div className={styles.paginationBar}>
                         <Pagination
+                          size="small"
                           current={imagePagination.current}
                           pageSize={imagePagination.pageSize}
                           total={imagePagination.total}
@@ -540,6 +589,7 @@ export default class ImgRepository extends Component {
                 </div>
                 <div style={{ flex: 1, overflow: 'auto' }}>
                   <Table
+                    size="small"
                     columns={columns}
                     dataSource={tagList}
                     rowKey={(record, index) => record.name || index}
@@ -549,6 +599,7 @@ export default class ImgRepository extends Component {
                 </div>
                 <div className={styles.paginationBar}>
                   <Pagination
+                    size="small"
                     current={tagPagination.current}
                     pageSize={tagPagination.pageSize}
                     total={tagPagination.total}
