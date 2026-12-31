@@ -46,7 +46,7 @@ const appUtil = {
   isCreateFromCustomCode: () => false, getLanguage: () => 'nodejs',
   getCreateTypeCNByBuildSource: () => '源码'
 };
-const globalUtil = { getCurrTeamName: () => 'team', getCurrRegionName: () => 'region' };
+const globalUtil = { getCurrTeamName: () => 'team', getCurrRegionName: () => 'region', getComponentID: () => 'app', getAppID: () => '1' };
 const shared = {
   react: React, antd, dva: { connect: () => Component => Component },
   umi: { FormattedMessage: ({ id }) => React.createElement('span', null, id) },
@@ -249,4 +249,47 @@ test('changing the OAuth provider keeps the current directory while loading a ne
   await perform(() => editor.instance.handleSubmitOauth());
   assert.equal(editor.lastSave().payload.oauth_service_id, 'other');
   assert.equal(editor.lastSave().payload.git_url, 'git@example.com:other/repo.git?dir=services/custom');
+});
+
+
+test('image build source editor omits legacy cmd input and never submits cmd', async t => {
+  const editor = await mount(Editor, {
+    service_source: 'docker_run',
+    image: 'registry.example.com/nginx:alpine',
+    cmd: 'legacy-cmd'
+  });
+  t.after(editor.unmount);
+  await perform(() => editor.instance.handleTabs('2'));
+  assert.ok(!document.getElementById('cmd'));
+  await perform(() => editor.instance.props.form.setFieldsValue({ image: 'registry.example.com/nginx:alpine' }));
+  await perform(() => editor.instance.handleSubmit());
+  assert.equal(editor.lastSave().payload.service_source, 'docker_run');
+  assert.equal(editor.lastSave().payload.image, 'registry.example.com/nginx:alpine');
+  assert.equal('cmd' in editor.lastSave().payload, false);
+});
+
+test('resource view hides empty legacy image cmd row and keeps non-empty legacy cmd visible', async t => {
+  const view = await mount(Resource);
+  t.after(view.unmount);
+  await perform(() => view.instance.setState({
+    buildSource: {
+      arch: ['amd64'],
+      service_source: 'docker_run',
+      image: 'registry.example.com/nginx:alpine',
+      version: 'alpine',
+      cmd: ''
+    },
+    buildSourceLoading: false
+  }));
+  assert.ok(!document.getElementById('root').textContent.includes('componentOverview.body.Resource.command'));
+  await perform(() => view.instance.setState({
+    buildSource: {
+      arch: ['amd64'],
+      service_source: 'docker_run',
+      image: 'registry.example.com/nginx:alpine',
+      version: 'alpine',
+      cmd: 'legacy-start'
+    }
+  }));
+  assert.ok(document.getElementById('root').textContent.includes('legacy-start'));
 });

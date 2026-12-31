@@ -725,22 +725,6 @@ export default class ChangeBuildSource extends PureComponent {
                   </div>
                 </FormItem>
 
-                <FormItem
-                  {...is_language}
-                  label={
-                    <span>
-                      <FormattedMessage id='componentOverview.body.ChangeBuildSource.Start' />
-                      <Tooltip title={formatMessage({ id: 'componentOverview.body.ChangeBuildSource.StartExtra' })}>
-                        <Icon type="question-circle-o" style={{ marginLeft: 2, color: '#8d9bad' }} />
-                      </Tooltip>
-                    </span>
-                  }
-                >
-                  {getFieldDecorator('cmd', {
-                    initialValue: (buildSource?.service_source == "docker_image" || buildSource?.service_source == "docker_run") && buildSource?.cmd ? buildSource.cmd : '',
-                  })(<Input placeholder={formatMessage({ id: 'componentOverview.body.ChangeBuildSource.input_Start' })} />)}
-                </FormItem>
-
                 <Form.Item
                   {...is_language}
                   label={<FormattedMessage id='componentOverview.body.ChangeBuildSource.name' />}

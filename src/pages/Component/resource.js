@@ -1016,15 +1016,17 @@ export default class Index extends PureComponent {
                 >
                   {buildSource.version}
                 </FormItem>
-                <FormItem
-                  style={{
-                    marginBottom: 0
-                  }}
-                  {...formItemLayout}
-                  label={<FormattedMessage id='componentOverview.body.Resource.command' />}
-                >
-                  {buildSource.cmd || ''}
-                </FormItem>
+                {buildSource.cmd ? (
+                  <FormItem
+                    style={{
+                      marginBottom: 0
+                    }}
+                    {...formItemLayout}
+                    label={<FormattedMessage id='componentOverview.body.Resource.command' />}
+                  >
+                    {buildSource.cmd}
+                  </FormItem>
+                ) : null}
               </div>
             ) : (
               ''
