@@ -571,28 +571,33 @@ function resolveBuildWindowPresentation({
       };
     }
   } else if (state === 'succeeded') {
+    const succeededVersion = (buildDetail && buildDetail.build_version) || '';
     if (upgradeDispatchFailed) {
       tone = 'warning';
-      title = '产物已生成，但自动升级任务派发失败';
-      description = '平台自动升级任务派发出现异常，请联系平台运维检查平台服务与消息队列；本次构建版本已保留，核对后可手动升级。';
+      title = '构建已完成，但自动升级派发失败';
+      description = '构建产物已生成并保留，自动升级任务派发异常，请检查平台服务或前往版本历史手动升级。';
       handoff = '平台构建或升级服务可能存在异常，请复制诊断信息并联系平台技术支持。';
       actions.push({ key: 'versions', label: '查看版本记录', primary: true });
       actions.push({ key: 'copy_summary', label: '复制诊断信息', primary: false });
     } else if (!isHistorical && upgradeRequested === false) {
       tone = 'success';
-      title = '已生成版本，本次未自动部署';
-      description = '构建产物已生成，本次未请求自动升级。如需上线，请前往版本历史核对并按权限升级。';
+      title = '构建成功（未自动部署）';
+      description = succeededVersion
+        ? `版本 ${succeededVersion} 产物已生成，本次未启用自动升级。如需上线，请前往版本历史选择升级。`
+        : '构建产物已生成，本次未启用自动升级。如需上线，请前往版本历史选择升级。';
       actions.push({ key: 'versions', label: '查看对应版本', primary: true });
     } else if (!isHistorical && upgradeRequested === true) {
       tone = 'success';
-      title = '构建成功。本次已设置自动升级，部署结果待确认';
-      description = '构建产物已生成，本次已设置自动升级；升级派发与实例启动结果请前往操作记录和运行实例确认。';
+      title = '构建成功，已触发滚动更新';
+      description = succeededVersion
+        ? `版本 ${succeededVersion} 产物已生成，组件更新与实例启动进度可在组件总览查看。`
+        : '新版本产物已生成，组件更新与实例启动进度可在组件总览查看。';
     } else {
       tone = 'success';
-      title = '构建成功，部署结果待确认';
-      description = isHistorical
-        ? '未保留本次提交时的自动升级设置。此处仅反映历史构建结果，当前实例状态请在组件总览查看。'
-        : '构建产物已生成，部署与启动结果请前往操作记录和运行实例确认。';
+      title = '构建成功';
+      description = succeededVersion
+        ? `版本 ${succeededVersion} 构建产物已生成，当前运行状态请在组件总览查看。`
+        : '构建产物已生成，当前运行状态请在组件总览查看。';
     }
   } else if (state === 'failed') {
     tone = 'error';
@@ -875,36 +880,14 @@ function formatSummaryRow({
         createdAt,
         operator,
         ctaLabel: '查看过程',
-        dismissible: false,
+        dismissible: true,
         isHistorical
       };
     }
-    let summary = '构建成功，部署结果待确认';
-    if (!isHistorical && upgradeRequested === false) {
-      summary = buildVersion
-        ? `已生成版本 ${buildVersion}，本次未自动部署`
-        : '已生成版本，本次未自动部署';
-    } else if (!isHistorical && upgradeRequested === true) {
-      summary = buildVersion
-        ? `版本 ${buildVersion} 构建成功。本次已设置自动升级，部署结果待确认`
-        : '构建成功。本次已设置自动升级，部署结果待确认';
-    } else if (buildVersion) {
-      summary = `版本 ${buildVersion} 构建成功，部署结果待确认`;
-    }
-    return {
-      key: eventId || buildVersion || 'succeeded',
-      eventId,
-      buildVersion,
-      state,
-      tone: 'success',
-      badge: '构建成功',
-      summary,
-      createdAt,
-      operator,
-      ctaLabel: '查看过程',
-      dismissible: false,
-      isHistorical
-    };
+    // Completed successful builds should not leave a persistent banner on the
+    // component overview card; live status, version, and operation records
+    // already reflect the settled state.
+    return null;
   }
   return {
     key: eventId || buildVersion || 'unconfirmed',
@@ -917,7 +900,7 @@ function formatSummaryRow({
     createdAt,
     operator,
     ctaLabel: eventId ? '查看过程' : '',
-    dismissible: false,
+    dismissible: true,
     isHistorical
   };
 }
