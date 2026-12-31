@@ -395,11 +395,16 @@ export default class CreateCheck extends React.Component {
                 const frameworkName = detectedFramework?.name || 'other-static';
                 const fallbackValue = detectedFramework?.type === 'static' ? 'other-static' : 'other-server';
 
+                const detectedBuildScript = detectedFramework && Object.prototype.hasOwnProperty.call(detectedFramework, 'build_script')
+                  ? (detectedFramework.build_script || '')
+                  : (detectedFramework?.type === 'static' ? 'build' : '');
+
                 this.setState({
                   framework: detectedFramework,
                   selectedFramework: frameworkName || fallbackValue,
                   Directory: detectedFramework?.output_dir || 'dist',
-                  buildScript: detectedFramework?.build_script || 'build'
+                  buildScript: detectedBuildScript,
+                  startScript: detectedFramework?.start_cmd || ''
                 })
               } else if (item.type == 'node_version') {
                 // Handle Node.js version detection
@@ -526,7 +531,7 @@ export default class CreateCheck extends React.Component {
   handleConfigFile = () => {
     const { appAlias, dist, teamName } = this.getParameter();
     const { dispatch } = this.props
-    const { imageAddress, codeLanguage, dockfilePath, selectedFramework, buildScript, Directory, nodeVersion, configFiles } = this.state
+    const { imageAddress, codeLanguage, dockfilePath, selectedFramework, buildScript, startScript, Directory, nodeVersion, configFiles } = this.state
     window.sessionStorage.setItem('advanced_setup', JSON.stringify('advanced'));
     if (codeLanguage == 'NodeJSStatic') {
       window.sessionStorage.setItem('dist', JSON.stringify(`${dist}`));
@@ -539,10 +544,14 @@ export default class CreateCheck extends React.Component {
         build_env_dict: {}
       };
       if (codeLanguage === 'Node.js' || codeLanguage === 'NodeJSStatic' || isPureStatic) {
+        const isStaticFramework = this.state.framework?.type === 'static'
+          || selectedFramework?.endsWith('-static')
+          || selectedFramework === 'other-static';
         sourceBuildConfig.lang = isPureStatic ? 'static' : 'Node.js';
         sourceBuildConfig.build_env_dict = {
           CNB_FRAMEWORK: selectedFramework || 'other-static',
-          CNB_BUILD_SCRIPT: isPureStatic ? '' : (buildScript || 'build'),
+          CNB_BUILD_SCRIPT: isPureStatic ? '' : (buildScript || ''),
+          CNB_START_SCRIPT: isPureStatic || isStaticFramework ? '' : (startScript || ''),
           CNB_OUTPUT_DIR: isPureStatic ? '.' : (Directory || 'dist'),
           CNB_NODE_VERSION: isPureStatic ? '' : (nodeVersion || ''),
           CNB_RUNTIME_VERSION_SOURCE: isPureStatic ? '' : this.state.nodeVersionSource,
@@ -660,7 +669,7 @@ export default class CreateCheck extends React.Component {
     this.loadingBuild = true
     const { appAlias, teamName } = this.getParameter();
     const { refreshCurrent, dispatch, soundCodeLanguage, packageNpmOrYarn } = this.props;
-    const { isDeploy, ServiceGetData, appDetail, codeLanguage, selectedFramework, buildScript, Directory, nodeVersion, configFiles } = this.state;
+    const { isDeploy, ServiceGetData, appDetail, codeLanguage, selectedFramework, buildScript, startScript, Directory, nodeVersion, configFiles } = this.state;
     const group_id = this.getGroupId();
     const componentOverviewTarget = buildCreatedComponentOverviewTarget({
       groupId: group_id,
@@ -688,7 +697,8 @@ export default class CreateCheck extends React.Component {
         const buildEnvDict = { ...(sourceBuildConfig?.build_env_dict || {}) };
         if (codeLanguage == 'Node.js' || codeLanguage == 'NodeJSStatic' || isPureStatic) {
           buildEnvDict.CNB_FRAMEWORK = selectedFramework || 'other-static';
-          buildEnvDict.CNB_BUILD_SCRIPT = isPureStatic ? '' : (isStaticFramework ? buildScript : '');
+          buildEnvDict.CNB_BUILD_SCRIPT = isPureStatic ? '' : (buildScript || '');
+          buildEnvDict.CNB_START_SCRIPT = isPureStatic || isStaticFramework ? '' : (startScript || buildEnvDict.CNB_START_SCRIPT || '');
           buildEnvDict.CNB_OUTPUT_DIR = isPureStatic ? '.' : (isStaticFramework ? Directory : '');
           if (buildEnvDict.CNB_RUNTIME_VERSION_SOURCE !== 'user') {
             buildEnvDict.CNB_NODE_VERSION = isPureStatic ? '' : (nodeVersion || '');
