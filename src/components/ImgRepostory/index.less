@@ -2,15 +2,53 @@
 .rbd_card{
   // body的padding 删除
   :global(.ant-card-body){
-    padding: 0px;
-  }
-  :global(.ant-card-bordered){
-    // border: none;
+    padding: 12px 0 0;
   }
   :global(.ant-card-head){
     background-color: #fff;
     padding: 0 !important;
+    min-height: auto;
+    border-bottom: 1px solid #f0f0f0;
   }
+  :global(.ant-card-head-wrapper){
+    align-items: center;
+    gap: 12px;
+  }
+  :global(.ant-card-head-title){
+    padding: 0 0 12px;
+    min-width: 0;
+    overflow: hidden;
+  }
+  :global(.ant-card-extra){
+    padding: 0 0 12px;
+    flex-shrink: 0;
+  }
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+}
+
+.namespaceSelect {
+  width: 220px;
+  flex-shrink: 0;
+}
+
+.searchInput {
+  flex: 1;
+  min-width: 0;
+}
+
+.detailHeaderTitle {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 15px;
+  font-weight: 500;
+  color: @rbd-title-color;
 }
 .listItem {
   cursor: pointer;
@@ -81,60 +119,94 @@
 .imageList {
   background: #fff;
   border-radius: 4px;
+  width: 100%;
+  box-sizing: border-box;
 }
 
 .imageItem {
   display: flex;
   align-items: center;
+  gap: 12px;
+  width: 100%;
+  box-sizing: border-box;
   border: 1px solid #e8e8e8;
+  border-radius: 8px;
+  padding: 12px 14px;
   cursor: pointer;
-  height: 80px;
-  margin-bottom: 16px;
-  &:hover {
-    background-color: #f8f9fa;
+  min-height: 58px;
+  margin-bottom: 10px;
+  transition: border-color 0.2s ease, background-color 0.2s ease;
+  &:last-child {
+    margin-bottom: 0;
   }
-}
-
-.imageCount {
-  height: 80px;
-  line-height: 80px;
-  width: 24px;
-  color: #fff;
-  font-weight: 400;
-  background-color: @primary-color;
-  text-align: center;
+  &:hover {
+    border-color: @primary-4;
+    background-color: #fafcff;
+  }
 }
 
 .imageIcon {
   display: flex;
   align-items: center;
-  width: 56px;
-  height: 44px;
-  margin: 0 40px;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  background-color: @primary-1;
+  flex-shrink: 0;
 }
 
 .imageContent {
   flex: 1;
+  min-width: 0;
+  overflow: hidden;
 }
 
 .imageTitle {
-  font-size: 16px;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 22px;
   color: @primary-color;
-  margin-bottom: 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.imageMeta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 2px;
+  min-width: 0;
 }
 
 .imageDesc {
-  width: 120px;
-  font-size: 14px;
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  line-height: 20px;
   color: @rbd-content-color-secondary;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.imageDate {
+.imageCountBadge {
+  flex-shrink: 0;
+  white-space: nowrap;
+  padding: 0 6px;
+  border-radius: 4px;
+  background-color: #f5f5f5;
   color: @rbd-content-color-secondary;
-  margin-right: 24px;
+  font-size: 12px;
+  line-height: 20px;
+}
+
+.imageDate {
+  flex-shrink: 0;
+  white-space: nowrap;
+  font-size: 12px;
+  color: @rbd-content-color-secondary;
 }
 
 .imageTag {
@@ -166,7 +238,7 @@
 }
 
 .paginationBar {
-  padding: 12px 0;
+  padding: 12px 0 0;
   white-space: nowrap;
   text-align: center;
   border-top: 1px solid #f0f0f0;
@@ -174,5 +246,9 @@
 }
 
 .imageDetail {
-  padding: 0 24px;
+  flex-shrink: 0;
+  white-space: nowrap;
+  :global(.ant-btn-link) {
+    padding: 0 4px;
+  }
 }

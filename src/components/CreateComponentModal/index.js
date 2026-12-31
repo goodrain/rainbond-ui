@@ -3113,9 +3113,11 @@ const CreateComponentModal = ({ visible, onCancel, dispatch, currentEnterprise, 
         onCancel={handleClose}
         footer={getModalFooter()}
         width={
-          (currentView === 'imageRepo' || currentView === 'thirdList')
-            ? 700
-            : 600
+          currentView === 'imageRepo'
+            ? 860
+            : currentView === 'thirdList'
+              ? 700
+              : 600
         }
         className={styles.createComponentModal}
         wrapClassName={currentView === 'form' && currentFormType === 'vm' ? styles.vmSourceModalWrap : undefined}
