@@ -106,4 +106,18 @@ assert.strictEqual(
   'should continue the single-component flow when Dockerfile is selected'
 );
 
+const fs = require('fs');
+const path = require('path');
+const createCheckSource = fs.readFileSync(path.join(__dirname, 'create-check.js'), 'utf8');
+assert.doesNotMatch(
+  createCheckSource,
+  /buildEnvDict\.CNB_BUILD_SCRIPT\s*=\s*isPureStatic\s*\?\s*''\s*:\s*\(isStaticFramework\s*\?\s*buildScript\s*:\s*''\)/,
+  'handleBuild must not drop CNB_BUILD_SCRIPT for dynamic SSR frameworks like Next.js/Nuxt/Nest.js'
+);
+assert.match(
+  createCheckSource,
+  /buildEnvDict\.CNB_BUILD_SCRIPT\s*=\s*isPureStatic\s*\?\s*''\s*:\s*\(buildScript\s*\|\|\s*''\)/,
+  'handleBuild should preserve detected CNB_BUILD_SCRIPT for both static and dynamic Node.js frameworks'
+);
+
 console.log('create-check helper tests passed');
