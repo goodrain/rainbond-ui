@@ -5,6 +5,7 @@ import React, { PureComponent } from 'react';
 import { getRollsBackRecordDetails } from '../../../services/app';
 import handleAPIError from '../../../utils/error';
 import infoUtil from '../UpgradeInfo/info-util';
+const { shouldPollUpgradeRecord } = require('../UpgradeInfo/runtime-status');
 
 @connect()
 @Form.create()
@@ -55,7 +56,7 @@ export default class rollsBackRecordDetails extends PureComponent {
             recordLoading: false
           },
           () => {
-            if (info.status === 4) {
+            if (shouldPollUpgradeRecord(info)) {
               setTimeout(() => {
                 this.fetchRollsBackRecordDetails();
               }, 3000);

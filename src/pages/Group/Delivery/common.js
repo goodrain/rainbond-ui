@@ -11,5 +11,5 @@ export function canPublishTemplate(user, team, permissions, params) {
   if (membership && (String(membership.creater) === String(user.user_id) ||
     (membership.role_name_list || []).some(role => ['owner', 'admin'].includes(role)))) return true;
   if (team && (team.team_name || team.tenant_name) === params.teamName && String(team.creater) === String(user.user_id)) return true;
-  return !!(membership && roleUtil.queryTeamOrAppPermissionsInfo(permissions && permissions.team, 'app', `app_${params.appID}`).isAppRelease);
+  return !!(membership && roleUtil.queryPermissionsInfo(permissions && permissions.team, 'app_release', `app_${params.appID}`).isShare);
 }

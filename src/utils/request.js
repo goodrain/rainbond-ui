@@ -390,6 +390,10 @@ export default function request(url, options) {
       return handleData(response);
     })
     .catch(error => {
+      if (axios.isCancel(error)) {
+        if (showLoading) handleStoreDispatch('global/hiddenLoading');
+        return undefined;
+      }
       if (!isCurrent()) {
         if (showLoading) handleStoreDispatch('global/hiddenLoading');
         return undefined;

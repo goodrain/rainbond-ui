@@ -926,6 +926,9 @@ export async function uploadChunk(body = {}, handleError) {
     {
       method: 'post',
       data: formData,
+      cancelToken: body.cancelToken,
+      showLoading: false,
+      showMessage: false,
       skipSlowRequestTelemetry: true,
       headers: {
         accept: '*/*'

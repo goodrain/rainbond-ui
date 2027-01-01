@@ -93,6 +93,7 @@ export default class Index extends PureComponent {
       uploadMode: 'normal', // 'normal' 或 'chunk'
       chunkUploadProgress: 0,
       isChunkUploading: false,
+      isChunkPaused: false,
       currentFile: null,
       chunkUploader: null,
       showImageDemo: false
@@ -612,13 +613,18 @@ export default class Index extends PureComponent {
       return false;
     }
 
-    this.setState({ currentFile: file });
+    this.setState({
+      currentFile: file,
+      chunkUploadProgress: 0,
+      isChunkUploading: false,
+      isChunkPaused: false
+    });
 
     // 创建 ChunkUploader 实例
     const uploader = new ChunkUploader(file, event_id, {
       uploadUrl: record.upload_url,
       chunkSize: 5 * 1024 * 1024, // 5MB
-      concurrency: 5
+      concurrency: 2
     });
 
     this.setState({ chunkUploader: uploader });
@@ -627,10 +633,42 @@ export default class Index extends PureComponent {
     return false;
   };
 
+  finalizeChunkUpload = (currentFile, isResume = false) => {
+    const { form } = this.props;
+    notification.success({
+      message: formatMessage({
+        id: isResume ? 'teamAdd.create.upload.resumeSuccess' : 'notification.success.upload_file'
+      })
+    });
+
+    // 设置虚拟文件列表，与普通上传保持一致
+    const virtualFileList = [{
+      uid: '-1',
+      name: currentFile.name,
+      status: 'done',
+      response: { msg: 'success' }
+    }];
+
+    this.setState({
+      isChunkUploading: false,
+      isChunkPaused: false,
+      chunkUploadProgress: 100,
+      existFileList: [currentFile.name],
+      fileList: virtualFileList
+    });
+
+    // 设置表单字段值，与普通上传保持一致
+    form.setFieldsValue({
+      packageTarFile: virtualFileList
+    });
+
+    // 刷新上传状态
+    this.handleJarWarUploadStatus();
+  };
+
   // 开始分片上传
   handleStartChunkUpload = async () => {
     const { chunkUploader, currentFile } = this.state;
-    const { form } = this.props;
 
     if (!currentFile) {
       message.warning(formatMessage({ id: 'teamAdd.create.upload.selectFileFirst' }));
@@ -642,43 +680,29 @@ export default class Index extends PureComponent {
       return;
     }
 
-    this.setState({ isChunkUploading: true, chunkUploadProgress: 0 });
+    this.setState({ isChunkUploading: true, isChunkPaused: false, chunkUploadProgress: 0 });
 
     try {
-      await chunkUploader.upload((progress) => {
-        this.setState({ chunkUploadProgress: progress });
+      const filePath = await chunkUploader.upload((progress) => {
+        if (this.state.chunkUploader === chunkUploader && !chunkUploader.isPaused && !chunkUploader.isCanceled) {
+          this.setState({ chunkUploadProgress: progress });
+        }
       });
 
-      notification.success({
-        message: formatMessage({ id: 'notification.success.upload_file' })
-      });
+      if (this.state.chunkUploader !== chunkUploader || chunkUploader.isPaused || chunkUploader.isCanceled || !filePath) {
+        if (this.state.chunkUploader === chunkUploader) {
+          this.setState({ isChunkUploading: false });
+        }
+        return;
+      }
 
-      // 设置虚拟文件列表，与普通上传保持一致
-      const virtualFileList = [{
-        uid: '-1',
-        name: currentFile.name,
-        status: 'done',
-        response: { msg: 'success' }
-      }];
-
-      this.setState({
-        isChunkUploading: false,
-        chunkUploadProgress: 100,
-        existFileList: [currentFile.name],
-        fileList: virtualFileList
-      });
-
-      // 设置表单字段值，与普通上传保持一致
-      form.setFieldsValue({
-        packageTarFile: virtualFileList
-      });
-
-      // 刷新上传状态
-      this.handleJarWarUploadStatus();
+      this.finalizeChunkUpload(currentFile, false);
     } catch (error) {
       console.error('分片上传失败:', error);
-      message.error(formatMessage({ id: 'teamAdd.create.upload.uploadFailed' }) + ': ' + (error.message || 'Unknown error'));
-      this.setState({ isChunkUploading: false });
+      if (this.state.chunkUploader === chunkUploader && !chunkUploader.isPaused && !chunkUploader.isCanceled) {
+        message.error(formatMessage({ id: 'teamAdd.create.upload.uploadFailed' }) + ': ' + (error.message || 'Unknown error'));
+        this.setState({ isChunkUploading: false });
+      }
     }
   };
 
@@ -687,42 +711,43 @@ export default class Index extends PureComponent {
     const { chunkUploader } = this.state;
     if (chunkUploader) {
       chunkUploader.pause();
-      this.setState({ isChunkUploading: false });
+      this.setState({ isChunkUploading: false, isChunkPaused: true });
       message.info(formatMessage({ id: 'teamAdd.create.upload.pauseSuccess' }));
     }
   };
 
   // 继续分片上传（断点续传）
   handleResumeChunkUpload = async () => {
-    const { chunkUploader } = this.state;
+    const { chunkUploader, currentFile } = this.state;
 
-    if (!chunkUploader) {
+    if (!chunkUploader || !currentFile) {
       message.error(formatMessage({ id: 'teamAdd.create.upload.noUploadTask' }));
       return;
     }
 
-    this.setState({ isChunkUploading: true });
+    this.setState({ isChunkUploading: true, isChunkPaused: false });
 
     try {
-      await chunkUploader.resume((progress) => {
-        this.setState({ chunkUploadProgress: progress });
+      const filePath = await chunkUploader.resume((progress) => {
+        if (this.state.chunkUploader === chunkUploader && !chunkUploader.isPaused && !chunkUploader.isCanceled) {
+          this.setState({ chunkUploadProgress: progress });
+        }
       });
 
-      notification.success({
-        message: formatMessage({ id: 'teamAdd.create.upload.resumeSuccess' })
-      });
+      if (this.state.chunkUploader !== chunkUploader || chunkUploader.isPaused || chunkUploader.isCanceled || !filePath) {
+        if (this.state.chunkUploader === chunkUploader) {
+          this.setState({ isChunkUploading: false });
+        }
+        return;
+      }
 
-      this.setState({
-        isChunkUploading: false,
-        chunkUploadProgress: 100
-      });
-
-      // 刷新上传状态
-      this.handleJarWarUploadStatus();
+      this.finalizeChunkUpload(currentFile, true);
     } catch (error) {
       console.error('断点续传失败:', error);
-      message.error(formatMessage({ id: 'teamAdd.create.upload.resumeFailed' }) + ': ' + (error.message || 'Unknown error'));
-      this.setState({ isChunkUploading: false });
+      if (this.state.chunkUploader === chunkUploader && !chunkUploader.isPaused && !chunkUploader.isCanceled) {
+        message.error(formatMessage({ id: 'teamAdd.create.upload.resumeFailed' }) + ': ' + (error.message || 'Unknown error'));
+        this.setState({ isChunkUploading: false });
+      }
     }
   };
 
@@ -734,6 +759,7 @@ export default class Index extends PureComponent {
       await chunkUploader.cancel();
       this.setState({
         isChunkUploading: false,
+        isChunkPaused: false,
         chunkUploadProgress: 0,
         currentFile: null,
         chunkUploader: null
@@ -1191,7 +1217,7 @@ export default class Index extends PureComponent {
                               />
                             </div>
                             <div style={{ marginTop: 10 }}>
-                              {!this.state.isChunkUploading && this.state.chunkUploadProgress === 0 && (
+                              {!this.state.isChunkUploading && !this.state.isChunkPaused && this.state.chunkUploadProgress === 0 && (
                                 <Button type="primary" onClick={this.handleStartChunkUpload}>
                                   {formatMessage({ id: 'teamAdd.create.upload.startUpload' })}
                                 </Button>
@@ -1201,7 +1227,7 @@ export default class Index extends PureComponent {
                                   {formatMessage({ id: 'teamAdd.create.upload.pause' })}
                                 </Button>
                               )}
-                              {!this.state.isChunkUploading && this.state.chunkUploadProgress > 0 && this.state.chunkUploadProgress < 100 && (
+                              {!this.state.isChunkUploading && (this.state.isChunkPaused || (this.state.chunkUploadProgress > 0 && this.state.chunkUploadProgress < 100)) && (
                                 <Button type="primary" onClick={this.handleResumeChunkUpload}>
                                   {formatMessage({ id: 'teamAdd.create.upload.resume' })}
                                 </Button>

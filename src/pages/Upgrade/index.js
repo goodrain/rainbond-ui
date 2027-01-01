@@ -48,6 +48,7 @@ import RollsBackRecordDetails from './RollbackInfo/details';
 import RollsBackRecordList from './RollbackInfo/index';
 import appIcon from '../../../public/images/app_icon.jpg';
 import infoUtil from './UpgradeInfo/info-util';
+const { shouldPollUpgradeRecord } = require('./UpgradeInfo/runtime-status');
 const { prioritizeDeliveryUpgrade } = require('../../utils/deliveryUpgrade');
 
 const { TabPane } = Tabs;
@@ -85,6 +86,7 @@ export default class AppList extends PureComponent {
       backUpgradeLoading: false,
       showLastUpgradeRecord: false,
       showLastRollbackRecord: false,
+      hasActiveRollback: false,
       rollbackRecords: false,
       rollbackRecordDetails: false,
       versionArr: {},
@@ -323,9 +325,19 @@ export default class AppList extends PureComponent {
       .then(re => {
         const info = re.bean;
         if (info && JSON.stringify(info) !== '{}') {
+          const isRollingBack = info.record_type === 'rollback' && shouldPollUpgradeRecord(info);
+          const isUpgrading = info.record_type !== 'rollback' && shouldPollUpgradeRecord(info);
           this.setState({
             lastRecord: info,
-            showLastUpgradeRecord: [2].includes(info.status)
+            hasActiveRollback: isRollingBack,
+            showLastRollbackRecord: isRollingBack,
+            showLastUpgradeRecord: isUpgrading
+          });
+        } else {
+          this.setState({
+            hasActiveRollback: false,
+            showLastRollbackRecord: false,
+            showLastUpgradeRecord: false
           });
         }
       })
@@ -345,16 +357,19 @@ export default class AppList extends PureComponent {
       .then(re => {
         const info = re.bean;
         if (info && JSON.stringify(info) !== '{}') {
-          const showLastRollbackRecord = [4].includes(info.status);
+          const showLastRollbackRecord = shouldPollUpgradeRecord(info);
           if (showLastRollbackRecord) {
             this.setState({
               lastRecord: info,
+              hasActiveRollback: true,
               showLastRollbackRecord
             });
           } else {
+            this.setState({ hasActiveRollback: false });
             this.onUpgrade(item);
           }
         } else {
+          this.setState({ hasActiveRollback: false });
           this.onUpgrade(item);
         }
       })
@@ -597,6 +612,7 @@ export default class AppList extends PureComponent {
       lastRecord,
       showLastUpgradeRecord,
       showLastRollbackRecord,
+      hasActiveRollback,
       upgradeItem,
       isDeploymentFailure,
       isPartiallyCompleted,
@@ -909,14 +925,20 @@ export default class AppList extends PureComponent {
                           ) : (
                             isUpgrade ?
                               [
-                                <a
-                                  onClick={e => {
-                                    e.preventDefault();
-                                    this.fetchAppLastRollbackRecord(item);
-                                  }}
-                                >
-                                  {formatMessage({ id: 'appUpgrade.btn.upgrade' })}
-                                </a>,
+                                hasActiveRollback ? (
+                                  <span style={{ color: 'rgba(0, 0, 0, 0.25)', cursor: 'not-allowed' }}>
+                                    {formatMessage({ id: 'appUpgrade.btn.upgrade' })}
+                                  </span>
+                                ) : (
+                                  <a
+                                    onClick={e => {
+                                      e.preventDefault();
+                                      this.fetchAppLastRollbackRecord(item);
+                                    }}
+                                  >
+                                    {formatMessage({ id: 'appUpgrade.btn.upgrade' })}
+                                  </a>
+                                ),
                                 <a
                                   onClick={() => {
                                     this.showComponentVersion(item);
