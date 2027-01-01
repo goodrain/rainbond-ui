@@ -3115,9 +3115,11 @@ const CreateComponentModal = ({ visible, onCancel, dispatch, currentEnterprise, 
         width={
           currentView === 'imageRepo'
             ? 860
-            : (currentView === 'thirdList' || (currentView === 'form' && currentFormType === 'docker-compose'))
-              ? 700
-              : 600
+            : (currentView === 'form' && currentFormType === 'docker-compose')
+              ? 760
+              : currentView === 'thirdList'
+                ? 700
+                : 600
         }
         className={styles.createComponentModal}
         wrapClassName={currentView === 'form' && currentFormType === 'vm' ? styles.vmSourceModalWrap : undefined}

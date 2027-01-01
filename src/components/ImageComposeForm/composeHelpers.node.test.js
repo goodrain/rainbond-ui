@@ -100,3 +100,13 @@ test('validateComposeYamlContent validates empty and missing services block', ()
     ''
   );
 });
+
+
+test('ImageComposeForm uses CodeMirrorForm yaml editor and global.less does not crush textareas', () => {
+  const formSource = fs.readFileSync(path.join(__dirname, 'index.js'), 'utf8');
+  const globalLess = fs.readFileSync(path.resolve(__dirname, '../../global.less'), 'utf8');
+
+  assert.match(formSource, /import CodeMirrorForm from '\.\.\/CodeMirrorForm'/);
+  assert.match(formSource, /<CodeMirrorForm[\s\S]*mode="yaml"[\s\S]*editorHeight=\{280\}/);
+  assert.match(globalLess, /textarea\.ant-input\s*\{[\s\S]*height:\s*auto;/);
+});
