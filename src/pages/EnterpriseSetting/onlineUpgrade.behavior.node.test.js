@@ -589,6 +589,17 @@ test('release notes are version-specific and can be read without rechecking or s
   assert.equal(offline.page.state.preflightPreview, null);
 });
 
+test('release notes button remains available on non-semver development versions', async () => {
+  const devVersion = 'dev-main-20270101-abc1234';
+  const fixture = pageFixture({ reply: () => ({ response_data: {} }) });
+  const { page } = fixture;
+  page.setState({ loading: false, versions: [], version: '', feedStatus: 'up_to_date' });
+  assert.match(collectText(page.renderVersionView(devVersion)).join(' '), /onlineUpgrade.showNotes/);
+  await page.openNotes(devVersion);
+  assert.equal(page.state.notesDialog.version, devVersion);
+  assert.equal(page.state.notesDialog.body, '');
+});
+
 test('link-only feeds never replace actual notes and a late response cannot overwrite another version', async () => {
   let finish;
   const { page } = pageFixture({ reply: ({ version }) => version === '6.13.2'

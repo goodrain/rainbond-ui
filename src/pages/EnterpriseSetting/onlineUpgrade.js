@@ -1071,7 +1071,7 @@ export default class OnlineUpgrade extends PureComponent {
   };
 
   notesButton(version) {
-    if (!parseSemver(version)) return null;
+    if (!String(version || '').trim()) return null;
     return (
       <button type="button" className={styles.notesLink} onClick={() => this.openNotes(version)}>
         {t('showNotes')}
