@@ -2,6 +2,7 @@ import { Alert, Button, Card, Form, Input, Radio, Upload, Icon, message } from '
 import { connect } from 'dva';
 import React, { Fragment, PureComponent } from 'react';
 import { formatMessage } from '@/utils/intl';
+import CodeMirrorForm from '../CodeMirrorForm';
 import globalUtil from '../../utils/global';
 import rainbondUtil from '../../utils/rainbond';
 import { pinyin } from 'pinyin-pro';
@@ -21,13 +22,12 @@ import {
 } from './validations';
 
 const { Dragger } = Upload;
-const { TextArea } = Input;
 const DOCKER_COMPOSE_DOC_PATH = 'docs/how-to-guides/app-deploy/docker-compose';
-const COMPOSE_YAML_PLACEHOLDER = [
+const COMPOSE_YAML_EXAMPLE = [
   "version: '3'",
   'services:',
   '  web:',
-  '    image: nginx:alpine',
+  '    image: registry.cn-hangzhou.aliyuncs.com/goodrain/nginx:alpine',
   '    ports:',
   '      - "80:80"'
 ].join('\n');
@@ -56,8 +56,10 @@ export default class Index extends PureComponent {
       event_id: '',
       upload_url: '',
       eventUsed: false,
-      uploadingYaml: false
+      uploadingYaml: false,
+      yamlInitialData: props.data?.yaml_content || ''
     };
+    this.yamlEditorRef = null;
   }
 
   componentDidMount() {
@@ -112,12 +114,27 @@ export default class Index extends PureComponent {
 
   handleInputModeChange = e => {
     const nextMode = e.target.value;
-    const { fileList, eventUsed } = this.state;
-    this.setState({ inputMode: nextMode }, () => {
+    const { inputMode, fileList, eventUsed, yamlInitialData } = this.state;
+    const preservedYaml = inputMode === 'yaml'
+      ? (this.props.form.getFieldValue('yaml_content') ?? yamlInitialData)
+      : yamlInitialData;
+    this.setState({ inputMode: nextMode, yamlInitialData: preservedYaml }, () => {
       if (eventUsed || (nextMode === 'yaml' && fileList.length > 0)) {
         this.initUploadEvent().catch(() => {});
       }
     });
+  };
+
+  applyYamlContent = content => {
+    const nextValue = typeof content === 'string' ? content : '';
+    this.setState({ yamlInitialData: nextValue });
+    this.props.form.setFieldsValue({ yaml_content: nextValue });
+    const editor = this.yamlEditorRef && this.yamlEditorRef.getCodeMirror
+      ? this.yamlEditorRef.getCodeMirror()
+      : null;
+    if (editor && editor.getValue() !== nextValue) {
+      editor.setValue(nextValue);
+    }
   };
 
   handleImportYamlFile = file => {
@@ -127,7 +144,7 @@ export default class Index extends PureComponent {
     const reader = new FileReader();
     reader.onload = () => {
       const content = typeof reader.result === 'string' ? reader.result : '';
-      this.props.form.setFieldsValue({ yaml_content: content });
+      this.applyYamlContent(content);
       message.success(`已导入 ${file.name}`);
     };
     reader.onerror = () => {
@@ -137,13 +154,8 @@ export default class Index extends PureComponent {
     return false;
   };
 
-  validateYamlContent = (_, value, callback) => {
-    const errorMsg = validateComposeYamlContent(value);
-    if (errorMsg) {
-      callback(new Error(errorMsg));
-      return;
-    }
-    callback();
+  handleFillYamlExample = () => {
+    this.applyYamlContent(COMPOSE_YAML_EXAMPLE);
   };
 
   componentWillUnmount() {
@@ -229,6 +241,11 @@ export default class Index extends PureComponent {
 
       if (inputMode === 'yaml') {
         const yamlContent = fieldsValue.yaml_content || '';
+        const yamlError = validateComposeYamlContent(yamlContent);
+        if (yamlError) {
+          message.error(yamlError);
+          return;
+        }
         this.setState({ uploadingYaml: true });
         try {
           const uploadedEventId = await this.uploadInlineComposeYaml(yamlContent);
@@ -302,8 +319,8 @@ export default class Index extends PureComponent {
       groups,
       rainbondInfo
     } = this.props;
-    const { getFieldDecorator, getFieldValue } = form;
-    const { language, fileList, upload_url, inputMode, uploadingYaml } = this.state;
+    const { getFieldDecorator, getFieldValue, setFieldsValue } = form;
+    const { language, fileList, upload_url, inputMode, uploadingYaml, yamlInitialData } = this.state;
     const is_language = language ? formItemLayout : en_formItemLayout;
     const group_id = globalUtil.getAppID();
     const platformUrl =
@@ -338,7 +355,7 @@ export default class Index extends PureComponent {
     }
     return (
       <Fragment>
-        <Card bordered={false}>
+        <Card bordered={false} bodyStyle={{ padding: 0 }}>
           <Form
             autocomplete="off"
             onSubmit={this.handleSubmit}
@@ -376,53 +393,68 @@ export default class Index extends PureComponent {
             </Form.Item>
 
             {inputMode === 'yaml' ? (
-              <Form.Item
-                {...is_language}
-                label="Docker Compose YAML"
-                extra={
-                  <span>
-                    适合纯镜像组合编排；如包含 ./config、.env 等本地配套文件，请切换到「上传项目包」。
-                    <a href={dockerComposeDocUrl} target="_blank" rel="noopener noreferrer">
-                      点击参考部署说明
-                    </a>
+              <div style={{ marginBottom: 16 }}>
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    marginBottom: 8
+                  }}
+                >
+                  <span style={{ color: 'rgba(0, 0, 0, 0.85)', fontWeight: 500 }}>
+                    Docker Compose YAML
                   </span>
-                }
-              >
-                <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 8 }}>
-                  <Upload
-                    accept=".yml,.yaml"
-                    showUploadList={false}
-                    beforeUpload={this.handleImportYamlFile}
-                  >
-                    <Button size="small" icon="upload">
-                      导入 .yml 文件
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <Button size="small" type="link" onClick={this.handleFillYamlExample} style={{ padding: '0 4px' }}>
+                      填入示例
                     </Button>
-                  </Upload>
+                    <Upload
+                      accept=".yml,.yaml"
+                      showUploadList={false}
+                      beforeUpload={this.handleImportYamlFile}
+                    >
+                      <Button size="small" icon="upload">
+                        导入 .yml 文件
+                      </Button>
+                    </Upload>
+                  </div>
                 </div>
-                {getFieldDecorator('yaml_content', {
-                  initialValue: data.yaml_content || '',
-                  rules: [{ validator: this.validateYamlContent }]
-                })(
-                  <TextArea
-                    rows={10}
-                    spellCheck={false}
-                    placeholder={COMPOSE_YAML_PLACEHOLDER}
-                    style={{
-                      fontFamily: 'Menlo, Monaco, Consolas, "Courier New", monospace',
-                      fontSize: 13
-                    }}
-                  />
-                )}
+                <CodeMirrorForm
+                  visible
+                  Form={Form}
+                  formItemLayout={is_language}
+                  getFieldDecorator={getFieldDecorator}
+                  setFieldsValue={setFieldsValue}
+                  name="yaml_content"
+                  data={yamlInitialData}
+                  mode="yaml"
+                  titles="docker-compose.yml"
+                  message="请填写 Docker Compose YAML 内容"
+                  editorHeight={280}
+                  isUpload={false}
+                  isAmplifications
+                  saveRef={ref => {
+                    this.yamlEditorRef = ref;
+                  }}
+                  style={{ marginBottom: 8 }}
+                />
                 {localComposeRefs.length > 0 && (
                   <Alert
                     type="warning"
                     showIcon
-                    style={{ marginTop: 8 }}
+                    style={{ marginBottom: 8 }}
                     message={`检测到引用了本地文件或目录（${localComposeRefs.join('、')}）`}
                     description="纯 YAML 模式不会附带本地文件；如这些文件在本地目录中，请切换到「上传项目包」打包上传。"
                   />
                 )}
-              </Form.Item>
+                <div style={{ color: 'rgba(0, 0, 0, 0.45)', fontSize: 13, lineHeight: 1.5 }}>
+                  适合纯镜像组合编排，支持 YAML 语法高亮、行号及右上角全屏编辑；如包含 ./config、.env 等本地配套文件，请切换到「上传项目包」。
+                  <a href={dockerComposeDocUrl} target="_blank" rel="noopener noreferrer" style={{ marginLeft: 4 }}>
+                    点击参考部署说明
+                  </a>
+                </div>
+              </div>
             ) : (
               <>
                 {/* Docker Compose 项目文件上传 */}
