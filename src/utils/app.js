@@ -313,7 +313,11 @@ const appUtil = {
     }
     const map = {
       source_code: formatMessage({id:'utils.app.Source'}),
-      market: buildSource.install_from_cloud ? formatMessage({id:'utils.app.store'}) : formatMessage({id:'utils.app.Local'}),
+      market: buildSource.install_from_cloud
+        ? formatMessage({id:'utils.app.store'})
+        : buildSource.is_delivery_source
+          ? formatMessage({id:'utils.app.Delivery'})
+          : formatMessage({id:'utils.app.Local'}),
       docker_compose: 'DockerCompose',
       docker_run: 'DockerRun',
       docker_image: formatMessage({id:'utils.app.image'}),

@@ -1229,7 +1229,7 @@ const componentOverview = {
     'componentOverview.body.Resource.name': '镜像名称',
     'componentOverview.body.Resource.edition': '版本',
     'componentOverview.body.Resource.command': '启动命令',
-    'componentOverview.body.Resource.template': '应用模版名称',
+    'componentOverview.body.Resource.template': '应用模板名称',
     'componentOverview.body.Resource.notfind': '无法找到源应用，可能已删除',
     'componentOverview.body.Resource.entry_name': '项目名称',
     'componentOverview.body.Resource.git_add': '仓库地址',

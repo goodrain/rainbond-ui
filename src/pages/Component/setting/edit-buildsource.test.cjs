@@ -38,13 +38,17 @@ function load(file, dependencies) {
 }
 const directoryHelpers = load('src/utils/buildSourceDirectory.js', {});
 const Empty = () => null;
+const realAppUtil = load('src/utils/app.js', {
+  '@/utils/intl': { formatMessage: ({ id }) => id }
+}).default;
 const appUtil = {
   isCodeAppByBuildSource: source => source?.service_source === 'source_code',
   isImageAppByBuildSource: source => source?.service_source === 'docker_run',
   isOauthByBuildSource: source => !!source?.code_from?.startsWith('oauth_'),
-  isMarketAppByBuildSource: () => false, isUploadFilesAppSource: () => false,
+  isMarketAppByBuildSource: source => realAppUtil.isMarketAppByBuildSource(source),
+  isUploadFilesAppSource: () => false,
   isCreateFromCustomCode: () => false, getLanguage: () => 'nodejs',
-  getCreateTypeCNByBuildSource: () => '源码'
+  getCreateTypeCNByBuildSource: source => realAppUtil.getCreateTypeCNByBuildSource(source)
 };
 const globalUtil = { getCurrTeamName: () => 'team', getCurrRegionName: () => 'region', getComponentID: () => 'app', getAppID: () => '1' };
 const shared = {
@@ -60,7 +64,7 @@ const Editor = load('src/pages/Component/setting/edit-buildsource.js', {
   '../../../components/ShowRegionKey': Empty
 }).default;
 const Resource = load('src/pages/Component/resource.js', {
-  ...shared, 'dva/router': { Link: Empty },
+  ...shared, 'dva/router': { Link: ({ children }) => React.createElement('span', null, children) },
   '../../utils/buildSourceDirectory': directoryHelpers,
   '../../utils/app': appUtil, '../../utils/global': globalUtil,
   '../../utils/error': () => {}, '../../utils/rainbond': { OauthbEnable: () => false },
@@ -292,4 +296,52 @@ test('resource view hides empty legacy image cmd row and keeps non-empty legacy 
     }
   }));
   assert.ok(document.getElementById('root').textContent.includes('legacy-start'));
+});
+
+test('resource view renders private delivery build source name, version, and delivery label', async t => {
+  assert.equal(
+    realAppUtil.getCreateTypeCNByBuildSource({ service_source: 'market', is_delivery_source: true }),
+    'utils.app.Delivery'
+  );
+  assert.equal(
+    realAppUtil.getCreateTypeCNByBuildSource({ service_source: 'market' }),
+    'utils.app.Local'
+  );
+  assert.equal(
+    realAppUtil.getCreateTypeCNByBuildSource({ service_source: 'market', install_from_cloud: true }),
+    'utils.app.store'
+  );
+
+  const view = await mount(Resource);
+  t.after(view.unmount);
+  await perform(() => view.instance.setState({
+    buildSource: {
+      arch: ['amd64'],
+      service_source: 'market',
+      is_delivery_source: true,
+      group_key: 'b4e92779b10245d5b18ba15a8c1525a1',
+      rain_app_name: '交付测试模板',
+      version: '1.0.0'
+    },
+    buildSourceLoading: false
+  }));
+  const rootEl = document.getElementById('root');
+  assert.ok(rootEl.textContent.includes('utils.app.Delivery'));
+  assert.ok(rootEl.textContent.includes('交付测试模板'));
+  assert.ok(rootEl.textContent.includes('1.0.0'));
+  assert.ok(!rootEl.textContent.includes('componentOverview.body.Resource.notfind'));
+  assert.equal(rootEl.querySelectorAll('a').length, 0);
+
+  await perform(() => view.instance.setState({
+    buildSource: {
+      arch: ['amd64'],
+      service_source: 'market',
+      group_key: 'market-app-1',
+      rain_app_name: '本地市场模板',
+      version: '2.0.0'
+    }
+  }));
+  assert.ok(rootEl.textContent.includes('utils.app.Local'));
+  assert.ok(rootEl.textContent.includes('本地市场模板'));
+  assert.equal(rootEl.querySelectorAll('a').length, 1);
 });
