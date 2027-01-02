@@ -1041,21 +1041,25 @@ export default class Index extends PureComponent {
                   label={<FormattedMessage id='componentOverview.body.Resource.template' />}
                 >
                   {buildSource.group_key ? (
-                    <a
-                      href="javascript:;"
-                      onClick={() => {
-                        this.setState({
-                          showApp: {
-                            details: buildSource.details,
-                            group_name: buildSource.rain_app_name,
-                            group_key: buildSource.group_key
-                          },
-                          showMarketAppDetail: true
-                        });
-                      }}
-                    >
-                      {buildSource.rain_app_name}
-                    </a>
+                    buildSource.is_delivery_source ? (
+                      buildSource.rain_app_name
+                    ) : (
+                      <a
+                        href="javascript:;"
+                        onClick={() => {
+                          this.setState({
+                            showApp: {
+                              details: buildSource.details,
+                              group_name: buildSource.rain_app_name,
+                              group_key: buildSource.group_key
+                            },
+                            showMarketAppDetail: true
+                          });
+                        }}
+                      >
+                        {buildSource.rain_app_name}
+                      </a>
+                    )
                   ) : (
                     <FormattedMessage id='componentOverview.body.Resource.notfind' />
                   )}

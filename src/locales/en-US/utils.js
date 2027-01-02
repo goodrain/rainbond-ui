@@ -39,6 +39,7 @@ const utils ={
 'utils.app.image':'Image',
 'utils.app.store':'Cloud Market',
 'utils.app.Local':'Local Application Market',
+'utils.app.Delivery':'App Delivery',
 'utils.app.Local_file':'Local file',
 // cloud
 'utils.cloud.createKubernetesSteps.Init.Title':'Controller initialization',

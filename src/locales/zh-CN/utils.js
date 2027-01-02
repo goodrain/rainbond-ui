@@ -39,6 +39,7 @@ const utils ={
 'utils.app.image':'镜像',
 'utils.app.store':'云应用商店',
 'utils.app.Local':'本地应用市场',
+'utils.app.Delivery':'应用交付',
 'utils.app.Local_file':'本地文件',
 // cloud
 'utils.cloud.createKubernetesSteps.Init.Title':'控制器初始化',
